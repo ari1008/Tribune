@@ -159,11 +159,11 @@ final class SeerrClientTests: XCTestCase {
     func test_request_failures() async {
         let movie = SeerrTitle.ID(type: .movie, tmdbID: 7)
         server.respond("POST /request", status: 409)
-        await assertThrows(.alreadyRequested) { try await client().request(movie) }
+        await assertThrows(.alreadyRequested) { try await client().request(movie, seasons: []) }
         server.respond("POST /request", status: 202, #"{"message":"No seasons available to request"}"#)
-        await assertThrows(.nothingToRequest) { try await client().request(movie) }
+        await assertThrows(.nothingToRequest) { try await client().request(movie, seasons: []) }
         server.respond("POST /request", status: 403, #"{"message":"Movie Quota exceeded."}"#)
-        await assertThrows(.quotaReached) { try await client().request(movie) }
+        await assertThrows(.quotaReached) { try await client().request(movie, seasons: []) }
     }
 
     func test_403_isSignedOutOnlyWhenSeerrNoLongerKnowsTheUser() async {
