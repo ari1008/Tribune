@@ -4,18 +4,25 @@
 import Foundation
 import Observation
 
-/// The signed-in Seerr server. The address and name are preferences; the credential stays in the Keychain,
+/// The signed-in server for requests, a Seerr or a Silo. The address and name are preferences; the credential stays in the Keychain,
 /// and the password is never stored. Each person signs in with their own account, so a request waits for an answer
-/// under their name; the first person's is also in iCloud.
+/// under their name; the first person's Seerr is also in iCloud. A Silo sign-in stays on its device, since each device
+/// renews its own.
 @Observable @MainActor
 final class SeerrSession {
     static let shared = SeerrSession()
+
+    nonisolated enum Service: String, Codable { case seerr, silo }
 
     nonisolated struct Account: Codable, Equatable {
         let serverURL: URL
         let serverName: String
         let userID: Int
         let userName: String
+        /// Nil is a Seerr, as in every account stored before Silo.
+        var kind: Service?
+
+        var service: Service { kind ?? .seerr }
     }
 
     /// What iCloud carries, in its encrypted record.
@@ -24,7 +31,7 @@ final class SeerrSession {
         let credential: String
     }
 
-    enum SignInMethod: Hashable { case mediaServer, seerr, apiKey }
+    enum SignInMethod: Hashable { case mediaServer, seerr, apiKey, silo }
 
     nonisolated static let syncID = "seerr"
     nonisolated static let accountKey = "seerrAccount"
@@ -40,7 +47,8 @@ final class SeerrSession {
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private let transport: SeerrClient.Transport?
-    @ObservationIgnored private var credential: SeerrCredential?
+    /// The signed-in server; one for each sign-in, since a Silo's holds its session.
+    @ObservationIgnored private var server: (any RequestServer)?
     /// Whose account this is (`Viewer.suffix`), nil for the first person.
     private var viewer: String?
 
@@ -56,7 +64,7 @@ final class SeerrSession {
     func use(viewer: String?) {
         let saved = saved(for: viewer)
         self.viewer = viewer
-        credential = saved?.credential
+        server = saved.map { makeServer($0.account, $0.credential, for: viewer) }
         account = saved?.account
         revision += 1
     }
@@ -74,6 +82,10 @@ final class SeerrSession {
 
     /// The home's server, which the others sign in to with their own account.
     var homeServer: URL? { saved(for: nil)?.account.serverURL }
+    /// The way of signing in that fits `homeServer`.
+    var homeMethod: SignInMethod { saved(for: nil)?.account.service == .silo ? .silo : .mediaServer }
+    /// Whether this sign-in is one iCloud may carry.
+    var isShareable: Bool { account?.service == .seerr }
 
     var isSignedIn: Bool { account != nil }
     /// Whether the Requests page shows: signed in, or invited to. Not for a child: it lists films of every kind.
@@ -83,10 +95,8 @@ final class SeerrSession {
         return ViewerStore.shared.childAge == nil && (isSignedIn || viewer != nil && homeServer != nil)
     }
 
-    /// The client for the signed-in server, nil when signed out.
-    var client: SeerrClient? {
-        account.map { makeClient($0.serverURL, credential) }
-    }
+    /// The signed-in server, nil when signed out.
+    var client: (any RequestServer)? { account == nil ? nil : server }
 
     /// What the server at this address is, before anyone signs in.
     func probe(_ address: String) async throws -> (info: SeerrServerInfo, baseURL: URL) {
@@ -97,6 +107,7 @@ final class SeerrSession {
     /// `user` is a user name, an email or empty, and `secret` a password or the API key, as `method` says.
     func signIn(address: String, method: SignInMethod, user: String, secret: String) async throws {
         let owner = viewer
+        if method == .silo { return try await signInToSilo(address: address, user: user, password: secret, for: owner) }
         let server = try await probe(address)
         let anonymous = makeClient(server.baseURL, nil)
         let signedIn: (user: SeerrUser, credential: SeerrCredential)
@@ -110,11 +121,46 @@ final class SeerrSession {
             } catch SeerrError.signedOut {
                 throw SeerrError.wrongCredentials
             }
+        case .silo: return
         }
         let account = Account(serverURL: server.baseURL, serverName: server.info.applicationTitle ?? "Seerr",
                               userID: signedIn.user.id, userName: signedIn.user.displayName ?? user)
         guard keep(account, signedIn.credential, for: owner) else { throw SeerrError.server(nil) }
         if owner == nil { CloudSync.shared.accountsChanged() }
+    }
+
+    // MARK: - Silo
+
+    private func signInToSilo(address: String, user: String, password: String, for owner: String?) async throws {
+        guard let url = URL(string: sanitizeURL(address)), url.host() != nil else { throw SeerrError.notSilo }
+        let silo = try await SiloRequests.find(url, transport: transport ?? { try await SeerrClient.session.data(for: $0) })
+        let signedIn = try await silo.signIn(user: user, password: password)
+        var asking = silo
+        asking.profileID = signedIn.signIn.profileID
+        asking.access = SiloAccess(signedIn.signIn, access: signedIn.accessToken)
+        do {
+            try await asking.checkTakesRequests()
+        } catch {
+            await asking.signOut()
+            throw error
+        }
+        let account = Account(serverURL: silo.baseURL, serverName: "Silo", userID: signedIn.userID, userName: signedIn.userName, kind: .silo)
+        guard keep(account, .silo(signedIn.signIn), for: owner) else { throw SeerrError.server(nil) }
+    }
+
+    /// After signing in to a Silo media server: the same account makes its requests, so nobody signs in twice. Says
+    /// nothing when it can't (requests turned off, an address of its own): the Requests account page is there for that.
+    /// Another request server already signed in stays.
+    func linkSilo(address: URL, user: String, password: String) async {
+        let owner = viewer
+        guard saved(for: owner) == nil else { return }
+        try? await signInToSilo(address: address.absoluteString, user: user, password: password, for: owner)
+    }
+
+    /// The server replaced the token a sign-in is kept by. Not if that sign-in is no longer the one here.
+    private func renewed(_ old: SiloSignIn, _ new: SiloSignIn, for owner: String?) {
+        guard saved(for: owner)?.credential == .silo(old) else { return }
+        KeychainHelper.set(SeerrCredential.silo(new).stored, forKey: ViewerKeys.key(Self.credentialKey, viewer: owner))
     }
 
     /// False when the Keychain won't hold the credential.
@@ -123,7 +169,7 @@ final class SeerrSession {
               KeychainHelper.set(credential.stored, forKey: ViewerKeys.key(Self.credentialKey, viewer: owner)) else { return false }
         defaults.set(data, forKey: ViewerKeys.key(Self.accountKey, viewer: owner))
         guard owner == viewer else { return true }
-        self.credential = credential
+        server = makeServer(account, credential, for: owner)
         self.account = account
         revision += 1
         return true
@@ -132,12 +178,15 @@ final class SeerrSession {
     // MARK: - iCloud
 
     var syncBody: SyncBody? {
-        saved(for: nil).map { SyncBody(account: $0.account, credential: $0.credential.stored) }
+        guard let saved = saved(for: nil), saved.account.service == .seerr else { return nil }
+        return SyncBody(account: saved.account, credential: saved.credential.stored)
     }
 
     /// Signs in with another device's account, once the server has accepted it from here.
     func adopt(_ body: SyncBody) async -> AdoptOutcome {
-        guard let credential = SeerrCredential(stored: body.credential) else { return .refused }
+        // A Silo signed in here is this device's choice: another device's Seerr doesn't take its place.
+        guard saved(for: nil)?.account.service != .silo, body.account.service == .seerr,
+              let credential = SeerrCredential(stored: body.credential) else { return .refused }
         do {
             _ = try await makeClient(body.account.serverURL, credential).currentUser()
         } catch SeerrError.signedOut {
@@ -152,16 +201,17 @@ final class SeerrSession {
     func signOut(scope: SignOutScope = .thisDevice) {
         // Another device only ever removes the first person's.
         let owner = scope == .syncedRemoval ? nil : viewer
-        if let saved = saved(for: owner), case .session = saved.credential,
-           scope.revokesToken(everShared: owner == nil && CloudSync.shared.wasShared(accountID: Self.syncID)) {
-            let client = makeClient(saved.account.serverURL, saved.credential)
+        let saved = saved(for: owner), isSilo = saved?.account.service == .silo
+        if let saved, saved.credential.isOwnSession,
+           scope.revokesToken(everShared: !isSilo && owner == nil && CloudSync.shared.wasShared(accountID: Self.syncID)) {
+            let client = makeServer(saved.account, saved.credential, for: owner)
             Task { await client.signOut() }
         }
-        if scope != .syncedRemoval, owner == nil { CloudSync.shared.signedOut(accountID: Self.syncID, identity: nil, scope: scope) }
+        if scope != .syncedRemoval, owner == nil, !isSilo { CloudSync.shared.signedOut(accountID: Self.syncID, identity: nil, scope: scope) }
         KeychainHelper.delete(ViewerKeys.key(Self.credentialKey, viewer: owner))
         defaults.removeObject(forKey: ViewerKeys.key(Self.accountKey, viewer: owner))
         guard owner == viewer else { return }
-        credential = nil
+        server = nil
         account = nil
         revision += 1
     }
@@ -178,6 +228,15 @@ final class SeerrSession {
         revision += 1
     }
 
+    private func makeServer(_ account: Account, _ credential: SeerrCredential, for owner: String?) -> any RequestServer {
+        guard case .silo(let signIn) = credential else { return makeClient(account.serverURL, credential) }
+        var silo = SiloRequests(baseURL: account.serverURL, profileID: signIn.profileID, access: SiloAccess(signIn) { [weak self] old, new in
+            await self?.renewed(old, new, for: owner)
+        })
+        if let transport { silo.transport = transport }
+        return silo
+    }
+
     private func makeClient(_ url: URL, _ credential: SeerrCredential?) -> SeerrClient {
         var client = SeerrClient(baseURL: url, credential: credential)
         if let transport { client.transport = transport }
@@ -186,11 +245,17 @@ final class SeerrSession {
 }
 
 nonisolated extension SeerrCredential {
-    /// One Keychain string for both kinds.
+    /// A session opened for this sign-in, unlike an API key, which is the server's own.
+    var isOwnSession: Bool {
+        if case .apiKey = self { false } else { true }
+    }
+
+    /// One Keychain string for every kind.
     var stored: String {
         switch self {
         case .session(let value): "session:" + value
         case .apiKey(let value): "key:" + value
+        case .silo(let signIn): "silo:" + signIn.profileID + ":" + signIn.refreshToken
         }
     }
 
@@ -199,6 +264,10 @@ nonisolated extension SeerrCredential {
             self = .session(String(stored.dropFirst("session:".count)))
         } else if stored.hasPrefix("key:") {
             self = .apiKey(String(stored.dropFirst("key:".count)))
+        } else if stored.hasPrefix("silo:") {
+            let parts = stored.dropFirst("silo:".count).split(separator: ":", maxSplits: 1)
+            guard parts.count == 2 else { return nil }
+            self = .silo(SiloSignIn(refreshToken: String(parts[1]), profileID: String(parts[0])))
         } else {
             return nil
         }

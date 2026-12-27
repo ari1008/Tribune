@@ -68,7 +68,7 @@ struct IOSServerSignInView: View {
                                                              set: { if !$0 { quickConnectCode = nil } })) {
             Button("Cancel", role: .cancel) { quickConnectTask?.cancel() }
         } message: {
-            Text("On a device signed in to \(name), open Settings, choose Quick Connect and enter this code.")
+            Text(verbatim: server.quickConnectSteps)
         }
         .onDisappear { quickConnectTask?.cancel() }
     }
@@ -355,7 +355,7 @@ struct IOSServerAddUserView: View {
                                                              set: { if !$0 { quickConnectCode = nil } })) {
             Button("Cancel", role: .cancel) { quickConnectTask?.cancel() }
         } message: {
-            Text("On a device signed in to \(name) as the user to add, open Settings, choose Quick Connect and enter this code.")
+            Text(verbatim: server.quickConnectStepsToAddUser)
         }
         .onDisappear { quickConnectTask?.cancel() }
     }

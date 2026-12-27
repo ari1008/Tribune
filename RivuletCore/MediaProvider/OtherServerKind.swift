@@ -36,7 +36,7 @@ struct OtherServerKind {
     /// What a failed sign-in tells the user.
     let failureMessage: (Error) -> String
     let quickConnectFailureMessage: (Error) -> String
-    /// Every signed-in user of the server, the active one first (`EmbySession.users`, `JellyfinSession.users`).
+    /// Every signed-in user of the server, the active one first (`EmbySession.users`, `JellyfinSession.jellyfin.users`).
     let users: () -> [ServerUser]
     /// Username, password: another user of the signed-in server, kept beside the active one.
     let addUser: (String, String) async throws -> Void
@@ -48,10 +48,31 @@ struct OtherServerKind {
     let enterUser: (String) async -> ServerUserSwitchResult
     let removeUser: (String) async -> Void
 
-    /// Said beside the address field: which other servers speak this one's language.
+    /// Said beside the address field: which address to type, or which other servers speak this one's language.
     var addressNote: String? {
-        guard kind == .jellyfin else { return nil }
-        return String(localized: "An Ether-Remix server signs in here too, with its own address, once Jellyfin is turned on under Applications in its console.")
+        switch kind {
+        case .jellyfin:
+            String(localized: "An Ether-Remix server signs in here too, with its own address, once Jellyfin is turned on under Applications in its console.")
+        case .silo:
+            String(localized: "The address your server gives for Jellyfin apps, usually with port 8096. If your account has several profiles, write the profile after the username, like name#Profile.")
+        default: nil
+        }
+    }
+
+    /// Said beside a Quick Connect code: where to approve it.
+    var quickConnectSteps: String {
+        kind == .silo ? siloQuickConnectSteps
+            : String(localized: "On a device signed in to \(kind.displayName), open Settings, choose Quick Connect and enter this code.")
+    }
+
+    var quickConnectStepsToAddUser: String {
+        kind == .silo ? siloQuickConnectSteps
+            : String(localized: "On a device signed in to \(kind.displayName) as the user to add, open Settings, choose Quick Connect and enter this code.")
+    }
+
+    /// Its page also asks for the profile to use, so adding a user needs no other words.
+    private var siloQuickConnectSteps: String {
+        String(localized: "In a browser signed in to Silo, open your server's address followed by /activate, enter this code and choose the profile.")
     }
 
     struct OnlineAccount {
@@ -74,33 +95,51 @@ struct OtherServerKind {
         let isActive: Bool
     }
 
-    static let all: [OtherServerKind] = [.jellyfin, .emby]
+    static let all: [OtherServerKind] = [.jellyfin, .emby, .silo]
 
     static func entry(for kind: MediaProviderKind) -> OtherServerKind? {
         all.first { $0.kind == kind }
     }
 
-    static let jellyfin = OtherServerKind(
-        kind: .jellyfin,
-        account: { JellyfinSession.account.map { ($0.providerID, $0.serverName) } },
-        storedProvider: { JellyfinSession.storedProvider() },
-        storedMusicProvider: { JellyfinSession.storedProvider().map(JellyfinMusicProvider.init) },
-        isSameMusicAccount: { ($0 as? JellyfinMusicProvider)?.client.token == ($1 as? JellyfinMusicProvider)?.client.token },
-        syncLiveTV: { JellyfinLiveTVProvider.sync($0 as? JellyfinProvider) },
-        userName: { JellyfinSession.account?.userName },
-        signIn: { _ = try await JellyfinSession.signIn(serverURL: $0, username: $1, password: $2) },
-        quickConnect: { url, showCode in _ = try await JellyfinSession.signInWithQuickConnect(serverURL: url, showCode: showCode) },
-        onlineAccount: nil,
-        signOut: { await JellyfinSession.signOut(scope: $0) },
-        failureMessage: JellyfinSession.failureMessage,
-        quickConnectFailureMessage: JellyfinSession.quickConnectFailureMessage,
-        users: { JellyfinSession.users.map { ServerUser(id: $0.userID, name: $0.userName, isActive: $0.userID == JellyfinSession.account?.userID) } },
-        addUser: { _ = try await JellyfinSession.addUser(username: $0, password: $1) },
-        addUserWithQuickConnect: { showCode in _ = try await JellyfinSession.addUserWithQuickConnect(showCode: showCode) },
-        switchUser: { await JellyfinSession.switchUser(to: $0) },
-        enterUser: { await JellyfinSession.switchUser(to: $0, evenOffline: true) },
-        removeUser: { await JellyfinSession.removeUser($0) }
-    )
+    static let jellyfin = jellyfinAPI(JellyfinSession.jellyfin, syncLiveTV: { JellyfinLiveTVProvider.sync($0 as? JellyfinProvider) })
+
+    /// No Live TV: Silo gives Jellyfin apps none. Its requests are signed in to along the way, with the same password.
+    static let silo = jellyfinAPI(JellyfinSession.silo, syncLiveTV: { _ in }, afterSignIn: { address, user, password in
+        await SeerrSession.shared.linkSilo(address: address, user: user, password: password)
+    })
+
+    /// A server that answers Jellyfin's API. `afterSignIn` gets the address, name and password that were accepted.
+    private static func jellyfinAPI(
+        _ session: JellyfinSession,
+        syncLiveTV: @escaping ((any MediaProvider)?) -> Void,
+        afterSignIn: (@MainActor (URL, String, String) async -> Void)? = nil
+    ) -> OtherServerKind {
+        OtherServerKind(
+            kind: session.kind,
+            account: { session.account.map { ($0.providerID, $0.serverName) } },
+            storedProvider: { session.storedProvider() },
+            storedMusicProvider: { session.storedProvider().map(JellyfinMusicProvider.init) },
+            isSameMusicAccount: { ($0 as? JellyfinMusicProvider)?.client.token == ($1 as? JellyfinMusicProvider)?.client.token },
+            syncLiveTV: syncLiveTV,
+            userName: { session.account?.userName },
+            signIn: { address, user, password in
+                _ = try await session.signIn(serverURL: address, username: user, password: password)
+                // Not waited for: the server is signed in either way.
+                if let afterSignIn { Task { await afterSignIn(address, user, password) } }
+            },
+            quickConnect: { url, showCode in _ = try await session.signInWithQuickConnect(serverURL: url, showCode: showCode) },
+            onlineAccount: nil,
+            signOut: { await session.signOut(scope: $0) },
+            failureMessage: session.failureMessage,
+            quickConnectFailureMessage: session.quickConnectFailureMessage,
+            users: { session.users.map { ServerUser(id: $0.userID, name: $0.userName, isActive: $0.userID == session.account?.userID) } },
+            addUser: { _ = try await session.addUser(username: $0, password: $1) },
+            addUserWithQuickConnect: { showCode in _ = try await session.addUserWithQuickConnect(showCode: showCode) },
+            switchUser: { await session.switchUser(to: $0) },
+            enterUser: { await session.switchUser(to: $0, evenOffline: true) },
+            removeUser: { await session.removeUser($0) }
+        )
+    }
 
     static let emby = OtherServerKind(
         kind: .emby,

@@ -17,7 +17,7 @@ extension SettingsContent {
     static func prepareSeerr() {
         let draft = AddSourceDraft()
         draft.serverURL = seerrHome?.absoluteString ?? ""
-        seerrMethod = .mediaServer
+        seerrMethod = SeerrSession.shared.homeMethod
         addSourceDraft = draft
     }
 
@@ -28,7 +28,7 @@ extension SettingsContent {
                 SettingsRowItem(id: "seerrUserInfo", title: "User", kind: .info(value: { account.userName })),
                 SettingsRowItem(id: "seerrSignOut", title: "Sign Out", kind: .action(destructive: true, handler: { vc in
                     let popup = ConfirmationPopupViewController(
-                        title: String(localized: "Sign out of Seerr?"), message: String(localized: "You can sign back in at any time."),
+                        title: String(localized: "Sign Out of \(account.serverName)?"), message: String(localized: "You can sign back in at any time."),
                         confirmTitle: String(localized: "Sign Out"), destructive: true) {
                             SeerrSession.shared.signOut()
                             addSourceDraft = AddSourceDraft()
@@ -57,12 +57,13 @@ extension SettingsContent {
         return [
             row("seerrWithMediaServer", "Emby or Jellyfin Account", .mediaServer),
             row("seerrWithAccount", "Seerr Account", .seerr),
+            row("seerrWithSilo", "\(MediaProviderKind.silo.displayName) Account", .silo),
         ] + (seerrHome == nil ? [row("seerrWithKey", "API Key", .apiKey)] : [])
     }
 
     private static func seerrAddress(_ draft: AddSourceDraft) -> EntryStep {
         EntryStep(id: "seerrURL", title: "Server Address",
-                  message: "Your Seerr server's address, with its port. Overseerr and Jellyseerr work too.",
+                  message: "Your Seerr server's address, with its port. Overseerr and Jellyseerr work too. For Silo, the address you open it at in a browser.",
                   placeholder: "Required", keyboard: .URL, contentType: .URL,
                   value: { draft.serverURL }, set: { draft.serverURL = $0; draft.status = .idle })
     }
@@ -79,11 +80,14 @@ extension SettingsContent {
                       keyboard: .asciiCapable, contentType: .password, isSecure: true,
                       value: { draft.password }, set: { draft.password = $0; draft.status = .idle })
         }
+        let silo = MediaProviderKind.silo.displayName
         return switch seerrMethod {
         case .mediaServer: [user("Username", "Enter your Emby or Jellyfin username."),
                             secret("Password", "Enter your Emby or Jellyfin password. Leave it empty if you have none.", placeholder: "None")]
         case .seerr: [user("Email", "Enter the email of your Seerr account."),
                       secret("Password", "Enter the password of your Seerr account.")]
+        case .silo: [user("Username", "Enter your \(silo) username. If your account has several profiles, write the profile after it, like name#Profile."),
+                     secret("Password", "Enter the password for this \(silo) user. Leave it empty if the user has none.", placeholder: "None")]
         case .apiKey: [secret("API Key", "In Seerr, open Settings > General. The key acts as the server's owner.")]
         }
     }

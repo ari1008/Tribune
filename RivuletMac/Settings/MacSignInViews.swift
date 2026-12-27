@@ -246,7 +246,7 @@ struct MacServerSignInSheet: View {
                                                              set: { if !$0 { quickConnectCode = nil } })) {
             Button("Cancel", role: .cancel) { quickConnectTask?.cancel() }
         } message: {
-            Text("On a device signed in to \(name), open Settings, choose Quick Connect and enter this code.")
+            Text(verbatim: server.quickConnectSteps)
         }
         .onDisappear { quickConnectTask?.cancel() }
     }

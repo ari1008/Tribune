@@ -25,23 +25,23 @@ final class JellyfinSessionTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
-        existingAccount = UserDefaults.standard.data(forKey: JellyfinSession.accountKey)
+        existingAccount = UserDefaults.standard.data(forKey: JellyfinSession.jellyfin.accountKey)
     }
 
     override func tearDown() async throws {
-        if JellyfinSession.account?.providerID == testProviderID {
-            await JellyfinSession.signOut()
+        if JellyfinSession.jellyfin.account?.providerID == testProviderID {
+            await JellyfinSession.jellyfin.signOut()
         }
         await CredentialRegistry.shared.clearToken(for: .server(providerID: testProviderID))
         if let existingAccount {
-            UserDefaults.standard.set(existingAccount, forKey: JellyfinSession.accountKey)
+            UserDefaults.standard.set(existingAccount, forKey: JellyfinSession.jellyfin.accountKey)
             MediaProviderRegistry.shared.populateFromCurrentAuth()
         }
         try await super.tearDown()
     }
 
     private func signIn(url: URL? = nil, password: String = "pw") async throws -> JellyfinSession.Account {
-        try await JellyfinSession.signIn(
+        try await JellyfinSession.jellyfin.signIn(
             serverURL: url ?? base, username: "bain", password: password, transport: server.transport
         )
     }
@@ -57,7 +57,7 @@ final class JellyfinSessionTests: XCTestCase {
         respondWithSuccessfulSignIn()
 
         _ = try await signIn()
-        await JellyfinSession.signOut(transport: { _ in throw URLError(.timedOut) })
+        await JellyfinSession.jellyfin.signOut(transport: { _ in throw URLError(.timedOut) })
 
         XCTAssertEqual(registeredAtCall, [true, false],
                        "the hook must see the provider after sign-in and its absence after sign-out")
@@ -135,7 +135,7 @@ final class JellyfinSessionTests: XCTestCase {
         for code in [URLError.Code.serverCertificateUntrusted, .serverCertificateHasUnknownRoot,
                      .serverCertificateHasBadDate, .serverCertificateNotYetValid] {
             do {
-                _ = try await JellyfinSession.signIn(serverURL: base, username: "bain", password: "pw",
+                _ = try await JellyfinSession.jellyfin.signIn(serverURL: base, username: "bain", password: "pw",
                                                      transport: { _ in throw URLError(code) })
                 XCTFail("expected a throw for \(code)")
             } catch JellyfinSignInError.untrustedCertificate {
@@ -161,7 +161,7 @@ final class JellyfinSessionTests: XCTestCase {
         } catch { XCTFail("got \(error)") }
         XCTAssertEqual(server.jsonBody(1)["Username"] as? String, "bain")
         XCTAssertEqual(server.jsonBody(1)["Pw"] as? String, "", "an empty password is valid on Jellyfin")
-        XCTAssertNotEqual(JellyfinSession.account?.providerID, testProviderID)
+        XCTAssertNotEqual(JellyfinSession.jellyfin.account?.providerID, testProviderID)
     }
 
     func test_signIn_probesTheNormalizedURL() async {
@@ -177,7 +177,7 @@ final class JellyfinSessionTests: XCTestCase {
         } catch let error as JellyfinSignInError {
             XCTAssertEqual(error, expected, line: line)
         } catch { XCTFail("got \(error)", line: line) }
-        XCTAssertNotEqual(JellyfinSession.account?.providerID, testProviderID, line: line)
+        XCTAssertNotEqual(JellyfinSession.jellyfin.account?.providerID, testProviderID, line: line)
     }
 
     // MARK: - Round trip
@@ -190,7 +190,7 @@ final class JellyfinSessionTests: XCTestCase {
         server.respond("/Users/AuthenticateWithQuickConnect",
                        body: #"{"AccessToken":"tok-qc","ServerId":"session-test","User":{"Id":"user-1","Name":"bain"}}"#)
         var shown: String?
-        let account = try await JellyfinSession.signInWithQuickConnect(
+        let account = try await JellyfinSession.jellyfin.signInWithQuickConnect(
             serverURL: base, pollInterval: .milliseconds(1), showCode: { shown = $0 }, transport: server.transport)
         XCTAssertEqual(shown, "949829")
         XCTAssertEqual(account.userName, "bain")
@@ -202,7 +202,7 @@ final class JellyfinSessionTests: XCTestCase {
         server.respond("/System/Info/Public", body: JellyfinFixtures.publicInfo(id: "session-test"))
         server.respond("/QuickConnect/Initiate", status: 401)
         do {
-            _ = try await JellyfinSession.signInWithQuickConnect(serverURL: base, showCode: { _ in }, transport: server.transport)
+            _ = try await JellyfinSession.jellyfin.signInWithQuickConnect(serverURL: base, showCode: { _ in }, transport: server.transport)
             XCTFail("expected a throw")
         } catch MediaProviderError.unauthorized {
         } catch { XCTFail("got \(error)") }
@@ -224,13 +224,13 @@ final class JellyfinSessionTests: XCTestCase {
         let tokenAtLogout = TokenProbe()
         let scope = CredentialScope.server(providerID: testProviderID)
         let credentials = CredentialRegistry.shared
-        await JellyfinSession.signOut(transport: { _ in
+        await JellyfinSession.jellyfin.signOut(transport: { _ in
             tokenAtLogout.record(credentials.token(for: scope))
             sent.fulfill()
             throw URLError(.timedOut)
         })
 
-        XCTAssertNil(JellyfinSession.account)
+        XCTAssertNil(JellyfinSession.jellyfin.account)
         await fulfillment(of: [sent], timeout: 5)
         XCTAssertTrue(tokenAtLogout.wasNil, "the token was still stored when logout went out")
     }
@@ -241,7 +241,7 @@ final class JellyfinSessionTests: XCTestCase {
         let account = try await signIn()
         XCTAssertEqual(account.providerID, testProviderID)
         XCTAssertEqual(account.serverName, "NAS")
-        XCTAssertEqual(JellyfinSession.account, account)
+        XCTAssertEqual(JellyfinSession.jellyfin.account, account)
         XCTAssertEqual(CredentialRegistry.shared.token(for: .server(providerID: testProviderID)), "tok-1")
         XCTAssertEqual(MediaProviderRegistry.shared.provider(for: testProviderID)?.kind, .jellyfin)
 
@@ -250,8 +250,8 @@ final class JellyfinSessionTests: XCTestCase {
         MediaProviderRegistry.shared.populateFromCurrentAuth()
         XCTAssertNotNil(MediaProviderRegistry.shared.provider(for: testProviderID))
 
-        await JellyfinSession.signOut()
-        XCTAssertNil(JellyfinSession.account)
+        await JellyfinSession.jellyfin.signOut()
+        XCTAssertNil(JellyfinSession.jellyfin.account)
         XCTAssertNil(CredentialRegistry.shared.token(for: .server(providerID: testProviderID)))
         XCTAssertNil(MediaProviderRegistry.shared.provider(for: testProviderID))
     }

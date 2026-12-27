@@ -4,14 +4,10 @@
 import Foundation
 import Observation
 
-/// The Requests page: your requests with their titles, then Seerr's lists.
+/// The Requests page: your requests with their titles, then the server's lists.
 @Observable @MainActor
 final class SeerrFeed {
-    struct Requested: Identifiable, Hashable {
-        let request: SeerrRequest
-        let title: SeerrTitle
-        var id: Int { request.id }
-    }
+    typealias Requested = RequestedTitle
 
     struct Row: Identifiable {
         let shelf: SeerrClient.Shelf
@@ -50,27 +46,22 @@ final class SeerrFeed {
         requested = items
     }
 
-    private static func shelves(_ client: SeerrClient) async -> [Row] {
+    private static func shelves(_ client: any RequestServer) async -> [Row] {
         let found = await withTaskGroup(of: (SeerrClient.Shelf, [SeerrTitle]).self) { group in
-            for shelf in SeerrClient.Shelf.allCases {
-                group.addTask { (shelf, (try? await client.shelf(shelf).titles) ?? []) }
+            for shelf in client.shelves {
+                group.addTask { (shelf, (try? await client.shelf(shelf)) ?? []) }
             }
             return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
         }
-        return SeerrClient.Shelf.allCases.compactMap { shelf in
+        return client.shelves.compactMap { shelf in
             guard let titles = found[shelf], !titles.isEmpty else { return nil }
             return Row(shelf: shelf, titles: titles)
         }
     }
 
-    /// Each request with its title, which Seerr only sends by id. One whose title can't be read is left out.
-    private static func requested(_ client: SeerrClient, user: Int) async -> Result<[Requested], SeerrError> {
+    private static func requested(_ client: any RequestServer, user: Int) async -> Result<[Requested], SeerrError> {
         do {
-            let requests = try await client.requests(by: user)
-            let titles = await client.titles(Set(requests.map(\.titleID)))
-            return .success(requests.compactMap { request in
-                titles[request.titleID].map { Requested(request: request, title: $0) }
-            })
+            return .success(try await client.requested(by: user))
         } catch {
             return .failure(error as? SeerrError ?? .unreachable)
         }

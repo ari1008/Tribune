@@ -14,6 +14,8 @@ enum MediaProviderKind: String, Sendable, Hashable, Codable, CaseIterable {
     case plex
     case jellyfin
     case emby
+    /// Silo (github.com/Silo-Server), which answers Jellyfin's API and takes requests through its own.
+    case silo
     /// The films and series of an Xtream subscription (`IPTVLibraries`), kept apart from the servers.
     case iptv
 }
@@ -53,7 +55,7 @@ extension MediaProviderKind {
     }
 
     /// The servers beside the selected Plex one, in the order Home and the sidebar list them.
-    static let otherServerKinds: [Self] = [.jellyfin, .emby]
+    static let otherServerKinds: [Self] = [.jellyfin, .emby, .silo]
 
     /// The server type as a source badge shows it.
     var displayName: String {
@@ -61,6 +63,7 @@ extension MediaProviderKind {
         case .plex: "Plex"
         case .jellyfin: "Jellyfin"
         case .emby: "Emby"
+        case .silo: "Silo"
         case .iptv: "IPTV"
         }
     }

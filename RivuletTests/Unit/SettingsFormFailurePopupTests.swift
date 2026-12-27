@@ -51,7 +51,7 @@ final class SettingsFormFailurePopupTests: XCTestCase {
     }
 
     func test_jellyfinSignInFailure_isAPopup_notARow() throws {
-        guard JellyfinSession.account == nil else { throw XCTSkip("a Jellyfin sign-in exists on this simulator") }
+        guard JellyfinSession.jellyfin.account == nil else { throw XCTSkip("a Jellyfin sign-in exists on this simulator") }
         SettingsContent.addSourceDraft = AddSourceDraft()   // no address, no username
         let page = try onScreen(.jellyfin)
 

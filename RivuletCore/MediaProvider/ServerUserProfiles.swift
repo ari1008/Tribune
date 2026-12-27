@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// How a switch to a saved Jellyfin or Emby user ended. The user's token is tried before anything changes.
+/// How a switch to a saved Jellyfin, Silo or Emby user ended. The user's token is tried before anything changes.
 enum ServerUserSwitchResult: Equatable {
     case switched
     /// Already the active user: nothing to do.
@@ -27,7 +27,7 @@ enum ServerUserSwitchResult: Equatable {
     }
 }
 
-/// The Jellyfin and Emby users the profile pickers offer, the way Plex Home users are offered.
+/// The Jellyfin, Silo and Emby users the profile pickers offer, the way Plex Home users are offered.
 /// A server with one signed-in user offers none: there is nothing to switch to.
 @MainActor
 enum ServerUserProfiles {
@@ -43,13 +43,17 @@ enum ServerUserProfiles {
         var id: String { "\(kind.rawValue):\(userID)" }
     }
 
+    private static let jellyfinSessions = [JellyfinSession.jellyfin, JellyfinSession.silo]
+
     /// Users of every server with more than one, active users first, then by name.
     static var profiles: [Profile] {
-        let jellyfin = JellyfinSession.users.count > 1 ? JellyfinSession.users.map { user in
-            Profile(kind: .jellyfin, userID: user.userID, name: user.userName, serverName: user.serverName,
-                    isActive: user.userID == JellyfinSession.account?.userID,
-                    imageURL: imageURL(user.serverURL, path: "UserImage", query: [URLQueryItem(name: "userId", value: user.userID)]))
-        } : []
+        let jellyfin = jellyfinSessions.filter { $0.users.count > 1 }.flatMap { session in
+            session.users.map { user in
+                Profile(kind: session.kind, userID: user.userID, name: user.userName, serverName: user.serverName,
+                        isActive: user.userID == session.account?.userID,
+                        imageURL: imageURL(user.serverURL, path: "UserImage", query: [URLQueryItem(name: "userId", value: user.userID)]))
+            }
+        }
         let emby = EmbySession.users.count > 1 ? EmbySession.users.map { user in
             Profile(kind: .emby, userID: user.userID, name: user.userName, serverName: user.serverName,
                     isActive: user.userID == EmbySession.account?.userID,
@@ -61,14 +65,15 @@ enum ServerUserProfiles {
         }
     }
 
-    static var canSwitch: Bool { JellyfinSession.users.count > 1 || EmbySession.users.count > 1 }
+    static var canSwitch: Bool { jellyfinSessions.contains { $0.users.count > 1 } || EmbySession.users.count > 1 }
 
     /// Makes `profile` its server's active user.
     @discardableResult
     static func switchTo(_ profile: Profile) async -> ServerUserSwitchResult {
         guard !profile.isActive else { return .unchanged }
         switch profile.kind {
-        case .jellyfin: return await JellyfinSession.switchUser(to: profile.userID)
+        case .jellyfin: return await JellyfinSession.jellyfin.switchUser(to: profile.userID)
+        case .silo: return await JellyfinSession.silo.switchUser(to: profile.userID)
         case .emby: return await EmbySession.switchUser(to: profile.userID)
         default: return .failed
         }
@@ -79,8 +84,10 @@ enum ServerUserProfiles {
         if let id = viewer.serverUsers?[MediaProviderKind.emby.rawValue], let user = EmbySession.users.first(where: { $0.userID == id }) {
             return imageURL(user.serverURL, path: "Users/\(id)/Images/Primary", query: [])
         }
-        if let id = viewer.serverUsers?[MediaProviderKind.jellyfin.rawValue], let user = JellyfinSession.users.first(where: { $0.userID == id }) {
-            return imageURL(user.serverURL, path: "UserImage", query: [URLQueryItem(name: "userId", value: id)])
+        for session in jellyfinSessions {
+            if let id = viewer.serverUsers?[session.kind.rawValue], let user = session.users.first(where: { $0.userID == id }) {
+                return imageURL(user.serverURL, path: "UserImage", query: [URLQueryItem(name: "userId", value: id)])
+            }
         }
         return nil
     }

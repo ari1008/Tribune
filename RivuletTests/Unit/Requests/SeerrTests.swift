@@ -97,7 +97,7 @@ final class SeerrClientTests: XCTestCase {
           {"id":3,"mediaType":"tv","name":"Dark","firstAirDate":"","mediaInfo":{"tmdbId":3,"status":5}},
           {"id":4,"mediaType":"collection","title":"A Collection"}]}
         """)
-        let titles = try await client().search("x").titles
+        let titles = try await client().search("x")
         XCTAssertEqual(titles.map(\.title), ["Heat", "Dark"])
         XCTAssertEqual(titles[0].year, "1995")
         XCTAssertEqual(titles[0].availability, .notRequested)

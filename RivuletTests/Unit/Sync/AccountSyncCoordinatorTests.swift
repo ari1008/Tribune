@@ -300,7 +300,7 @@ final class AccountSyncCoordinatorTests: XCTestCase {
     /// A user switch is device-local: the vault keeps the user the server was signed in with, and the
     /// next cycle neither uploads the switched-to user nor takes the vault's user back.
     func test_aUserSwitchHereIsNotSyncedAndNotUndoneByTheNextCycle() async throws {
-        let keys = [JellyfinSession.accountKey, JellyfinSession.savedUsersKey, JellyfinSession.vaultUserKey]
+        let keys = [JellyfinSession.jellyfin.accountKey, JellyfinSession.jellyfin.savedUsersKey, JellyfinSession.jellyfin.vaultUserKey]
         // A sign-in already on the simulator is set aside and put back.
         let saved = keys.map { UserDefaults.standard.object(forKey: $0) }
         keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
@@ -308,8 +308,8 @@ final class AccountSyncCoordinatorTests: XCTestCase {
         let url = URL(string: "http://127.0.0.1:9")!
         let adult = JellyfinSession.Account(serverURL: url, serverID: "sync-switch", serverName: "S", userID: "adult", userName: "Adult")
         let kid = JellyfinSession.Account(serverURL: url, serverID: "sync-switch", serverName: "S", userID: "kid", userName: "Kid")
-        UserDefaults.standard.set(try JSONEncoder().encode(adult), forKey: JellyfinSession.accountKey)
-        UserDefaults.standard.set(try JSONEncoder().encode([kid]), forKey: JellyfinSession.savedUsersKey)
+        UserDefaults.standard.set(try JSONEncoder().encode(adult), forKey: JellyfinSession.jellyfin.accountKey)
+        UserDefaults.standard.set(try JSONEncoder().encode([kid]), forKey: JellyfinSession.jellyfin.savedUsersKey)
         try await CredentialRegistry.shared.setToken("adult-token", for: .server(providerID: provider))
         try await CredentialRegistry.shared.setToken("kid-token", for: .serverUser(providerID: provider, userID: "kid"))
         defer {
@@ -330,13 +330,13 @@ final class AccountSyncCoordinatorTests: XCTestCase {
 
         let fake = FakeJellyfinServer()
         fake.respond("/Users/Me", body: #"{"Id":"kid","Name":"Kid"}"#)
-        let result = await JellyfinSession.switchUser(to: "kid", transport: fake.transport)
+        let result = await JellyfinSession.jellyfin.switchUser(to: "kid", transport: fake.transport)
         XCTAssertEqual(result, .switched)
         clock = clock.addingTimeInterval(60)
         let changed = try await c.sync()
 
         XCTAssertFalse(changed)
-        XCTAssertEqual(JellyfinSession.account?.userID, "kid", "the vault's user does not replace the switched-to one")
+        XCTAssertEqual(JellyfinSession.jellyfin.account?.userID, "kid", "the vault's user does not replace the switched-to one")
         XCTAssertEqual(vault.saves, savesBefore, "nothing new to upload")
         XCTAssertEqual(vault.stored[provider], uploaded)
         let body = try XCTUnwrap(SyncBodies.decode(MediaServerSyncBody<JellyfinSession.Account>.self, uploaded.body))
@@ -346,20 +346,20 @@ final class AccountSyncCoordinatorTests: XCTestCase {
 
     /// Adopting what the vault holds never replaces a user who is signed in here, switched or not.
     func test_adoptionRefusesWhileTheServerIsSignedInHere() async throws {
-        let saved = UserDefaults.standard.data(forKey: JellyfinSession.accountKey)
+        let saved = UserDefaults.standard.data(forKey: JellyfinSession.jellyfin.accountKey)
         let url = URL(string: "http://127.0.0.1:9")!
         let kid = JellyfinSession.Account(serverURL: url, serverID: "adopt-test", serverName: "S", userID: "kid", userName: "Kid")
         let adult = JellyfinSession.Account(serverURL: url, serverID: "adopt-test", serverName: "S", userID: "adult", userName: "Adult")
-        UserDefaults.standard.set(try JSONEncoder().encode(kid), forKey: JellyfinSession.accountKey)
+        UserDefaults.standard.set(try JSONEncoder().encode(kid), forKey: JellyfinSession.jellyfin.accountKey)
         defer {
-            if let saved { UserDefaults.standard.set(saved, forKey: JellyfinSession.accountKey) } else { UserDefaults.standard.removeObject(forKey: JellyfinSession.accountKey) }
+            if let saved { UserDefaults.standard.set(saved, forKey: JellyfinSession.jellyfin.accountKey) } else { UserDefaults.standard.removeObject(forKey: JellyfinSession.jellyfin.accountKey) }
         }
         let fake = FakeJellyfinServer()
         fake.respond("/Users/Me", body: #"{"Id":"adult","Name":"Adult"}"#)
 
-        let outcome = await JellyfinSession.adopt(account: adult, token: "adult-token", transport: fake.transport)
+        let outcome = await JellyfinSession.jellyfin.adopt(account: adult, token: "adult-token", transport: fake.transport)
 
         XCTAssertEqual(outcome, .refused)
-        XCTAssertEqual(JellyfinSession.account?.userID, "kid")
+        XCTAssertEqual(JellyfinSession.jellyfin.account?.userID, "kid")
     }
 }

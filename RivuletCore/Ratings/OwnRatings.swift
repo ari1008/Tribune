@@ -8,7 +8,7 @@ import Foundation
 nonisolated enum OwnRatings {
     /// MDBList first, which has every source; then Seerr, which has Rotten Tomatoes and IMDb.
     static func ratings(type: String, tmdbID: String) async -> [MediaRating] {
-        let (mdblist, seerr) = await MainActor.run { (MDBListAccount.shared.client, SeerrSession.shared.client) }
+        let (mdblist, seerr) = await MainActor.run { (MDBListAccount.shared.client, SeerrSession.shared.client as? SeerrClient) }
         return await ratings(type: type, tmdbID: tmdbID, mdblist: mdblist, seerr: seerr)
     }
 

@@ -29,7 +29,7 @@ nonisolated enum HouseholdDefaults {
     private static let systemPrefixes = ["Apple", "NS", "com.apple.", "SK"]
     /// Any of these means a sign-in or source was set up here. Persisted keys, so they never change.
     private static let setupKeys = [
-        "setupComplete", "plexHasPersistedSession", "jellyfinAccount", "embyAccount", "liveTVSourceConfigurations"
+        "setupComplete", "plexHasPersistedSession", "jellyfinAccount", "embyAccount", "siloAccount", "liveTVSourceConfigurations"
     ]
 
     // MARK: - Rules

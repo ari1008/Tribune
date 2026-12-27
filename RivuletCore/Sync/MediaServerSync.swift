@@ -3,31 +3,35 @@
 
 import Foundation
 
-/// What iCloud carries for a Jellyfin or Emby sign-in: the stored account and its access token.
+/// What iCloud carries for a Jellyfin, Silo or Emby sign-in: the stored account and its access token.
 @MainActor
 struct MediaServerSyncBody<Account: Codable>: Codable {
     var account: Account
     var token: String
 }
 
-/// The Jellyfin and Emby vault kinds, beside the Plex and Live TV ones.
+/// The Jellyfin, Silo and Emby vault kinds, beside the Plex and Live TV ones.
 extension SyncedAccountKind {
-    static var jellyfin: SyncedAccountKind {
-        SyncedAccountKind(
-            kind: "jellyfin", updatesInPlace: false,
+    static var jellyfin: SyncedAccountKind { .jellyfinAPI(JellyfinSession.jellyfin) }
+    static var silo: SyncedAccountKind { .jellyfinAPI(JellyfinSession.silo) }
+
+    private static func jellyfinAPI(_ session: JellyfinSession) -> SyncedAccountKind {
+        let kind = session.kind.rawValue
+        return SyncedAccountKind(
+            kind: kind, updatesInPlace: false,
             export: {
                 // The user the server was signed in with, wherever a switch has put them.
-                guard let vault = JellyfinSession.vaultCredential else { return [] }
-                return [AccountExport(id: vault.account.providerID, kind: "jellyfin", identity: nil,
+                guard let vault = session.vaultCredential else { return [] }
+                return [AccountExport(id: vault.account.providerID, kind: kind, identity: nil,
                                       body: SyncBodies.encode(MediaServerSyncBody(account: vault.account, token: vault.token)))]
             },
             adopt: { entry in
                 guard let body = SyncBodies.decode(MediaServerSyncBody<JellyfinSession.Account>.self, entry.body) else { return .refused }
-                return await JellyfinSession.adopt(account: body.account, token: body.token)
+                return await session.adopt(account: body.account, token: body.token)
             },
             remove: { entry in
-                guard JellyfinSession.account?.providerID == entry.id else { return }
-                await JellyfinSession.signOut(scope: .syncedRemoval)
+                guard session.account?.providerID == entry.id else { return }
+                await session.signOut(scope: .syncedRemoval)
             })
     }
 

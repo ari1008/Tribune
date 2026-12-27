@@ -1,13 +1,49 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {},
+    "" : {
+
+    },
     " " : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : " "
+          }
+        }
+      }
+    },
+    "%@ has no watchlist" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat keine Watchlist"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a pas de liste de suivi"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В %@ нет списка просмотра."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有观看列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 沒有觀看清單"
           }
         }
       }
@@ -17056,6 +17092,16 @@
         }
       }
     },
+    "In a browser signed in to Silo, open your server's address followed by /activate, enter this code and choose the profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans un navigateur connecté à Silo, ouvrez l’adresse de votre serveur suivie de /activate, entrez ce code et choisissez le profil."
+          }
+        }
+      }
+    },
     "In This Collection" : {
       "localizations" : {
         "de" : {
@@ -17570,40 +17616,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jellyfin 不接受該使用者名稱和密碼。"
-          }
-        }
-      }
-    },
-    "Jellyfin has no watchlist" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jellyfin hat keine Watchlist"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jellyfin n’a pas de liste de suivi"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В Jellyfin нет списка просмотра."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jellyfin 没有观看列表"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jellyfin 沒有觀看清單"
           }
         }
       }
@@ -21001,6 +21013,16 @@
         }
       }
     },
+    "No Silo server answers apps at that address. Ask whoever runs it for the address for Jellyfin apps, usually with port 8096." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun serveur Silo ne répond aux apps à cette adresse. Demandez à la personne qui le gère l’adresse pour les apps Jellyfin, en général avec le port 8096."
+          }
+        }
+      }
+    },
     "No Subtitles Found" : {
       "localizations" : {
         "de" : {
@@ -22009,6 +22031,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最早上映"
+          }
+        }
+      }
+    },
+    "On a device signed in to %@ as the user to add, open Settings, choose Quick Connect and enter this code." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur un appareil connecté à %@ avec l’utilisateur à ajouter, ouvrez Réglages, choisissez Quick Connect et saisissez ce code."
           }
         }
       }
@@ -25169,6 +25201,16 @@
         }
       }
     },
+    "Quick Connect is off on this server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion rapide est désactivée sur ce serveur."
+          }
+        }
+      }
+    },
     "Quick Connect is off on this server. Turn it on in the Jellyfin dashboard, under General." : {
       "localizations" : {
         "de" : {
@@ -27184,6 +27226,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demandes"
+          }
+        }
+      }
+    },
+    "Requests are turned off on this server. Ask whoever runs it to turn them on." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les demandes sont désactivées sur ce serveur. Demandez à la personne qui le gère de les activer."
           }
         }
       }
@@ -30598,6 +30650,16 @@
         }
       }
     },
+    "Silo didn't accept that username and password. If your account has several profiles, write the profile after the name, like name#Profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silo n’a pas accepté ce nom et ce mot de passe. Si votre compte a plusieurs profils, écrivez le profil après le nom, comme nom#Profil."
+          }
+        }
+      }
+    },
     "Similar Artists" : {
       "localizations" : {
         "de" : {
@@ -33323,6 +33385,16 @@
         }
       }
     },
+    "The address your server gives for Jellyfin apps, usually with port 8096. If your account has several profiles, write the profile after the username, like name#Profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse que votre serveur donne pour les apps Jellyfin, en général avec le port 8096. Si votre compte a plusieurs profils, écrivez le profil après le nom, comme nom#Profil."
+          }
+        }
+      }
+    },
     "The download is too large." : {
       "localizations" : {
         "de" : {
@@ -33997,6 +34069,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器無法播放此影片：%@"
+          }
+        }
+      }
+    },
+    "The server couldn't complete this. Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur n’a pas pu terminer. Réessayez dans un instant."
           }
         }
       }
@@ -35061,6 +35143,16 @@
         }
       }
     },
+    "There is no Silo server at this address. Use the address you open Silo at in a browser, usually with port 8090." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a pas de serveur Silo à cette adresse. Utilisez l’adresse à laquelle vous ouvrez Silo dans un navigateur, en général avec le port 8090."
+          }
+        }
+      }
+    },
     "These set how far the skip buttons jump." : {
       "localizations" : {
         "de" : {
@@ -35653,6 +35745,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此伺服器的 HTTPS 憑證不受信任。請嘗試使用其 http:// 位址。"
+          }
+        }
+      }
+    },
+    "This Silo profile is locked with a PIN. Write another profile after the username, like name#Profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce profil Silo est verrouillé par un code PIN. Écrivez un autre profil après le nom, comme nom#Profil."
           }
         }
       }
@@ -39637,6 +39739,16 @@
         }
       }
     },
+    "Your account isn't allowed to do this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte n’a pas le droit de faire cela."
+          }
+        }
+      }
+    },
     "Your biggest day" : {
       "localizations" : {
         "de" : {
@@ -40169,6 +40281,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器"
+          }
+        }
+      }
+    },
+    "Your sign-in for requests has expired. Sign in again in Account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre connexion pour les demandes a expiré. Reconnectez-vous dans Compte."
           }
         }
       }

@@ -141,9 +141,9 @@ struct IOSRequestsView: View {
         try? await Task.sleep(for: .milliseconds(300))
         guard !Task.isCancelled else { return }
         do {
-            let page = try await client.search(text)
+            let found = try await client.search(text)
             guard !Task.isCancelled else { return }
-            results = page.titles
+            results = found
             answered = text
         } catch {
             // A newer keystroke cancelled this one and owns the page now.

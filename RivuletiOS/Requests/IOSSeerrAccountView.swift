@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-/// Account > Seerr. Signed out: the address, then the account to use. Signed in: the server, the user and Sign Out.
+/// Account > Requests, for a Seerr or a Silo. Signed out: the address, then the account to use. Signed in: the server, the user and Sign Out.
 struct IOSSeerrAccountView: View {
     private let session = SeerrSession.shared
     @State private var address = ""
@@ -26,10 +26,10 @@ struct IOSSeerrAccountView: View {
                 } footer: {
                     Text("Requests is in the sidebar on iPad, and in Library on iPhone.")
                 }
-                let synced = ViewerStore.shared.isManager && CloudSync.shared.isSynced(accountID: SeerrSession.syncID)
+                let synced = session.isShareable && ViewerStore.shared.isManager && CloudSync.shared.isSynced(accountID: SeerrSession.syncID)
                 Section {
                     Button("Sign Out", role: .destructive) { confirmingSignOut = true }
-                        .confirmationDialog("Sign out of Seerr?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
+                        .confirmationDialog("Sign out of \(account.serverName)?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
                             if synced {
                                 Button("This Device Only") { session.signOut() }
                                 Button("All Devices", role: .destructive) { session.signOut(scope: .everywhere) }
@@ -48,8 +48,12 @@ struct IOSSeerrAccountView: View {
                 signInSections
             }
         }
-        .navigationTitle("Seerr")
-        .onAppear { if address.isEmpty, let home = homeServer { address = home.absoluteString } }
+        .navigationTitle("Requests")
+        .onAppear { 
+            guard address.isEmpty, let home = homeServer else { return }
+            address = home.absoluteString
+            method = session.homeMethod
+        }
         .disabled(isSigningIn)
         .alert("Couldn't Sign In", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -65,17 +69,18 @@ struct IOSSeerrAccountView: View {
             } header: {
                 Text("Server")
             } footer: {
-                Text("Your Seerr server's address, with its port. Overseerr and Jellyseerr work too.")
+                Text("Your Seerr server's address, with its port. Overseerr and Jellyseerr work too. For Silo, the address you open it at in a browser.")
             }
         }
         Section {
             Picker("Sign In With", selection: $method) {
                 Text("Emby or Jellyfin Account").tag(SeerrSession.SignInMethod.mediaServer)
                 Text("Seerr Account").tag(SeerrSession.SignInMethod.seerr)
+                Text("\(MediaProviderKind.silo.displayName) Account").tag(SeerrSession.SignInMethod.silo)
                 if homeServer == nil { Text("API Key").tag(SeerrSession.SignInMethod.apiKey) }
             }
             switch method {
-            case .mediaServer:
+            case .mediaServer, .silo:
                 IOSFormField("Username", text: $user, prompt: "Required", kind: .username)
                 IOSFormField("Password", text: $secret, prompt: "None", kind: .password)
             case .seerr:
@@ -87,6 +92,8 @@ struct IOSSeerrAccountView: View {
         } footer: {
             if method == .apiKey {
                 Text("In Seerr, open Settings > General. The key acts as the server's owner.")
+            } else if method == .silo {
+                Text("If your account has several profiles, write the profile after the username, like name#Profile.")
             } else if homeServer != nil {
                 Text("Sign in with your own account, so your requests are in your name.")
             }

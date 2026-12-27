@@ -11,13 +11,13 @@ final class MediaServerSyncTests: XCTestCase {
 
     override func setUp() async throws {
         try await super.setUp()
-        savedJellyfin = UserDefaults.standard.data(forKey: JellyfinSession.accountKey)
+        savedJellyfin = UserDefaults.standard.data(forKey: JellyfinSession.jellyfin.accountKey)
         savedEmby = UserDefaults.standard.data(forKey: EmbySession.accountKey)
         guard savedJellyfin == nil, savedEmby == nil else { throw XCTSkip("a Jellyfin or Emby sign-in exists on this simulator") }
     }
 
     override func tearDown() async throws {
-        UserDefaults.standard.removeObject(forKey: JellyfinSession.accountKey)
+        UserDefaults.standard.removeObject(forKey: JellyfinSession.jellyfin.accountKey)
         UserDefaults.standard.removeObject(forKey: EmbySession.accountKey)
         await CredentialRegistry.shared.clearToken(for: .server(providerID: "jellyfin:srv"))
         await CredentialRegistry.shared.clearToken(for: .server(providerID: "emby:srv"))
@@ -25,13 +25,13 @@ final class MediaServerSyncTests: XCTestCase {
     }
 
     func test_bothAppsSyncJellyfinAndEmby() {
-        XCTAssertEqual(CloudSync.accountKinds.map(\.kind), ["plex", "livetv", "guide", "jellyfin", "emby", "seerr", "mdblist", "tmdb", "subtitles"])
+        XCTAssertEqual(CloudSync.accountKinds.map(\.kind), ["plex", "livetv", "guide", "jellyfin", "emby", "silo", "seerr", "mdblist", "tmdb", "subtitles"])
     }
 
     func test_jellyfinExportsAccountAndToken() async throws {
         let account = JellyfinSession.Account(serverURL: URL(string: "http://nas:8096")!, serverID: "srv",
                                               serverName: "NAS", userID: "u1", userName: "bain")
-        UserDefaults.standard.set(try JSONEncoder().encode(account), forKey: JellyfinSession.accountKey)
+        UserDefaults.standard.set(try JSONEncoder().encode(account), forKey: JellyfinSession.jellyfin.accountKey)
         try await CredentialRegistry.shared.setToken("tok", for: .server(providerID: account.providerID))
 
         let exports = await SyncedAccountKind.jellyfin.export()

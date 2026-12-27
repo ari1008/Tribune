@@ -4,7 +4,7 @@
 //  JellyfinSession+Users.swift
 //  Rivulet
 //
-//  More users of the signed-in Jellyfin server, for the profile picker. `account` stays the one
+//  More users of the signed-in server, for the profile picker. `account` stays the one
 //  active user every other part of the app reads; the others wait in `savedUsers`, each with
 //  its own token under `CredentialScope.serverUser`. Switching swaps one in, so nothing keyed
 //  on the active account changes shape. A switch is device-local: iCloud Sync keeps carrying the
@@ -15,24 +15,24 @@ import Foundation
 
 extension JellyfinSession {
 
-    static let savedUsersKey = "jellyfinSavedUsers"
+    var savedUsersKey: String { "\(kind.rawValue)SavedUsers" }
     /// The user whose sign-in iCloud Sync carries, set when the server is signed in or adopted.
-    static let vaultUserKey = "jellyfinVaultUser"
+    var vaultUserKey: String { "\(kind.rawValue)VaultUser" }
 
     /// Runs just before a switch changes the active user (the tvOS music queue stops here).
     static var onWillSwitchUser: (() -> Void)?
 
     /// The server's other signed-in users, active one excluded, in the order they were added.
-    static var savedUsers: [Account] {
+    var savedUsers: [Account] {
         guard let data = UserDefaults.standard.data(forKey: savedUsersKey),
               let users = try? JSONDecoder().decode([Account].self, from: data) else { return [] }
         return users
     }
 
     /// Every signed-in user of the server, the active one first.
-    static var users: [Account] { [account].compactMap { $0 } + savedUsers }
+    var users: [Account] { [account].compactMap { $0 } + savedUsers }
 
-    private static func setSavedUsers(_ users: [Account]) {
+    private func setSavedUsers(_ users: [Account]) {
         if users.isEmpty {
             UserDefaults.standard.removeObject(forKey: savedUsersKey)
         } else if let data = try? JSONEncoder().encode(users) {
@@ -40,16 +40,16 @@ extension JellyfinSession {
         }
     }
 
-    private static func savedScope(_ user: Account) -> CredentialScope {
+    private func savedScope(_ user: Account) -> CredentialScope {
         .serverUser(providerID: user.providerID, userID: user.userID)
     }
 
     /// The user the vault holds; the active one until a switch says otherwise.
-    static var vaultUserID: String? {
+    var vaultUserID: String? {
         UserDefaults.standard.string(forKey: vaultUserKey) ?? account?.userID
     }
 
-    static func setVaultUser(_ userID: String?) {
+    func setVaultUser(_ userID: String?) {
         if let userID { UserDefaults.standard.set(userID, forKey: vaultUserKey) } else {
             UserDefaults.standard.removeObject(forKey: vaultUserKey)
         }
@@ -57,7 +57,7 @@ extension JellyfinSession {
 
     /// What iCloud Sync exports: the user the server was signed in with and that user's token,
     /// wherever a switch has put them. Nil once that user was removed here.
-    static var vaultCredential: (account: Account, token: String)? {
+    var vaultCredential: (account: Account, token: String)? {
         guard let active = account, let vaultID = vaultUserID else { return nil }
         if active.userID == vaultID {
             return CredentialRegistry.shared.token(for: .server(providerID: active.providerID)).map { (active, $0) }
@@ -69,7 +69,7 @@ extension JellyfinSession {
 
     /// Ends a session this device opened, unless the token is one it still holds: a server may hand
     /// back the same token for the same user and device.
-    private static func endSession(
+    private func endSession(
         token: String, serverURL: URL, transport: @escaping JellyfinClient.Transport
     ) {
         let held = users.compactMap { user in
@@ -83,7 +83,7 @@ extension JellyfinSession {
     /// Signs another user of the active server in and keeps them for the picker; the active
     /// user stays. Signing in the active user again changes nothing.
     @discardableResult
-    static func addUser(
+    func addUser(
         username: String,
         password: String,
         transport: @escaping JellyfinClient.Transport = { try await URLSession.shared.data(for: $0) }
@@ -99,7 +99,7 @@ extension JellyfinSession {
     /// `addUser` by Quick Connect: `showCode` gets the code to approve on a device signed in as
     /// that user, then this polls until it is approved or the task is cancelled.
     @discardableResult
-    static func addUserWithQuickConnect(
+    func addUserWithQuickConnect(
         pollInterval: Duration = .seconds(3),
         showCode: (String) -> Void,
         transport: @escaping JellyfinClient.Transport = { try await URLSession.shared.data(for: $0) }
@@ -122,7 +122,7 @@ extension JellyfinSession {
         return try keep(auth, username: "", on: active, transport: transport)
     }
 
-    private static func keep(
+    private func keep(
         _ auth: JFAuthenticationResult, username: String, on active: Account,
         transport: @escaping JellyfinClient.Transport,
         isShared: @MainActor (String) -> Bool = { CloudSync.shared.wasShared(accountID: $0) }
@@ -143,14 +143,14 @@ extension JellyfinSession {
             return active
         }
         let user = Account(serverURL: active.serverURL, serverID: active.serverID, serverName: active.serverName,
-                           userID: userID, userName: auth.user?.name ?? username)
+                           userID: userID, userName: auth.user?.name ?? username, kind: active.kind)
         let replaced = CredentialRegistry.shared.token(for: savedScope(user))
         guard KeychainHelper.set(token, forKey: savedScope(user).keychainKey) else {
             endSession(token: token, serverURL: active.serverURL, transport: transport)
             throw MediaProviderError.backendSpecific(underlying: String(localized: "Failed to write credential to Keychain"))
         }
         setSavedUsers(savedUsers.filter { $0.userID != userID } + [user])
-        onChanged?()
+        Self.onChanged?()
         // The same user added again: the session their old token held ends, unless iCloud shared it.
         if let replaced, replaced != token, !(userID == vaultUserID && isShared(user.providerID)) {
             endSession(token: replaced, serverURL: active.serverURL, transport: transport)
@@ -163,7 +163,7 @@ extension JellyfinSession {
     /// Sync: the vault keeps the user the server was signed in with. `evenOffline` also switches when
     /// the server can't be reached, so a person can enter their profile and watch their downloads.
     @discardableResult
-    static func switchUser(
+    func switchUser(
         to userID: String,
         evenOffline: Bool = false,
         transport: @escaping JellyfinClient.Transport = { try await URLSession.shared.data(for: $0) }
@@ -193,7 +193,7 @@ extension JellyfinSession {
             else { KeychainHelper.delete(savedScope(active).keychainKey) }
             return .failed
         }
-        onWillSwitchUser?()
+        Self.onWillSwitchUser?()
         // The first switch pins the vault to the user being left, before anything else moves.
         if UserDefaults.standard.string(forKey: vaultUserKey) == nil { setVaultUser(active.userID) }
         KeychainHelper.delete(savedScope(next).keychainKey)
@@ -202,15 +202,15 @@ extension JellyfinSession {
         TitleCopies.Cache.shared.removeAll()
         MediaProviderRegistry.shared.populateFromCurrentAuth()
         MusicProviderRegistry.shared.populateFromCurrentAuth()
-        onChanged?()
-        if !evenOffline { ViewerStore.shared.serverUserChosen(userID, on: .jellyfin) }
+        Self.onChanged?()
+        if !evenOffline { ViewerStore.shared.serverUserChosen(userID, on: kind) }
         return .switched
     }
 
     /// Forgets a saved user here and ends their server session without waiting. The user the
     /// vault carries keeps that session once iCloud shared it: another device holds the same
     /// token. `revoke` overrides that default.
-    static func removeUser(
+    func removeUser(
         _ userID: String,
         revoke: Bool? = nil,
         isShared: @MainActor (String) -> Bool = { CloudSync.shared.wasShared(accountID: $0) },
@@ -221,7 +221,7 @@ extension JellyfinSession {
         let token = CredentialRegistry.shared.token(for: savedScope(user))
         await CredentialRegistry.shared.clearToken(for: savedScope(user))
         setSavedUsers(savedUsers.filter { $0.userID != userID })
-        onChanged?()
+        Self.onChanged?()
         guard revoke, let token else { return }
         endSession(token: token, serverURL: user.serverURL, transport: transport)
     }
@@ -229,7 +229,7 @@ extension JellyfinSession {
     /// Part of signing out of the server: every saved user goes too, and their own sessions end
     /// (only the vault user's token may be one iCloud shared). `vaultUserID` is read before the
     /// sign-out clears it.
-    static func removeAllSavedUsers(
+    func removeAllSavedUsers(
         scope: SignOutScope, vaultUserID: String?, shared: Bool, transport: @escaping JellyfinClient.Transport
     ) async {
         for user in savedUsers {

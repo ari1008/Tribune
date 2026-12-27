@@ -14,6 +14,11 @@ nonisolated enum SeerrError: Error, Equatable, Sendable {
     /// The saved sign-in has expired or was revoked.
     case signedOut
     case notAllowed
+    /// The server can take requests, and its administrator has that turned off.
+    case requestsOff
+    case notSilo
+    /// Every profile of the Silo account asks for a PIN.
+    case profileLocked
     case quotaReached
     case alreadyRequested
     case nothingToRequest
@@ -28,13 +33,28 @@ extension SeerrError: LocalizedError {
         case .notSeerr: String(localized: "There is no Seerr server ready at this address.")
         case .wrongCredentials: String(localized: "The server didn't accept the sign-in.")
         case .signInDisabled: String(localized: "This way of signing in is turned off on your Seerr server.")
-        case .signedOut: String(localized: "Your Seerr sign-in has expired. Sign in again in Account.")
-        case .notAllowed: String(localized: "Your Seerr account isn't allowed to do this.")
+        case .signedOut: String(localized: "Your sign-in for requests has expired. Sign in again in Account.")
+        case .notAllowed: String(localized: "Your account isn't allowed to do this.")
+        case .requestsOff: String(localized: "Requests are turned off on this server. Ask whoever runs it to turn them on.")
+        case .notSilo: String(localized: "There is no Silo server at this address. Use the address you open Silo at in a browser, usually with port 8090.")
+        case .profileLocked: String(localized: "This Silo profile is locked with a PIN. Write another profile after the username, like name#Profile.")
         case .quotaReached: String(localized: "You've reached your request limit.")
         case .alreadyRequested: String(localized: "This title has already been requested.")
         case .nothingToRequest: String(localized: "There are no seasons left to request.")
-        case .server: String(localized: "Seerr couldn't complete this. Try again in a moment.")
+        case .server: String(localized: "The server couldn't complete this. Try again in a moment.")
         }
+    }
+}
+
+nonisolated extension SeerrError {
+    private static let certificateFailures: Set<URLError.Code> = [
+        .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate, .serverCertificateNotYetValid
+    ]
+
+    /// What a request that got no answer throws.
+    static func transport(_ error: URLError) -> any Error {
+        if error.code == .cancelled { return CancellationError() }
+        return certificateFailures.contains(error.code) ? SeerrError.untrustedCertificate : SeerrError.unreachable
     }
 }
 
@@ -44,10 +64,12 @@ nonisolated enum SeerrCredential: Equatable, Sendable {
     case session(String)
     /// The server's API key, which acts as its owner.
     case apiKey(String)
+    /// A Silo account's sign-in, which `SiloRequests` carries.
+    case silo(SiloSignIn)
 }
 
 /// Transport for one Seerr server: its paths, the sign-in every call carries, and its failures as `SeerrError`.
-nonisolated struct SeerrClient: Sendable {
+nonisolated struct SeerrClient: RequestServer {
     typealias Transport = @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
     /// The curated lists on the Requests page, in page order.
@@ -67,7 +89,7 @@ nonisolated struct SeerrClient: Sendable {
     var transport: Transport = { try await SeerrClient.session.data(for: $0) }
 
     /// Keeps no cookies of its own: the session cookie is the credential, stored in the Keychain.
-    private static let session: URLSession = {
+    static let session: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 30
         config.httpShouldSetCookies = false
@@ -115,12 +137,16 @@ nonisolated struct SeerrClient: Sendable {
 
     // MARK: - Titles
 
-    func search(_ text: String, page: Int = 1) async throws -> SeerrTitlePage {
-        try await get("search", ["query": text, "page": "\(page)", "language": Self.language])
+    func search(_ text: String) async throws -> [SeerrTitle] {
+        let page: SeerrTitlePage = try await get("search", ["query": text, "page": "1", "language": Self.language])
+        return page.titles
     }
 
-    func shelf(_ shelf: Shelf, page: Int = 1) async throws -> SeerrTitlePage {
-        try await get(shelf.rawValue, ["page": "\(page)", "language": Self.language])
+    var shelves: [Shelf] { Shelf.allCases }
+
+    func shelf(_ shelf: Shelf) async throws -> [SeerrTitle] {
+        let page: SeerrTitlePage = try await get(shelf.rawValue, ["page": "1", "language": Self.language])
+        return page.titles
     }
 
     func title(_ id: SeerrTitle.ID) async throws -> SeerrTitle {
@@ -157,6 +183,13 @@ nonisolated struct SeerrClient: Sendable {
         return page.results
     }
 
+    /// `requests(by:)` with their titles. One whose title can't be read is left out.
+    func requested(by user: Int) async throws -> [RequestedTitle] {
+        let requests = try await requests(by: user)
+        let titles = await titles(Set(requests.map(\.titleID)))
+        return requests.compactMap { request in titles[request.titleID].map { RequestedTitle(request: request, title: $0) } }
+    }
+
     /// Everyone's requests that wait for an answer, oldest first. For an account that may answer them.
     func pendingRequests(take: Int = 40) async throws -> [SeerrRequest] {
         let page: SeerrRequestPage = try await get("request", ["take": "\(take)", "skip": "0", "sort": "added", "filter": "pending"])
@@ -177,7 +210,7 @@ nonisolated struct SeerrClient: Sendable {
     }
 
     /// Asks for a movie, or for the given seasons of a show.
-    func request(_ id: SeerrTitle.ID, seasons: [Int] = []) async throws {
+    func request(_ id: SeerrTitle.ID, seasons: [Int]) async throws {
         nonisolated struct Body: Encodable {
             let mediaType: SeerrMediaType
             let mediaId: Int
@@ -232,7 +265,7 @@ nonisolated struct SeerrClient: Sendable {
         switch credential {
         case .session(let value): request.setValue("\(Self.cookieName)=\(value)", forHTTPHeaderField: "Cookie")
         case .apiKey(let key): request.setValue(key, forHTTPHeaderField: "X-Api-Key")
-        case nil: break
+        case .silo, nil: break
         }
         if let body {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
@@ -242,22 +275,14 @@ nonisolated struct SeerrClient: Sendable {
             let (data, response) = try await transport(request)
             guard let response = response as? HTTPURLResponse else { throw SeerrError.unreachable }
             return (data, response)
-        } catch let error as URLError where error.code == .cancelled {
-            throw CancellationError()
-        } catch let error as URLError where Self.certificateFailures.contains(error.code) {
-            throw SeerrError.untrustedCertificate
-        } catch is URLError {
-            throw SeerrError.unreachable
+        } catch let error as URLError {
+            throw SeerrError.transport(error)
         }
     }
 
-    private static let certificateFailures: Set<URLError.Code> = [
-        .serverCertificateUntrusted, .serverCertificateHasUnknownRoot, .serverCertificateHasBadDate, .serverCertificateNotYetValid
-    ]
-
     /// Seerr validates its query strictly: every reserved character in a value has to be escaped.
-    static func url(_ base: URL, _ path: String, _ query: [String: String]) -> URL {
-        let full = base.appending(path: "api/v1/" + path)
+    static func url(_ base: URL, _ path: String, _ query: [String: String], api: String = "api/v1/") -> URL {
+        let full = base.appending(path: api + path)
         guard !query.isEmpty, var components = URLComponents(url: full, resolvingAgainstBaseURL: false) else { return full }
         let unreserved = CharacterSet(charactersIn: "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~")
         components.percentEncodedQuery = query.sorted { $0.key < $1.key }.map { key, value in
@@ -266,7 +291,7 @@ nonisolated struct SeerrClient: Sendable {
         return components.url ?? full
     }
 
-    private static func base(of url: URL?, removing suffix: String) -> URL? {
+    static func base(of url: URL?, removing suffix: String) -> URL? {
         guard let string = url?.absoluteString, string.hasSuffix(suffix) else { return nil }
         return URL(string: String(string.dropLast(suffix.count)))
     }

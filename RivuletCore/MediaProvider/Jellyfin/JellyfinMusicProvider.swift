@@ -123,7 +123,7 @@ enum JellyfinMusicMapper {
 
 final class JellyfinMusicProvider: MusicProvider, @unchecked Sendable {
     nonisolated let id: String
-    nonisolated let kind: MediaProviderKind = .jellyfin
+    nonisolated let kind: MediaProviderKind
     nonisolated let displayName: String
     let connectionState: ConnectionState = .connected
     let userID: String
@@ -132,6 +132,7 @@ final class JellyfinMusicProvider: MusicProvider, @unchecked Sendable {
     /// Shares the video provider's id and client, so refs resolve in both registries.
     init(_ provider: JellyfinProvider) {
         id = provider.id
+        kind = provider.kind
         displayName = provider.displayName
         userID = provider.userID
         client = provider.client

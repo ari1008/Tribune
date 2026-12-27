@@ -17,16 +17,16 @@ final class ServerDataStoreTests: XCTestCase {
         try await super.setUp()
         savedOrder = settings.libraryOrder
         savedHidden = settings.hiddenLibraryKeys
-        savedAccount = UserDefaults.standard.data(forKey: JellyfinSession.accountKey)
+        savedAccount = UserDefaults.standard.data(forKey: JellyfinSession.jellyfin.accountKey)
     }
 
     override func tearDown() async throws {
         settings.libraryOrder = savedOrder
         settings.hiddenLibraryKeys = savedHidden
         if let savedAccount {
-            UserDefaults.standard.set(savedAccount, forKey: JellyfinSession.accountKey)
+            UserDefaults.standard.set(savedAccount, forKey: JellyfinSession.jellyfin.accountKey)
         } else {
-            UserDefaults.standard.removeObject(forKey: JellyfinSession.accountKey)
+            UserDefaults.standard.removeObject(forKey: JellyfinSession.jellyfin.accountKey)
         }
         try await super.tearDown()
     }
@@ -128,7 +128,7 @@ final class ServerDataStoreTests: XCTestCase {
     func test_reload_afterAUserSwitch_dropsTheLastUsersRows() async throws {
         let account = JellyfinSession.Account(serverURL: URL(string: "http://127.0.0.1:9")!, serverID: "srv",
                                               serverName: "S", userID: "u1", userName: "A")
-        UserDefaults.standard.set(try JSONEncoder().encode(account), forKey: JellyfinSession.accountKey)
+        UserDefaults.standard.set(try JSONEncoder().encode(account), forKey: JellyfinSession.jellyfin.accountKey)
         let registry = MediaProviderRegistry.shared
         registry.register(jellyfin)
         defer { registry.unregister(providerID: jellyfin.id) }
@@ -147,7 +147,7 @@ final class ServerDataStoreTests: XCTestCase {
     }
 
     func test_reload_withoutAccount_clearsEverything() async {
-        UserDefaults.standard.removeObject(forKey: JellyfinSession.accountKey)
+        UserDefaults.standard.removeObject(forKey: JellyfinSession.jellyfin.accountKey)
         jellyfin.libraryList = [library("m", .movies)]
         jellyfin.hubsByLibrary = ["m": [recentlyAdded("m", "b")]]
         let store = ServerDataStore(observesRefresh: false)
@@ -162,7 +162,7 @@ final class ServerDataStoreTests: XCTestCase {
     }
 
     func test_reload_withoutAccount_publishesNothingWhenAlreadyEmpty() {
-        UserDefaults.standard.removeObject(forKey: JellyfinSession.accountKey)
+        UserDefaults.standard.removeObject(forKey: JellyfinSession.jellyfin.accountKey)
         let store = ServerDataStore(observesRefresh: false)
         var publishes = 0
         let sub = store.objectWillChange.sink { publishes += 1 }

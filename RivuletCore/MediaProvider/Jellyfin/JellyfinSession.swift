@@ -5,9 +5,10 @@
 //  JellyfinSession.swift
 //  Rivulet
 //
-//  The signed-in Jellyfin server: sign in, sign out, and the stored account
-//  the provider registry rebuilds from at launch. One server at a time, the
-//  same model Plex uses. The token lives in the Keychain under
+//  The signed-in server that speaks Jellyfin's API: sign in, sign out, and the
+//  stored account the provider registry rebuilds from at launch. `jellyfin` is a
+//  Jellyfin server, `silo` a Silo one, which answers the same routes. One server
+//  of each at a time, the same model Plex uses. The token lives in the Keychain under
 //  CredentialScope.server; everything else in UserDefaults.
 //
 
@@ -22,18 +23,26 @@ enum JellyfinSignInError: Error, Equatable {
 }
 
 @MainActor
-enum JellyfinSession {
+struct JellyfinSession {
+    static let jellyfin = JellyfinSession(kind: .jellyfin)
+    static let silo = JellyfinSession(kind: .silo)
+
+    let kind: MediaProviderKind
+
     struct Account: Codable, Equatable {
         let serverURL: URL
         let serverID: String
         let serverName: String
         let userID: String
         let userName: String
+        /// Nil is Jellyfin, as in every account stored before Silo.
+        var kind: MediaProviderKind?
 
-        var providerID: String { "jellyfin:\(serverID)" }
+        var providerID: String { "\((kind ?? .jellyfin).rawValue):\(serverID)" }
     }
 
-    static let accountKey = "jellyfinAccount"
+    /// UserDefaults keys are the kind's own, so one of each can be signed in.
+    var accountKey: String { "\(kind.rawValue)Account" }
 
     /// Set at launch (`RivuletApp.init`) to reload the Jellyfin browse state.
     /// Runs after sign-in and sign-out, once the registry holds the new
@@ -47,14 +56,14 @@ enum JellyfinSession {
     /// /UserViews and /UserItems/Resume.
     nonisolated static let minimumVersion = (major: 10, minor: 10)
 
-    static var account: Account? {
+    var account: Account? {
         guard let data = UserDefaults.standard.data(forKey: accountKey) else { return nil }
         return try? JSONDecoder().decode(Account.self, from: data)
     }
 
     /// The provider for the stored account, or nil when signed out or the
     /// Keychain lost the token.
-    static func storedProvider() -> JellyfinProvider? {
+    func storedProvider() -> JellyfinProvider? {
         guard let account,
               let token = CredentialRegistry.shared.token(for: .server(providerID: account.providerID))
         else { return nil }
@@ -62,13 +71,14 @@ enum JellyfinSession {
             serverID: account.serverID,
             displayName: account.serverName,
             userID: account.userID,
-            client: JellyfinClient(baseURL: account.serverURL, token: token)
+            client: JellyfinClient(baseURL: account.serverURL, token: token),
+            kind: kind
         )
     }
 
     /// Probe, check the version, trade the password for a token, persist, and
     /// register the provider. The password is never stored.
-    static func signIn(
+    func signIn(
         serverURL: URL,
         username: String,
         password: String,
@@ -84,7 +94,7 @@ enum JellyfinSession {
     /// Sign-in by Quick Connect (#481): hands `showCode` the code to approve on a
     /// signed-in device, then polls until it is approved or the task is cancelled.
     /// A server with Quick Connect off answers `unauthorized`; an expired code `notFound`.
-    static func signInWithQuickConnect(
+    func signInWithQuickConnect(
         serverURL: URL,
         pollInterval: Duration = .seconds(3),
         showCode: (String) -> Void,
@@ -107,32 +117,53 @@ enum JellyfinSession {
         return try await save(auth, info: info, serverURL: anonymous.baseURL, username: "")
     }
 
-    /// The server at the address typed, or at `/jellyfin` under it: Ether-Remix answers Plex apps at its
-    /// address and Jellyfin apps there, and some reverse proxies do the same. Nothing but the public
-    /// server info is asked before a server is found.
-    private static func findServer(
+    /// The first of `addresses(for:)` where a server answers. Nothing but the public server info is asked
+    /// before a server is found.
+    private func findServer(
         at typed: URL, transport: @escaping JellyfinClient.Transport
     ) async throws -> (JellyfinClient, JFPublicSystemInfo) {
-        let address = normalizedServerURL(typed)
-        let client = JellyfinClient(baseURL: address, token: nil, transport: transport)
-        do {
-            let info = try await checkedServer(client)
-            return (client, info)
-        } catch JellyfinSignInError.notJellyfin where address.lastPathComponent != "jellyfin" {
-            let nested = JellyfinClient(baseURL: address.appending(path: "jellyfin"), token: nil, transport: transport)
+        let addresses = addresses(for: typed)
+        var unanswered: (any Error)?
+        for (index, address) in addresses.enumerated() {
+            // A guess that nothing answers, such as a closed port, must not hold the sign-in for long.
+            let probe: JellyfinClient.Transport = index == 0 ? transport : { request in
+                var request = request
+                request.timeoutInterval = 8
+                return try await transport(request)
+            }
             do {
-                let info = try await checkedServer(nested)
-                return (nested, info)
+                let info = try await checkedServer(JellyfinClient(baseURL: address, token: nil, transport: probe))
+                return (JellyfinClient(baseURL: address, token: nil, transport: transport), info)
+            } catch JellyfinSignInError.notJellyfin {
+                continue
             } catch let error as JellyfinSignInError {
                 throw error
             } catch {
-                throw JellyfinSignInError.notJellyfin
+                // The address typed must answer; the others are only guesses. A Silo typed without its port
+                // gets the guesses too.
+                if index == 0 {
+                    guard kind == .silo else { throw error }
+                    unanswered = error
+                }
+                try Task.checkCancellation()
             }
         }
+        throw unanswered ?? JellyfinSignInError.notJellyfin
+    }
+
+    /// The address typed, then `/jellyfin` under it: Ether-Remix answers Plex apps at its address and
+    /// Jellyfin apps there, and some reverse proxies do the same. A Silo server answers Jellyfin apps on
+    /// a port of their own, so its everyday address leads there too.
+    func addresses(for typed: URL) -> [URL] {
+        let address = Self.normalizedServerURL(typed)
+        var addresses = [address]
+        if address.lastPathComponent != "jellyfin" { addresses.append(address.appending(path: "jellyfin")) }
+        if kind == .silo, let other = SiloPorts.jellyfin(for: address) { addresses.append(other) }
+        return addresses
     }
 
     /// The address answers as a Jellyfin server new enough for Rivulet.
-    private static func checkedServer(_ anonymous: JellyfinClient) async throws -> JFPublicSystemInfo {
+    private func checkedServer(_ anonymous: JellyfinClient) async throws -> JFPublicSystemInfo {
         let info: JFPublicSystemInfo
         do {
             info = try await anonymous.get("System/Info/Public")
@@ -147,13 +178,13 @@ enum JellyfinSession {
         guard info.productName == "Jellyfin Server", let serverID = info.id, !serverID.isEmpty else {
             throw JellyfinSignInError.notJellyfin
         }
-        guard isSupported(version: info.version) else {
+        guard Self.isSupported(version: info.version) else {
             throw JellyfinSignInError.serverTooOld(version: info.version ?? "unknown")
         }
         return info
     }
 
-    private static func save(
+    private func save(
         _ auth: JFAuthenticationResult, info: JFPublicSystemInfo, serverURL: URL, username: String
     ) async throws -> Account {
         guard let token = auth.accessToken, let userID = auth.user?.id, let serverID = info.id else {
@@ -163,27 +194,28 @@ enum JellyfinSession {
         let account = Account(
             serverURL: serverURL,
             serverID: serverID,
-            serverName: info.serverName ?? "Jellyfin",
+            serverName: info.serverName ?? kind.displayName,
             userID: userID,
-            userName: auth.user?.name ?? username
+            userName: auth.user?.name ?? username,
+            kind: kind == .jellyfin ? nil : kind
         )
         try await persist(account, token: token)
         return account
     }
 
-    private static func persist(_ account: Account, token: String) async throws {
+    private func persist(_ account: Account, token: String) async throws {
         try await CredentialRegistry.shared.setToken(token, for: .server(providerID: account.providerID))
         UserDefaults.standard.set(try JSONEncoder().encode(account), forKey: accountKey)
         UserDefaults.standard.removeObject(forKey: vaultUserKey)
         MediaProviderRegistry.shared.populateFromCurrentAuth()
         MusicProviderRegistry.shared.populateFromCurrentAuth()
-        onChanged?()
+        Self.onChanged?()
         CloudSync.shared.accountsChanged()
     }
 
     /// Signs in with a token another device holds, after one authenticated call proves the server takes it.
     /// Refused when this device already has a server or the server rejects the token.
-    static func adopt(
+    func adopt(
         account: Account, token: String,
         transport: @escaping JellyfinClient.Transport = { try await URLSession.shared.data(for: $0) }
     ) async -> AdoptOutcome {
@@ -204,7 +236,7 @@ enum JellyfinSession {
     /// not hold the row for the 60s request timeout, and a second press finds
     /// nothing left to sign out. With iCloud Sync the token is shared, so only
     /// `.everywhere` revokes it; a caller that does not ask gets this device only.
-    static func signOut(
+    func signOut(
         scope signOutScope: SignOutScope? = nil,
         isShared: @MainActor (String) -> Bool = { CloudSync.shared.wasShared(accountID: $0) },
         transport: @escaping JellyfinClient.Transport = { try await URLSession.shared.data(for: $0) }
@@ -221,7 +253,7 @@ enum JellyfinSession {
         UserDefaults.standard.removeObject(forKey: vaultUserKey)
         MediaProviderRegistry.shared.populateFromCurrentAuth()
         MusicProviderRegistry.shared.populateFromCurrentAuth()
-        onChanged?()
+        Self.onChanged?()
         if signOutScope != .syncedRemoval {
             CloudSync.shared.signedOut(accountID: account.providerID, identity: nil, scope: signOutScope)
         }
@@ -253,8 +285,10 @@ enum JellyfinSession {
     }
 
     /// What a failed Quick Connect sign-in tells the user.
-    static func quickConnectFailureMessage(for error: Error) -> String {
+    func quickConnectFailureMessage(for error: Error) -> String {
         switch error {
+        case MediaProviderError.unauthorized where kind == .silo:
+            String(localized: "Quick Connect is off on this server.")
         case MediaProviderError.unauthorized:
             String(localized: "Quick Connect is off on this server. Turn it on in the Jellyfin dashboard, under General.")
         case MediaProviderError.notFound:
@@ -265,18 +299,41 @@ enum JellyfinSession {
     }
 
     /// What a failed sign-in tells the user.
-    static func failureMessage(for error: Error) -> String {
+    func failureMessage(for error: Error) -> String {
         switch error {
+        case JellyfinSignInError.notJellyfin where kind == .silo:
+            String(localized: "No Silo server answers apps at that address. Ask whoever runs it for the address for Jellyfin apps, usually with port 8096.")
         case JellyfinSignInError.notJellyfin:
             String(localized: "That address isn't a Jellyfin server. Check the port. An Emby server signs in under Emby Server.")
         case JellyfinSignInError.serverTooOld(let version):
-            String(localized: "This server runs Jellyfin \(version). Rivulet needs \(minimumVersion.major).\(minimumVersion.minor) or newer.")
+            String(localized: "This server runs Jellyfin \(version). Rivulet needs \(Self.minimumVersion.major).\(Self.minimumVersion.minor) or newer.")
         case JellyfinSignInError.untrustedCertificate:
             String(localized: "This server's HTTPS certificate isn't trusted. Try its http:// address.")
+        case MediaProviderError.unauthorized where kind == .silo:
+            String(localized: "Silo didn't accept that username and password. If your account has several profiles, write the profile after the name, like name#Profile.")
         case MediaProviderError.unauthorized:
             String(localized: "Jellyfin didn't accept that username and password.")
         default:
             String(localized: "Couldn't reach that server. Check the address and port.")
         }
+    }
+}
+
+/// The two ports of a Silo server, as it is installed: its own pages and API, and Jellyfin apps.
+nonisolated enum SiloPorts {
+    static let own = 8090
+    static let jellyfinApps = 8096
+
+    static func jellyfin(for address: URL) -> URL? { address.onPort(jellyfinApps) }
+    static func own(for address: URL) -> URL? { address.onPort(own) }
+}
+
+private nonisolated extension URL {
+    /// The same host on another port, without a path; nil when it is the same port already.
+    func onPort(_ port: Int) -> URL? {
+        guard self.port != port, var components = URLComponents(url: self, resolvingAgainstBaseURL: false) else { return nil }
+        components.port = port
+        components.path = ""
+        return components.url
     }
 }

@@ -1,6 +1,56 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compte %@"
+          }
+        }
+      }
+    },
+    "%@ has no watchlist" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ hat keine Watchlist"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το %@ δεν διαθέτει λίστα παρακολούθησης"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a pas de liste de suivi"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В %@ нет списка просмотра."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 没有观看列表"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 沒有觀看清單"
+          }
+        }
+      }
+    },
     "%@ is already playing on another device, and that is all it allows. Starting %@ may stop it there." : {
       "localizations" : {
         "fr" : {
@@ -549,6 +599,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 按下了播放"
+          }
+        }
+      }
+    },
+    "%@ Server" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serveur %@"
           }
         }
       }
@@ -15880,46 +15940,6 @@
         }
       }
     },
-    "Enter the password for this Jellyfin user. Leave it empty if the user has none." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib das Passwort dieses Jellyfin-Benutzers ein. Lass das Feld leer, wenn er keins hat."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Πληκτρολόγησε τον κωδικό αυτού του χρήστη Jellyfin. Άφησέ τον κενό αν δεν υπάρχει."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saisissez le mot de passe de cet utilisateur Jellyfin. Laissez vide s’il n’en a pas."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Введите пароль для этого пользователя Jellyfin. Если у пользователя пароля нет, оставьте поле пустым."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "输入此 Jellyfin 用户的密码。如果没有密码，请留空。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輸入此 Jellyfin 使用者的密碼。如果沒有密碼，請留空。"
-          }
-        }
-      }
-    },
     "Enter the password of your Seerr account." : {
       "localizations" : {
         "fr" : {
@@ -16192,6 +16212,16 @@
         }
       }
     },
+    "Enter your %@ username. If your account has several profiles, write the profile after it, like name#Profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrez votre nom d’utilisateur %@. Si votre compte a plusieurs profils, écrivez le profil après le nom, comme nom#Profil."
+          }
+        }
+      }
+    },
     "Enter your Dispatcharr server's address, with its port." : {
       "localizations" : {
         "de" : {
@@ -16282,86 +16312,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saisissez votre nom d’utilisateur Emby ou Jellyfin."
-          }
-        }
-      }
-    },
-    "Enter your Jellyfin server's address, with its port, for example http://192.168.1.100:8096." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib die Adresse deines Jellyfin-Servers mit Port ein, zum Beispiel http://192.168.1.100:8096."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Πληκτρολογήστε τη διεύθυνση και τη θύρα του διακομιστή Jellyfin, π.χ. http://192.168.1.100:8096."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saisissez l’adresse de votre serveur Jellyfin, avec son port, par exemple http://192.168.1.100:8096."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Введите адрес вашего сервера Jellyfin, включая порт, например: http://192.168.1.100:8096."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "输入你的 Jellyfin 服务器地址和端口，例如 http://192.168.1.100:8096。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輸入你的 Jellyfin 伺服器位址和連接埠，例如 http://192.168.1.100:8096。"
-          }
-        }
-      }
-    },
-    "Enter your Jellyfin username." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gib deinen Jellyfin-Benutzernamen ein."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Πληκτρολογήστε το όνομα χρήστη Jellyfin."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Saisissez votre nom d’utilisateur Jellyfin."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Введите имя пользователя Jellyfin."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "输入你的 Jellyfin 用户名。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "輸入你的 Jellyfin 使用者名稱。"
           }
         }
       }
@@ -21904,6 +21854,16 @@
         }
       }
     },
+    "In a browser signed in to Silo, open your server's address followed by /activate, enter this code and choose the profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans un navigateur connecté à Silo, ouvrez l’adresse de votre serveur suivie de /activate, entrez ce code et choisissez le profil."
+          }
+        }
+      }
+    },
     "In Seerr, open Settings > General. The key acts as the server's owner." : {
       "localizations" : {
         "fr" : {
@@ -22708,46 +22668,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Jellyfin 不接受該使用者名稱和密碼。"
-          }
-        }
-      }
-    },
-    "Jellyfin has no watchlist" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jellyfin hat keine Watchlist"
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Το Jellyfin δεν διαθέτει λίστα παρακολούθησης"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jellyfin n’a pas de liste de suivi"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В Jellyfin нет списка просмотра."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jellyfin 没有观看列表"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Jellyfin 沒有觀看清單"
           }
         }
       }
@@ -27397,6 +27317,16 @@
         }
       }
     },
+    "No Silo server answers apps at that address. Ask whoever runs it for the address for Jellyfin apps, usually with port 8096." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun serveur Silo ne répond aux apps à cette adresse. Demandez à la personne qui le gère l’adresse pour les apps Jellyfin, en général avec le port 8096."
+          }
+        }
+      }
+    },
     "No Stream Left" : {
       "localizations" : {
         "fr" : {
@@ -28377,76 +28307,76 @@
         }
       }
     },
-    "On a device signed in to Jellyfin as the user to add, open Settings, choose Quick Connect and enter this code." : {
+    "On a device signed in to %@ as the user to add, open Settings, choose Quick Connect and enter this code." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffne auf einem Gerät, das als hinzuzufügender Benutzer bei Jellyfin angemeldet ist, die Einstellungen, wähle Quick Connect und gib diesen Code ein."
+            "value" : "Öffne auf einem Gerät, das als hinzuzufügender Benutzer bei %@ angemeldet ist, die Einstellungen, wähle Quick Connect und gib diesen Code ein."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur un appareil connecté à Jellyfin avec l’utilisateur à ajouter, ouvrez Réglages, choisissez Quick Connect et saisissez ce code."
+            "value" : "Sur un appareil connecté à %@ avec l’utilisateur à ajouter, ouvrez Réglages, choisissez Quick Connect et saisissez ce code."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На устройстве, где выполнен вход в Jellyfin под добавляемым пользователем, откройте настройки, выберите «Быстрый вход» и введите этот код."
+            "value" : "На устройстве, где выполнен вход в %@ под добавляемым пользователем, откройте настройки, выберите «Быстрый вход» и введите этот код."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在已用要添加的用户登录 Jellyfin 的设备上，打开“设置”，选择“快速连接”并输入此代码。"
+            "value" : "在已用要添加的用户登录 %@ 的设备上，打开“设置”，选择“快速连接”并输入此代码。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在已用要新增的使用者登入 Jellyfin 的裝置上，開啟「設定」，選擇「快速連線」並輸入此代碼。"
+            "value" : "在已用要新增的使用者登入 %@ 的裝置上，開啟「設定」，選擇「快速連線」並輸入此代碼。"
           }
         }
       }
     },
-    "On a device signed in to Jellyfin, open Settings, choose Quick Connect and enter this code." : {
+    "On a device signed in to %@, open Settings, choose Quick Connect and enter this code." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Öffne auf einem bei Jellyfin angemeldeten Gerät die Einstellungen, wähle „Quick Connect“ und gib diesen Code ein."
+            "value" : "Öffne auf einem bei %@ angemeldeten Gerät die Einstellungen, wähle „Quick Connect“ und gib diesen Code ein."
           }
         },
         "el" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Σε συσκευή συνδεδεμένη στο Jellyfin άνοιξε Ρυθμίσεις, επίλεξε «Γρήγορη σύνδεση» και πληκτρολόγησε αυτόν τον κωδικό."
+            "value" : "Σε συσκευή συνδεδεμένη στο %@ άνοιξε Ρυθμίσεις, επίλεξε «Γρήγορη σύνδεση» και πληκτρολόγησε αυτόν τον κωδικό."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur un appareil connecté à Jellyfin, ouvrez Réglages, choisissez Quick Connect et saisissez ce code."
+            "value" : "Sur un appareil connecté à %@, ouvrez Réglages, choisissez Quick Connect et saisissez ce code."
           }
         },
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "На устройстве, где выполнен вход в Jellyfin, откройте настройки, выберите «Быстрый вход» и введите этот код."
+            "value" : "На устройстве, где выполнен вход в %@, откройте настройки, выберите «Быстрый вход» и введите этот код."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在已登录 Jellyfin 的设备上，打开“设置”，选择“快速连接”，然后输入此代码。"
+            "value" : "在已登录 %@ 的设备上，打开“设置”，选择“快速连接”，然后输入此代码。"
           }
         },
         "zh-Hant" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在已登入 Jellyfin 的裝置上，開啟「設定」，選擇「快速連線」，然後輸入此代碼。"
+            "value" : "在已登入 %@ 的裝置上，開啟「設定」，選擇「快速連線」，然後輸入此代碼。"
           }
         }
       }
@@ -33415,6 +33345,16 @@
         }
       }
     },
+    "Quick Connect is off on this server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion rapide est désactivée sur ce serveur."
+          }
+        }
+      }
+    },
     "Quick Connect is off on this server. Turn it on in the Jellyfin dashboard, under General." : {
       "localizations" : {
         "de" : {
@@ -36281,12 +36221,12 @@
         }
       }
     },
-    "Request movies and TV shows from your Seerr server. Requests joins the sidebar once you are signed in." : {
+    "Request movies and TV shows from your Seerr or Silo server. Requests joins the sidebar once you are signed in." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Demandez des films et des séries à votre serveur Seerr. Demandes rejoint la barre latérale une fois connecté."
+            "value" : "Demandez des films et des séries à votre serveur Seerr ou Silo. Demandes apparaît dans la barre latérale une fois connecté."
           }
         }
       }
@@ -36357,6 +36297,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demandes"
+          }
+        }
+      }
+    },
+    "Requests are turned off on this server. Ask whoever runs it to turn them on." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les demandes sont désactivées sur ce serveur. Demandez à la personne qui le gère de les activer."
           }
         }
       }
@@ -38955,36 +38905,6 @@
         }
       }
     },
-    "Seerr couldn't complete this. Try again in a moment." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seerr n’a pas pu terminer l’opération. Réessayez dans un instant."
-          }
-        }
-      }
-    },
-    "Seerr has nothing in this list right now." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seerr n’a rien dans cette liste pour le moment."
-          }
-        }
-      }
-    },
-    "Seerr has this title, but none of the servers you're signed in to does. Try again in a few minutes." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Seerr a ce titre, mais aucun des serveurs auxquels vous êtes connecté ne l’a. Réessayez dans quelques minutes."
-          }
-        }
-      }
-    },
     "Segment" : {
       "localizations" : {
         "de" : {
@@ -41331,6 +41251,16 @@
         }
       }
     },
+    "Sign in without typing a password: Rivulet shows a code to approve from a device already signed in to %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous sans saisir de mot de passe : Rivulet affiche un code à approuver depuis un appareil déjà connecté à %@."
+          }
+        }
+      }
+    },
     "Sign in without typing a password: Rivulet shows a code to approve from a device already signed in to Jellyfin. Quick Connect has to be on in the server's dashboard." : {
       "localizations" : {
         "de" : {
@@ -41411,6 +41341,40 @@
         }
       }
     },
+    "Sign Out of %@?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Von %@ abmelden?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déconnecter de %@ ?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выйти из %@?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要退出 %@ 登录吗？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "要登出 %@ 嗎？"
+          }
+        }
+      }
+    },
     "Sign Out of Emby?" : {
       "localizations" : {
         "de" : {
@@ -41441,40 +41405,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "要登出 Emby 嗎？"
-          }
-        }
-      }
-    },
-    "Sign Out of Jellyfin?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Von Jellyfin abmelden?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se déconnecter de Jellyfin ?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выйти из Jellyfin?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要退出 Jellyfin 登录吗？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "要登出 Jellyfin 嗎？"
           }
         }
       }
@@ -41515,16 +41445,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登出 Plex？"
-          }
-        }
-      }
-    },
-    "Sign out of Seerr?" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se déconnecter de Seerr ?"
           }
         }
       }
@@ -41603,12 +41523,12 @@
         }
       }
     },
-    "Sign out of this Seerr server and remove its saved credentials." : {
+    "Sign out of this server and remove its saved credentials." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se déconnecter de ce serveur Seerr et effacer ses identifiants enregistrés."
+            "value" : "Se déconnecter de ce serveur et supprimer ses identifiants enregistrés."
           }
         }
       }
@@ -41769,6 +41689,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在登入…"
+          }
+        }
+      }
+    },
+    "Silo didn't accept that username and password. If your account has several profiles, write the profile after the name, like name#Profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Silo n’a pas accepté ce nom et ce mot de passe. Si votre compte a plusieurs profils, écrivez le profil après le nom, comme nom#Profil."
           }
         }
       }
@@ -45575,6 +45505,26 @@
         }
       }
     },
+    "The address your server gives for Jellyfin apps, usually with port 8096." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse que votre serveur donne pour les apps Jellyfin, en général avec le port 8096."
+          }
+        }
+      }
+    },
+    "The address your server gives for Jellyfin apps, usually with port 8096. If your account has several profiles, write the profile after the username, like name#Profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse que votre serveur donne pour les apps Jellyfin, en général avec le port 8096. Si votre compte a plusieurs profils, écrivez le profil après le nom, comme nom#Profil."
+          }
+        }
+      }
+    },
     "The App Store couldn't be reached. Try again later." : {
       "localizations" : {
         "de" : {
@@ -46351,16 +46301,6 @@
         }
       }
     },
-    "The Seerr server you are signed in to." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le serveur Seerr auquel vous êtes connecté."
-          }
-        }
-      }
-    },
     "The server account that keeps what this person watched. Add accounts in Settings > Servers first." : {
       "localizations" : {
         "fr" : {
@@ -46527,6 +46467,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器無法播放此影片：%@"
+          }
+        }
+      }
+    },
+    "The server couldn't complete this. Try again in a moment." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur n’a pas pu terminer. Réessayez dans un instant."
           }
         }
       }
@@ -47413,6 +47363,16 @@
         }
       }
     },
+    "The server your requests go to." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur qui reçoit vos demandes."
+          }
+        }
+      }
+    },
     "The server's certificate isn't trusted." : {
       "localizations" : {
         "fr" : {
@@ -47649,6 +47609,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun serveur Seerr prêt à cette adresse."
+          }
+        }
+      }
+    },
+    "There is no Silo server at this address. Use the address you open Silo at in a browser, usually with port 8090." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a pas de serveur Silo à cette adresse. Utilisez l’adresse à laquelle vous ouvrez Silo dans un navigateur, en général avec le port 8090."
+          }
+        }
+      }
+    },
+    "There is nothing in this list right now." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a rien dans cette liste pour le moment."
           }
         }
       }
@@ -48755,6 +48735,16 @@
         }
       }
     },
+    "This Silo profile is locked with a PIN. Write another profile after the username, like name#Profile." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce profil Silo est verrouillé par un code PIN. Écrivez un autre profil après le nom, comme nom#Profil."
+          }
+        }
+      }
+    },
     "This source can't record." : {
       "localizations" : {
         "de" : {
@@ -48811,6 +48801,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce titre a déjà été demandé."
+          }
+        }
+      }
+    },
+    "This title has arrived, but none of the servers you're signed in to has it yet. Try again in a few minutes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce titre est arrivé, mais aucun des serveurs auxquels vous êtes connecté ne l’a encore. Réessayez dans quelques minutes."
           }
         }
       }
@@ -52162,12 +52162,12 @@
         }
       }
     },
-    "Used once, to sign in. Rivulet keeps the session Seerr returns, not the password. An API key is kept in the Keychain." : {
+    "Used once, to sign in. Rivulet keeps the session the server returns, not the password. An API key is kept in the Keychain." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sert une fois, à la connexion. Rivulet garde la session rendue par Seerr, pas le mot de passe. Une clé API est gardée dans le trousseau."
+            "value" : "Utilisé une seule fois, pour se connecter. Rivulet garde la session renvoyée par le serveur, pas le mot de passe. Une clé API est gardée dans le trousseau."
           }
         }
       }
@@ -54493,6 +54493,40 @@
         }
       }
     },
+    "Your %@ sign-in is shared through iCloud. Sign out of this device only, or of every device?" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine %@-Anmeldung wird über iCloud geteilt. Nur auf diesem Gerät abmelden oder auf allen Geräten?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre connexion %@ est partagée via iCloud. Vous déconnecter de cet appareil seulement, ou de tous les appareils ?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вход в %@ передаётся через iCloud. Выйти только на этом устройстве или на всех?"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 %@ 登录信息通过 iCloud 共享。要仅在此设备上退出登录，还是在所有设备上退出？"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你的 %@ 登入資訊透過 iCloud 共享。要僅在此裝置上登出，還是在所有裝置上登出？"
+          }
+        }
+      }
+    },
     "Your %@ started with" : {
       "localizations" : {
         "de" : {
@@ -54567,12 +54601,32 @@
         }
       }
     },
-    "Your account on Seerr." : {
+    "Your %@ username. If your account has several profiles, write the profile after it, like name#Profile." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre compte sur Seerr."
+            "value" : "Votre nom d’utilisateur %@. Si votre compte a plusieurs profils, écrivez le profil après le nom, comme nom#Profil."
+          }
+        }
+      }
+    },
+    "Your account for requests." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte pour les demandes."
+          }
+        }
+      }
+    },
+    "Your account isn't allowed to do this." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre compte n’a pas le droit de faire cela."
           }
         }
       }
@@ -55017,40 +55071,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的 Jellyfin 伺服器位址及連接埠，例如 http://192.168.1.100:8096。"
-          }
-        }
-      }
-    },
-    "Your Jellyfin sign-in is shared through iCloud. Sign out of this device only, or of every device?" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Deine Jellyfin-Anmeldung wird über iCloud geteilt. Nur auf diesem Gerät abmelden oder auf allen Geräten?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre connexion Jellyfin est partagée via iCloud. Vous déconnecter de cet appareil seulement, ou de tous les appareils ?"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вход в Jellyfin передаётся через iCloud. Выйти только на этом устройстве или на всех?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 Jellyfin 登录信息通过 iCloud 共享。要仅在此设备上退出登录，还是在所有设备上退出？"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "你的 Jellyfin 登入資訊透過 iCloud 共享。要僅在此裝置上登出，還是在所有裝置上登出？"
           }
         }
       }
@@ -55507,42 +55527,22 @@
         }
       }
     },
-    "Your Seerr account isn't allowed to do this." : {
+    "Your Seerr server's address with its port, like http://192.168.1.100:5055, or the address you open Silo at in a browser." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre compte Seerr n’a pas le droit de faire cela."
+            "value" : "L’adresse de votre serveur Seerr avec son port, comme http://192.168.1.100:5055, ou l’adresse à laquelle vous ouvrez Silo dans un navigateur."
           }
         }
       }
     },
-    "Your Seerr server's address with its port, like http://192.168.1.100:5055." : {
+    "Your Seerr server's address, with its port. Overseerr and Jellyseerr work too. For Silo, the address you open it at in a browser." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L’adresse de votre serveur Seerr avec son port, comme http://192.168.1.100:5055."
-          }
-        }
-      }
-    },
-    "Your Seerr server's address, with its port. Overseerr and Jellyseerr work too." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "L’adresse de votre serveur Seerr, avec son port. Overseerr et Jellyseerr conviennent aussi."
-          }
-        }
-      }
-    },
-    "Your Seerr sign-in has expired. Sign in again in Account." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Votre connexion à Seerr a expiré. Reconnectez-vous dans Compte."
+            "value" : "L’adresse de votre serveur Seerr, avec son port. Overseerr et Jellyseerr marchent aussi. Pour Silo, l’adresse à laquelle vous l’ouvrez dans un navigateur."
           }
         }
       }
@@ -55703,6 +55703,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器拒絕了此影片。它可能已被移動，或者你的存取權限已更改。"
+          }
+        }
+      }
+    },
+    "Your sign-in for requests has expired. Sign in again in Account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre connexion pour les demandes a expiré. Reconnectez-vous dans Compte."
           }
         }
       }

@@ -1095,6 +1095,20 @@ which never names a backend.
   - The measured facts are in
     `Docs/superpowers/specs/2026-11-04-emby-measured-decisions.md`.
 
+### Silo
+
+Silo (github.com/Silo-Server/silo-server) answers Jellyfin's API on a port of its own (8096) and its own on its main
+address (8090). Measured on a server built from its main branch, 2026-12-27.
+
+- **As a media server it is Jellyfin's stack under kind `.silo`**: `JellyfinSession.silo` beside `JellyfinSession.jellyfin`,
+  each with its own keys, and `JellyfinProvider(kind:)`. It makes no playlists and gives no Live TV there. `addresses(for:)`
+  leads from the main address to the apps' one. A user name may carry a profile, `account#Profile`.
+- **As a request server it is `SiloRequests`**, a `RequestServer` beside `SeerrClient`; pages talk to the protocol and to
+  the `Seerr…` models. Requests are off on a new Silo until its administrator turns them on (`SeerrError.requestsOff`).
+  A show takes one request at a time.
+- **Signing in to a Silo server with a password also signs in its requests** (`SeerrSession.linkSilo`), never in place of a
+  Seerr. That sign-in renews its own token (`SiloAccess`), so it stays out of iCloud.
+
 ### IPTV films and series
 
 An Xtream subscription's films and series are a fourth backend, `XtreamMediaProvider` (kind `.iptv`,
@@ -1227,7 +1241,7 @@ owner steps (developer portal, CloudKit schema deploy, profiles) are in
   conforms to `SyncMergeable` and is encoded with `SyncMerge.encode`: unsorted JSON never settles.
 - **Credentials ride one CloudKit record, encrypted with `encryptedValues`.**
   `AccountVault` holds the record, `AccountSyncCoordinator` runs a cycle, and the
-  kinds (`SyncedAccountKind`: Plex, Live TV, backup guides, Jellyfin, Emby, Seerr,
+  kinds (`SyncedAccountKind`: Plex, Live TV, backup guides, Jellyfin, Emby, Silo, Seerr,
   MDBList, TMDB, subtitle services) live in RivuletCore beside
   their sessions. A new account type is one kind registered in `CloudSync.accountKinds`,
   not a per-app hook. Adoption verifies the token with one authenticated call first.

@@ -255,7 +255,7 @@ struct IOSAccountView: View {
                     LabeledContent {
                         Text(verbatim: SeerrSession.shared.account?.serverName ?? "")
                     } label: {
-                        Label("Seerr", systemImage: "tray.and.arrow.down")
+                        Label("Requests", systemImage: "tray.and.arrow.down")
                     }
                 }
             }

@@ -15,7 +15,8 @@ import os
 
 final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     nonisolated let id: String
-    nonisolated let kind: MediaProviderKind = .jellyfin
+    /// `.jellyfin`, or `.silo` for a Silo server, which answers the same routes.
+    nonisolated let kind: MediaProviderKind
     nonisolated let displayName: String
     let connectionState: ConnectionState = .connected
     let supportsWatchlist = false
@@ -28,9 +29,10 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
     private let now: @Sendable () -> Date
 
     init(serverID: String, displayName: String, userID: String, client: JellyfinClient,
-         now: @escaping @Sendable () -> Date = { Date() }) {
+         kind: MediaProviderKind = .jellyfin, now: @escaping @Sendable () -> Date = { Date() }) {
         self.now = now
-        self.id = "jellyfin:\(serverID)"
+        self.kind = kind
+        self.id = "\(kind.rawValue):\(serverID)"
         self.displayName = displayName
         self.userID = userID
         self.client = client
@@ -824,10 +826,10 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
 
     func isOnWatchlist(_ ref: MediaItemRef) async -> Bool { false }
     func addToWatchlist(_ ref: MediaItemRef) async throws {
-        throw MediaProviderError.backendSpecific(underlying: String(localized: "Jellyfin has no watchlist"))
+        throw MediaProviderError.backendSpecific(underlying: String(localized: "\(kind.displayName) has no watchlist"))
     }
     func removeFromWatchlist(_ ref: MediaItemRef) async throws {
-        throw MediaProviderError.backendSpecific(underlying: String(localized: "Jellyfin has no watchlist"))
+        throw MediaProviderError.backendSpecific(underlying: String(localized: "\(kind.displayName) has no watchlist"))
     }
 
     // MARK: - Helpers
@@ -904,7 +906,8 @@ struct JellyfinProgressReporter: ProgressReporter {
 // MARK: - Playlists (video)
 
 extension JellyfinProvider {
-    var supportsPlaylists: Bool { true }
+    /// Silo refuses to make one.
+    var supportsPlaylists: Bool { kind == .jellyfin }
 
     private static func asPlaylist(_ dto: JFItem, providerID: String, baseURL: URL) -> MediaPlaylist {
         MediaPlaylist(item: JellyfinMediaMapper.item(dto, providerID: providerID, baseURL: baseURL), isSmart: false)

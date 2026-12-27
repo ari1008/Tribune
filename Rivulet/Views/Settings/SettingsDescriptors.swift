@@ -27,6 +27,7 @@ struct SettingDescriptor {
 
 enum SettingsDescriptorStore {
     private static let embyName = MediaProviderKind.emby.displayName
+    private static let siloName = MediaProviderKind.silo.displayName
 
     static func descriptor(for id: String) -> SettingDescriptor? {
         if let exact = descriptors[id] { return exact }
@@ -35,8 +36,8 @@ enum SettingsDescriptorStore {
         // is what the panel wants to explain anyway.
         if id.hasPrefix("homeRow_") { return descriptors["homeRowItem"] }
         if id.hasPrefix("embyConnectServer_") { return descriptors["embyConnectServer"] }
-        if id.hasPrefix("embyUser_") || id.hasPrefix("jellyfinUser_") { return descriptors["serverUserRow"] }
-        if id.hasPrefix("embyRemove_") || id.hasPrefix("jellyfinRemove_") { return descriptors["serverUserRemoveRow"] }
+        if id.hasPrefix("embyUser_") || id.hasPrefix("jellyfinUser_") || id.hasPrefix("siloUser_") { return descriptors["serverUserRow"] }
+        if id.hasPrefix("embyRemove_") || id.hasPrefix("jellyfinRemove_") || id.hasPrefix("siloRemove_") { return descriptors["serverUserRemoveRow"] }
         if id.hasPrefix("pinnedCollection_") { return descriptors["pinnedCollection"] }
         if id.hasPrefix("homePlaylist_") { return descriptors["homePlaylist"] }
         if id.hasPrefix("fav_") { return descriptors["liveTVFavoriteRow"] }
@@ -462,21 +463,69 @@ enum SettingsDescriptorStore {
             icon: "server.rack",
             description: "Sign in to your \(embyName) server."
         ),
+        "siloServer": SettingDescriptor(
+            icon: "server.rack",
+            description: "Sign in to your \(siloName) server."
+        ),
+        "siloServerInfo": SettingDescriptor(
+            icon: "server.rack",
+            description: "The \(siloName) server you are signed in to."
+        ),
+        "siloUserInfo": SettingDescriptor(
+            icon: "person",
+            description: "The \(siloName) user you are signed in as."
+        ),
+        "siloURL": SettingDescriptor(
+            icon: "globe",
+            description: "The address your server gives for Jellyfin apps, usually with port 8096."
+        ),
+        "siloUsername": SettingDescriptor(
+            icon: "person",
+            description: "Your \(siloName) username. If your account has several profiles, write the profile after it, like name#Profile."
+        ),
+        "siloPassword": SettingDescriptor(
+            icon: "key",
+            description: "Used once, to sign in. Rivulet keeps the access token \(siloName) returns, not the password. Leave it empty if your user has none."
+        ),
+        "siloSignIn": SettingDescriptor(
+            icon: "link",
+            description: "Check the server and sign in."
+        ),
+        "siloQuickConnect": SettingDescriptor(
+            icon: "qrcode",
+            description: "Sign in without typing a password: Rivulet shows a code to approve from a device already signed in to \(siloName)."
+        ),
+        "siloRefresh": SettingDescriptor(
+            icon: "arrow.clockwise",
+            description: "Reload this server's libraries and Home rows now."
+        ),
+        "siloSignOut": SettingDescriptor(
+            icon: "rectangle.portrait.and.arrow.right",
+            description: "Sign out of this \(siloName) server and remove its saved credentials."
+        ),
+        "siloAddUser": SettingDescriptor(
+            icon: "person.badge.plus",
+            description: "Sign in another user of this server, for example a child's, and switch between users from the profile in the sidebar."
+        ),
+        "siloRemoveUser": SettingDescriptor(
+            icon: "person.crop.circle.badge.minus",
+            description: "Remove a user you added from Rivulet."
+        ),
         "seerrServer": SettingDescriptor(
             icon: "tray.and.arrow.down.fill",
-            description: "Request movies and TV shows from your Seerr server. Requests joins the sidebar once you are signed in."
+            description: "Request movies and TV shows from your Seerr or Silo server. Requests joins the sidebar once you are signed in."
         ),
         "seerrServerInfo": SettingDescriptor(
             icon: "server.rack",
-            description: "The Seerr server you are signed in to."
+            description: "The server your requests go to."
         ),
         "seerrURL": SettingDescriptor(
             icon: "globe",
-            description: "Your Seerr server's address with its port, like http://192.168.1.100:5055."
+            description: "Your Seerr server's address with its port, like http://192.168.1.100:5055, or the address you open Silo at in a browser."
         ),
         "seerrPassword": SettingDescriptor(
             icon: "key",
-            description: "Used once, to sign in. Rivulet keeps the session Seerr returns, not the password. An API key is kept in the Keychain."
+            description: "Used once, to sign in. Rivulet keeps the session the server returns, not the password. An API key is kept in the Keychain."
         ),
         "seerrSignIn": SettingDescriptor(
             icon: "link",
@@ -484,7 +533,7 @@ enum SettingsDescriptorStore {
         ),
         "seerrSignOut": SettingDescriptor(
             icon: "rectangle.portrait.and.arrow.right",
-            description: "Sign out of this Seerr server and remove its saved credentials."
+            description: "Sign out of this server and remove its saved credentials."
         ),
         "tmdbServer": SettingDescriptor(
             icon: "film",
@@ -927,6 +976,8 @@ enum SettingsDescriptorStore {
         case .plexServerDetail: return ("server.rack", .systemOrange)
         case .jellyfin: return ("server.rack", .systemPurple)
         case .emby: return ("server.rack", .systemGreen)
+        case .silo: return ("server.rack", .systemTeal)
+        case .siloAddUser, .siloRemoveUser: return ("person.2.fill", .systemTeal)
         case .seerr: return ("tray.and.arrow.down.fill", .systemIndigo)
         case .tmdb: return ("film", .systemTeal)
         case .jellyfinAddUser, .jellyfinRemoveUser: return ("person.2.fill", .systemPurple)

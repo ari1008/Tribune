@@ -207,6 +207,7 @@ enum SettingsContent {
         case .plexServerDetail: return plexServerDetail
         case .jellyfin:    return jellyfin
         case .emby:        return emby
+        case .silo:        return silo
         case .seerr:       return seerr
         case .tmdb:        return tmdb
         case .embyAddUser: return embyAddUser
@@ -214,6 +215,8 @@ enum SettingsContent {
         case .embyConnect: return embyConnect
         case .jellyfinAddUser: return jellyfinAddUser
         case .jellyfinRemoveUser: return jellyfinRemoveUser
+        case .siloAddUser: return siloAddUser
+        case .siloRemoveUser: return siloRemoveUser
         case .libraries:   return libraries
         case .homeRows:    return homeRows
         case .cache:       return cache
@@ -870,7 +873,7 @@ enum SettingsContent {
             SettingsRowItem(
                 id: "jellyfinServer", title: "Jellyfin Server",
                 kind: .navigationAction(.jellyfin,
-                                        value: { JellyfinSession.account?.serverName ?? "" },
+                                        value: { JellyfinSession.jellyfin.account?.serverName ?? "" },
                                         prepare: { addSourceDraft = AddSourceDraft() })),
             SettingsRowItem(
                 id: "embyServer", title: "Emby Server",
@@ -878,7 +881,12 @@ enum SettingsContent {
                                         value: { EmbySession.account?.serverName ?? "" },
                                         prepare: { addSourceDraft = AddSourceDraft() })),
             SettingsRowItem(
-                id: "seerrServer", title: "Seerr",
+                id: "siloServer", title: "\(MediaProviderKind.silo.displayName) Server",
+                kind: .navigationAction(.silo,
+                                        value: { JellyfinSession.silo.account?.serverName ?? "" },
+                                        prepare: { addSourceDraft = AddSourceDraft() })),
+            SettingsRowItem(
+                id: "seerrServer", title: "Requests",
                 kind: .navigationAction(.seerr,
                                         value: { SeerrSession.shared.account?.serverName ?? "" },
                                         prepare: { addSourceDraft = AddSourceDraft() })),

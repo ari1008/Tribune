@@ -14,9 +14,9 @@ final class OtherServerKindSignInTests: XCTestCase {
 
     func test_failureMessages_comeFromEachSession() {
         let error = MediaProviderError.unauthorized
-        XCTAssertEqual(OtherServerKind.jellyfin.failureMessage(error), JellyfinSession.failureMessage(for: error))
+        XCTAssertEqual(OtherServerKind.jellyfin.failureMessage(error), JellyfinSession.jellyfin.failureMessage(for: error))
         XCTAssertEqual(OtherServerKind.jellyfin.quickConnectFailureMessage(error),
-                       JellyfinSession.quickConnectFailureMessage(for: error))
+                       JellyfinSession.jellyfin.quickConnectFailureMessage(for: error))
         XCTAssertEqual(OtherServerKind.emby.failureMessage(error), EmbySession.failureMessage(for: error))
     }
 }

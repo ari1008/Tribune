@@ -52,7 +52,7 @@ final class SyncCatalogTests: XCTestCase {
         let never = [
             // Credentials, identity and anything that can embed access.
             "plexAuthToken", "selectedServerToken", "plexProfileSession", "plexPin_abc", "server.token.jellyfin:x",
-            "jellyfinAccount", "embyAccount", "liveTVSourceConfigurations", "liveTVSourceToken_x",
+            "jellyfinAccount", "embyAccount", "siloAccount", "liveTVSourceConfigurations", "liveTVSourceToken_x",
             "contentFilter.listSourceURL", "selectedServerURL", "selectedServerMachineID", "plexExtraServers",
             "plexUsername", "plexHasPersistedSession",
             // Per device.

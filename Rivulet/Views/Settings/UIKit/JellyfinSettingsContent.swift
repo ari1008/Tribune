@@ -5,7 +5,8 @@
 //  JellyfinSettingsContent.swift
 //  Rivulet
 //
-//  Settings > Servers > Jellyfin Server. Signed out: a form built from the
+//  Settings > Servers > Jellyfin Server, and Silo Server, which signs in the same way
+//  (`JellyfinSession.silo`): each row's id starts with the server's kind. Signed out: a form built from the
 //  same rows as the Live TV "My Own Server" page, sharing its draft and its
 //  failure popup. Signed in: the server, the user, Refresh and Sign Out.
 //
@@ -16,16 +17,25 @@ import UIKit
 
 extension SettingsContent {
 
-    static var jellyfin: [SettingsRowItem] {
-        if let account = JellyfinSession.account {
-            let hasLiveTV = JellyfinLiveTVProvider.hiddenSource != nil
-                || LiveTVDataStore.shared.sources.contains { $0.sourceType == .jellyfin }
+    static var jellyfin: [SettingsRowItem] { jellyfinAPI(.jellyfin) }
+    static var jellyfinAddUser: [SettingsRowItem] { jellyfinAPIAddUser(.jellyfin) }
+    static var jellyfinRemoveUser: [SettingsRowItem] { jellyfinAPIRemoveUser(.jellyfin) }
+    static var silo: [SettingsRowItem] { jellyfinAPI(.silo) }
+    static var siloAddUser: [SettingsRowItem] { jellyfinAPIAddUser(.silo) }
+    static var siloRemoveUser: [SettingsRowItem] { jellyfinAPIRemoveUser(.silo) }
+
+    private static func jellyfinAPI(_ session: JellyfinSession) -> [SettingsRowItem] {
+        let id = session.kind.rawValue
+        if let account = session.account {
+            let name = session.kind.displayName
+            let hasLiveTV = session.kind == .jellyfin && (JellyfinLiveTVProvider.hiddenSource != nil
+                || LiveTVDataStore.shared.sources.contains { $0.sourceType == .jellyfin })
             return [
-                SettingsRowItem(id: "jellyfinServerInfo", title: "Server",
+                SettingsRowItem(id: "\(id)ServerInfo", title: "Server",
                                 kind: .info(value: { account.serverName })),
             ] + (hasLiveTV ? [jellyfinLiveTVToggle(id: "jellyfinLiveTV")] : []) + [
-            ] + jellyfinUserRows(active: account) + [
-                SettingsRowItem(id: "jellyfinRefresh", title: "Refresh",
+            ] + jellyfinUserRows(session, active: account) + [
+                SettingsRowItem(id: "\(id)Refresh", title: "Refresh",
                                 kind: .action(destructive: false, handler: { vc in
                     let page = vc as? SettingsPageViewController
                     // Every surface repaints from the server, favorites rows included (ServerDataStore reloads on it).
@@ -36,19 +46,19 @@ extension SettingsContent {
                         page?.reloadRows()
                     }
                 }), isBusy: { ServerDataStore.shared.isLoading }),
-                SettingsRowItem(id: "jellyfinSignOut", title: "Sign Out",
+                SettingsRowItem(id: "\(id)SignOut", title: "Sign Out",
                                 kind: .action(destructive: true, handler: { vc in
                     func signOut(_ scope: SignOutScope?) {
                         Task { @MainActor in
-                            await JellyfinSession.signOut(scope: scope)
+                            await session.signOut(scope: scope)
                             addSourceDraft = AddSourceDraft()
                             (vc as? SettingsPageViewController)?.reloadRows()
                         }
                     }
                     if CloudSync.shared.isSynced(accountID: account.providerID) {
                         presentSignOutChoice(
-                            on: vc, title: String(localized: "Sign Out of Jellyfin?"),
-                            message: String(localized: "Your Jellyfin sign-in is shared through iCloud. Sign out of this device only, or of every device?"),
+                            on: vc, title: String(localized: "Sign Out of \(name)?"),
+                            message: String(localized: "Your \(name) sign-in is shared through iCloud. Sign out of this device only, or of every device?"),
                             thisDevice: { signOut(.thisDevice) }, everywhere: { signOut(.everywhere) })
                     } else {
                         signOut(nil)
@@ -58,32 +68,33 @@ extension SettingsContent {
         }
 
         guard let draft = addSourceDraft else { return [] }
-        return jellyfinSteps(draft).map(\.row) + [
+        return jellyfinSteps(session, draft).map(\.row) + [
             showPasswordRow(draft),
-            SettingsRowItem(id: "jellyfinSignIn",
+            SettingsRowItem(id: "\(id)SignIn",
                             title: draft.status == .checking ? "Signing In…" : "Sign In",
                             kind: .action(destructive: false, handler: { vc in
-                                signInJellyfin(draft, on: vc)
+                                signInJellyfin(session, draft, on: vc)
                             })),
-            SettingsRowItem(id: "jellyfinQuickConnect", title: "Quick Connect",
+            SettingsRowItem(id: "\(id)QuickConnect", title: "Quick Connect",
                             kind: .action(destructive: false, handler: { vc in
-                                quickConnectJellyfin(draft, on: vc)
+                                quickConnectJellyfin(session, draft, on: vc)
                             }))
         ]
     }
 
     /// One row per signed-in user, the active one checked, when there is more than one;
     /// then Add User, and Remove User once there is someone to remove.
-    private static func jellyfinUserRows(active: JellyfinSession.Account) -> [SettingsRowItem] {
-        let users = JellyfinSession.users
+    private static func jellyfinUserRows(_ session: JellyfinSession, active: JellyfinSession.Account) -> [SettingsRowItem] {
+        let id = session.kind.rawValue
+        let users = session.users
         let userRows: [SettingsRowItem] = users.count > 1
             ? users.sorted { $0.userName.localizedStandardCompare($1.userName) == .orderedAscending }.map { user in
-                SettingsRowItem(id: "jellyfinUser_\(user.userID)", verbatim: user.userName, kind: .selectable(
-                    isSelected: { JellyfinSession.account?.userID == user.userID },
+                SettingsRowItem(id: "\(id)User_\(user.userID)", verbatim: user.userName, kind: .selectable(
+                    isSelected: { session.account?.userID == user.userID },
                     value: { nil },
                     handler: { vc in
                         Task { @MainActor in
-                            let result = await JellyfinSession.switchUser(to: user.userID)
+                            let result = await session.switchUser(to: user.userID)
                             let page = vc as? SettingsPageViewController
                             if let message = result.message(userName: user.userName) {
                                 fail(nil, page: page, title: ServerUserSwitchResult.failureTitle, message: message)
@@ -93,47 +104,48 @@ extension SettingsContent {
                         }
                     }))
             }
-            : [SettingsRowItem(id: "jellyfinUserInfo", title: "User", kind: .info(value: { active.userName }))]
+            : [SettingsRowItem(id: "\(id)UserInfo", title: "User", kind: .info(value: { active.userName }))]
         return userRows + [
-            SettingsRowItem(id: "jellyfinAddUser", title: "Add User",
-                            kind: .navigationAction(.jellyfinAddUser, value: nil, prepare: { addSourceDraft = AddSourceDraft() }))
-        ] + (JellyfinSession.savedUsers.isEmpty ? [] : [
-            SettingsRowItem(id: "jellyfinRemoveUser", title: "Remove User", kind: .navigation(.jellyfinRemoveUser))
+            SettingsRowItem(id: "\(id)AddUser", title: "Add User",
+                            kind: .navigationAction(session.kind == .silo ? .siloAddUser : .jellyfinAddUser, value: nil, prepare: { addSourceDraft = AddSourceDraft() }))
+        ] + (session.savedUsers.isEmpty ? [] : [
+            SettingsRowItem(id: "\(id)RemoveUser", title: "Remove User", kind: .navigation(session.kind == .silo ? .siloRemoveUser : .jellyfinRemoveUser))
         ])
     }
 
-    /// Settings > Jellyfin Server > Add User: another user of the same server, signed in beside the active one.
-    static var jellyfinAddUser: [SettingsRowItem] {
-        guard JellyfinSession.account != nil, let draft = addSourceDraft else { return [] }
-        return Array(jellyfinSteps(draft).dropFirst()).map(\.row) + [
+    /// Settings > Jellyfin or Silo Server > Add User: another user of the same server, signed in beside the active one.
+    private static func jellyfinAPIAddUser(_ session: JellyfinSession) -> [SettingsRowItem] {
+        let id = session.kind.rawValue
+        guard session.account != nil, let draft = addSourceDraft else { return [] }
+        return Array(jellyfinSteps(session, draft).dropFirst()).map(\.row) + [
             showPasswordRow(draft),
-            SettingsRowItem(id: "jellyfinSignIn",
+            SettingsRowItem(id: "\(id)SignIn",
                             title: draft.status == .checking ? "Signing In…" : "Sign In",
                             kind: .action(destructive: false, handler: { vc in
-                                addJellyfinUser(draft, on: vc)
+                                addJellyfinUser(session, draft, on: vc)
                             })),
-            SettingsRowItem(id: "jellyfinQuickConnect", title: "Quick Connect",
+            SettingsRowItem(id: "\(id)QuickConnect", title: "Quick Connect",
                             kind: .action(destructive: false, handler: { vc in
-                                addJellyfinUserWithQuickConnect(draft, on: vc)
+                                addJellyfinUserWithQuickConnect(session, draft, on: vc)
                             }))
         ]
     }
 
-    /// Settings > Jellyfin Server > Remove User: the users added beside the first one.
-    static var jellyfinRemoveUser: [SettingsRowItem] {
-        JellyfinSession.savedUsers.map { user in
-            SettingsRowItem(id: "jellyfinRemove_\(user.userID)", verbatim: user.userName,
+    /// Settings > Jellyfin or Silo Server > Remove User: the users added beside the first one.
+    private static func jellyfinAPIRemoveUser(_ session: JellyfinSession) -> [SettingsRowItem] {
+        session.savedUsers.map { user in
+            SettingsRowItem(id: "\(session.kind.rawValue)Remove_\(user.userID)", verbatim: user.userName,
                             kind: .action(destructive: true, handler: { vc in
                 Task { @MainActor in
-                    await JellyfinSession.removeUser(user.userID)
+                    await session.removeUser(user.userID)
                     let page = vc as? SettingsPageViewController
-                    if JellyfinSession.savedUsers.isEmpty { page?.onPop?() } else { reloadAfterServerLoad(page) }
+                    if session.savedUsers.isEmpty { page?.onPop?() } else { reloadAfterServerLoad(page) }
                 }
             }))
         }
     }
 
-    private static func addJellyfinUser(_ draft: AddSourceDraft, on vc: UIViewController) {
+    private static func addJellyfinUser(_ session: JellyfinSession, _ draft: AddSourceDraft, on vc: UIViewController) {
         guard draft.status != .checking else { return }
         let page = vc as? SettingsPageViewController
         let username = draft.username.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -146,16 +158,16 @@ extension SettingsContent {
         page?.reloadRows()
         Task { @MainActor in
             do {
-                try await JellyfinSession.addUser(username: username, password: draft.password)
+                try await session.addUser(username: username, password: draft.password)
                 finish(page, draft: draft)
             } catch {
-                fail(draft, page: page, title: String(localized: "Couldn't Sign In"), message: JellyfinSession.failureMessage(for: error))
+                fail(draft, page: page, title: String(localized: "Couldn't Sign In"), message: session.failureMessage(for: error))
             }
         }
     }
 
     /// Quick Connect for Add User: the code is approved on a device signed in as the user to add.
-    private static func addJellyfinUserWithQuickConnect(_ draft: AddSourceDraft, on vc: UIViewController) {
+    private static func addJellyfinUserWithQuickConnect(_ session: JellyfinSession, _ draft: AddSourceDraft, on vc: UIViewController) {
         guard draft.status != .checking else { return }
         let page = vc as? SettingsPageViewController
         draft.status = .checking
@@ -164,10 +176,10 @@ extension SettingsContent {
         attempt.task = Task { @MainActor in
             var popup: UIViewController?
             do {
-                try await JellyfinSession.addUserWithQuickConnect { code in
+                try await session.addUserWithQuickConnect { code in
                     let codePopup = ConfirmationPopupViewController(
                         title: code,
-                        message: String(localized: "On a device signed in to Jellyfin as the user to add, open Settings, choose Quick Connect and enter this code."),
+                        message: OtherServerKind.entry(for: session.kind)?.quickConnectStepsToAddUser ?? "",
                         confirmTitle: String(localized: "Cancel"), cancelTitle: nil,
                         onConfirm: { attempt.task?.cancel() }, onCancel: { attempt.task?.cancel() })
                     popup = codePopup
@@ -180,33 +192,34 @@ extension SettingsContent {
                 page?.reloadRows()
             } catch {
                 popup?.dismiss(animated: true)
-                fail(draft, page: page, title: String(localized: "Couldn't Sign In"), message: JellyfinSession.quickConnectFailureMessage(for: error))
+                fail(draft, page: page, title: String(localized: "Couldn't Sign In"), message: session.quickConnectFailureMessage(for: error))
             }
         }
     }
 
     /// The sign-in form's fields. Each row opens its own entry page.
-    static func jellyfinSteps(_ draft: AddSourceDraft) -> [EntryStep] {
-        [
-            EntryStep(id: "jellyfinURL", title: "Server Address",
-                      message: "Enter your Jellyfin server's address, with its port, for example http://192.168.1.100:8096.",
-                      note: OtherServerKind.jellyfin.addressNote,
+    private static func jellyfinSteps(_ session: JellyfinSession, _ draft: AddSourceDraft) -> [EntryStep] {
+        let id = session.kind.rawValue, name = session.kind.displayName
+        return [
+            EntryStep(id: "\(id)URL", title: "Server Address",
+                      message: "Enter your \(name) server's address, with its port.",
+                      note: OtherServerKind.entry(for: session.kind)?.addressNote,
                       placeholder: "Required", keyboard: .URL, contentType: .URL,
                       value: { draft.serverURL }, set: { draft.serverURL = $0; draft.status = .idle }),
-            EntryStep(id: "jellyfinUsername", title: "Username",
-                      message: "Enter your Jellyfin username.",
+            EntryStep(id: "\(id)Username", title: "Username",
+                      message: "Enter your \(name) username.",
                       placeholder: "Required", keyboard: .asciiCapable, contentType: .username,
                       value: { draft.username }, set: { draft.username = $0; draft.status = .idle }),
-            // Not required: a Jellyfin user can have no password.
-            EntryStep(id: "jellyfinPassword", title: "Password",
-                      message: "Enter the password for this Jellyfin user. Leave it empty if the user has none.",
+            // Not required: a user can have no password.
+            EntryStep(id: "\(id)Password", title: "Password",
+                      message: "Enter the password for this \(name) user. Leave it empty if the user has none.",
                       placeholder: "None", keyboard: .asciiCapable, contentType: .password, isSecure: !draft.showsPassword,
                       value: { draft.password }, set: { draft.password = $0; draft.status = .idle })
         ]
     }
 
     /// An empty password is allowed: Jellyfin users can have none.
-    private static func signInJellyfin(_ draft: AddSourceDraft, on vc: UIViewController) {
+    private static func signInJellyfin(_ session: JellyfinSession, _ draft: AddSourceDraft, on vc: UIViewController) {
         guard draft.status != .checking else { return }
         let page = vc as? SettingsPageViewController
         let username = draft.username.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -220,16 +233,16 @@ extension SettingsContent {
 
         Task { @MainActor in
             do {
-                _ = try await JellyfinSession.signIn(serverURL: url, username: username, password: draft.password)
+                _ = try await session.signIn(serverURL: url, username: username, password: draft.password)
                 finish(page, draft: draft)
             } catch {
-                fail(draft, page: page, title: String(localized: "Couldn't Sign In"), message: JellyfinSession.failureMessage(for: error))
+                fail(draft, page: page, title: String(localized: "Couldn't Sign In"), message: session.failureMessage(for: error))
             }
         }
     }
 
     /// Shows the code in a popup while the session polls; leaving the popup cancels the sign-in.
-    private static func quickConnectJellyfin(_ draft: AddSourceDraft, on vc: UIViewController) {
+    private static func quickConnectJellyfin(_ session: JellyfinSession, _ draft: AddSourceDraft, on vc: UIViewController) {
         guard draft.status != .checking else { return }
         let page = vc as? SettingsPageViewController
         guard let url = URL(string: sanitizeURL(draft.serverURL)) else {
@@ -244,10 +257,10 @@ extension SettingsContent {
         attempt.task = Task { @MainActor in
             var popup: UIViewController?
             do {
-                _ = try await JellyfinSession.signInWithQuickConnect(serverURL: url) { code in
+                _ = try await session.signInWithQuickConnect(serverURL: url) { code in
                     let codePopup = ConfirmationPopupViewController(
                         title: code,
-                        message: String(localized: "On a device signed in to Jellyfin, open Settings, choose Quick Connect and enter this code."),
+                        message: OtherServerKind.entry(for: session.kind)?.quickConnectSteps ?? "",
                         confirmTitle: String(localized: "Cancel"), cancelTitle: nil,
                         onConfirm: { attempt.task?.cancel() }, onCancel: { attempt.task?.cancel() })
                     popup = codePopup
@@ -260,7 +273,7 @@ extension SettingsContent {
                 page?.reloadRows()
             } catch {
                 popup?.dismiss(animated: true)
-                fail(draft, page: page, title: String(localized: "Couldn't Sign In"), message: JellyfinSession.quickConnectFailureMessage(for: error))
+                fail(draft, page: page, title: String(localized: "Couldn't Sign In"), message: session.quickConnectFailureMessage(for: error))
             }
         }
     }

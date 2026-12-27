@@ -49,7 +49,7 @@ actor JellyfinLiveTVProvider: LiveTVProvider {
     @MainActor
     static func setHidden(_ hide: Bool) -> Task<Void, Never>? {
         UserDefaults.standard.set(hide, forKey: hiddenKey)
-        let id = JellyfinSession.account?.providerID
+        let id = JellyfinSession.jellyfin.account?.providerID
         return sync(MediaProviderRegistry.shared.signedInSecondaryProviders.first { $0.id == id } as? JellyfinProvider)
     }
 

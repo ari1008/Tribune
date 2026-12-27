@@ -359,7 +359,7 @@ final class EmbySessionTests: XCTestCase {
             jellyfin.reset()
             jellyfin.respond("/System/Info/Public", body: info)
             do {
-                _ = try await JellyfinSession.signIn(serverURL: base, username: "bain", password: "pw", transport: jellyfin.transport)
+                _ = try await JellyfinSession.jellyfin.signIn(serverURL: base, username: "bain", password: "pw", transport: jellyfin.transport)
                 XCTFail("expected a throw")
             } catch JellyfinSignInError.notJellyfin {
             } catch { XCTFail("got \(error)") }

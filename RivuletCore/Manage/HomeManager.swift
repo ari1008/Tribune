@@ -89,7 +89,7 @@ final class HomeManager {
     // MARK: - Requests
 
     private func loadRequests() async {
-        guard let client = seerr.client, let me = try? await client.currentUser(), me.canManageRequests,
+        guard let client = seerr.client as? SeerrClient, let me = try? await client.currentUser(), me.canManageRequests,
               let requests = try? await client.pendingRequests() else {
             answersRequests = false
             pending = []
@@ -101,7 +101,7 @@ final class HomeManager {
     }
 
     func answer(_ pending: Pending, accept: Bool) async throws {
-        guard let client = seerr.client else { throw SeerrError.signedOut }
+        guard let client = seerr.client as? SeerrClient else { throw SeerrError.signedOut }
         try await client.answer(requestID: pending.id, accept: accept)
         self.pending.removeAll { $0.id == pending.id }
     }

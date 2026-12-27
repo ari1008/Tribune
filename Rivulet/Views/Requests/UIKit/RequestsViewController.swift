@@ -104,7 +104,7 @@ final class RequestsViewController: SideListPageViewController {
                 item(.requested, String(localized: "Your Requests"), "tray.full", detail: count),
             ]),
             SideListSection(id: "shelves", title: String(localized: "Discover"),
-                            items: SeerrClient.Shelf.allCases.map { item(.shelf($0), $0.title, $0.icon) }),
+                            items: (session.client?.shelves ?? []).map { item(.shelf($0), $0.title, $0.icon) }),
         ] + (ViewerStore.shared.isManager ? [] : [
             // The others have no Servers page to find their account in.
             SideListSection(id: "account", items: [item(.account, session.account?.userName ?? "", "person.crop.circle")]),
@@ -162,7 +162,7 @@ final class RequestsViewController: SideListPageViewController {
     private func showState() {
         guard tiles.isEmpty, let page = selectedId.flatMap({ pages[$0] }) else { return setMessage(nil) }
         if case .account = page {
-            return setMessage(session.isSignedIn ? String(localized: "Your account on Seerr.")
+            return setMessage(session.isSignedIn ? String(localized: "Your account for requests.")
                 : String(localized: "Sign in with your own account, so your requests are in your name."))
         }
         if case .search = page {
@@ -174,7 +174,7 @@ final class RequestsViewController: SideListPageViewController {
         if !feed.hasLoaded { return setMessage(nil, isLoading: true) }
         setMessage(feed.failure?.localizedDescription ?? (page == .requested
             ? String(localized: "You haven't requested anything yet.")
-            : String(localized: "Seerr has nothing in this list right now.")))
+            : String(localized: "There is nothing in this list right now.")))
     }
 
     // MARK: Search
@@ -190,7 +190,7 @@ final class RequestsViewController: SideListPageViewController {
         guard isSearching, let client = session.client else { return }
         work = Task { [weak self, query] in
             do {
-                let found = try await client.search(query).titles
+                let found = try await client.search(query)
                 guard !Task.isCancelled else { return }
                 self?.results = found
             } catch {
@@ -226,7 +226,7 @@ final class RequestsViewController: SideListPageViewController {
         }
     }
 
-    /// Opens your server's copy. Seerr can have it on a server that isn't signed in here.
+    /// Opens your server's copy. The request server can have it on one that isn't signed in here.
     private func watch(_ title: SeerrTitle) {
         work?.cancel()
         work = Task { [weak self] in
@@ -236,7 +236,7 @@ final class RequestsViewController: SideListPageViewController {
                 showDetail(copy)
             } else {
                 showMessage(String(localized: "Not on Your Servers Yet"),
-                            String(localized: "Seerr has this title, but none of the servers you're signed in to does. Try again in a few minutes."))
+                            String(localized: "This title has arrived, but none of the servers you're signed in to has it yet. Try again in a few minutes."))
             }
         }
     }

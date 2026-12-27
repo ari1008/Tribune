@@ -119,6 +119,8 @@ nonisolated struct SeerrTitle: Decodable, Identifiable, Hashable, Sendable {
     let genres: [String]
     let seasons: [Season]
     let mediaInfo: SeerrMediaInfo?
+    /// False where the server says it takes no request for this title now.
+    let takesRequests: Bool
 
     var year: String? { releaseDate.map { String($0.prefix(4)) }.flatMap { $0.isEmpty ? nil : $0 } }
     var availability: SeerrAvailability { mediaInfo?.availability ?? .notRequested }
@@ -136,7 +138,7 @@ nonisolated struct SeerrTitle: Decodable, Identifiable, Hashable, Sendable {
     }
 
     var canRequest: Bool {
-        guard availability != .blocked else { return false }
+        guard takesRequests, availability != .blocked else { return false }
         return switch id.type {
         case .movie: availability == .notRequested
         case .tv: !requestableSeasons.isEmpty
@@ -156,7 +158,24 @@ nonisolated struct SeerrTitle: Decodable, Identifiable, Hashable, Sendable {
         self.title = title
         releaseDate = year.map(String.init)
         (overview, posterPath, backdropPath, voteAverage, runtime, mediaInfo) = (nil, nil, nil, nil, nil, nil)
-        (genres, seasons) = ([], [])
+        (genres, seasons, takesRequests) = ([], [], true)
+    }
+
+    /// A title from a server that isn't a Seerr, in this app's terms.
+    init(id: ID, title: String, overview: String?, posterPath: String?, backdropPath: String?, releaseDate: String?,
+         voteAverage: Double?, runtime: Int?, genres: [String], seasons: [Season], mediaInfo: SeerrMediaInfo?, takesRequests: Bool) {
+        self.id = id
+        self.title = title
+        self.overview = overview
+        self.posterPath = posterPath
+        self.backdropPath = backdropPath
+        self.releaseDate = releaseDate
+        self.voteAverage = voteAverage
+        self.runtime = runtime
+        self.genres = genres
+        self.seasons = seasons
+        self.mediaInfo = mediaInfo
+        self.takesRequests = takesRequests
     }
 
     /// Lists say what each entry is; a title page does not, so its reader passes `type`.
@@ -175,6 +194,7 @@ nonisolated struct SeerrTitle: Decodable, Identifiable, Hashable, Sendable {
         genres = try values.decodeIfPresent([Genre].self, forKey: .genres)?.map(\.name) ?? []
         seasons = try values.decodeIfPresent([Season].self, forKey: .seasons) ?? []
         mediaInfo = try values.decodeIfPresent(SeerrMediaInfo.self, forKey: .mediaInfo)
+        takesRequests = true
     }
 }
 
