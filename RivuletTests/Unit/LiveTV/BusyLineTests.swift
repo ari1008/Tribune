@@ -66,6 +66,81 @@ final class BusyLineTests: XCTestCase {
         XCTAssertEqual(limit, 1)
     }
 
+    // MARK: Before a film
+
+    func test_aFilmAsksFirst_whenAnotherDeviceHasTheLine() async {
+        serve(stream: 200, open: 1, limit: 1)
+        let line = await lineBeforeFilm()
+        XCTAssertEqual(line, BusyLine(source: "Essai", beforeStarting: "Dune"))
+    }
+
+    func test_aFilmStartsAtOnce_withAStreamLeft() async {
+        serve(stream: 200, open: 0, limit: 1)
+        let line = await lineBeforeFilm()
+        XCTAssertNil(line)
+    }
+
+    func test_aFilmDoesNotAskAboutThisDevicesOwnStream() async {
+        serve(stream: 200, open: 1, limit: 1)
+        let ours = SubscriptionLine(settling: .zero), player = NSObject()
+        await ours.take(for: player)
+        let watching = await lineBeforeFilm(ours)
+        XCTAssertNil(watching)
+        let lent = SubscriptionLine(settling: .zero)
+        lent.isLent = { true }
+        let downloading = await lineBeforeFilm(lent)
+        XCTAssertNil(downloading)
+    }
+
+    func test_aFilmOfAServerNeverAsks() async {
+        serve(stream: 200, open: 1, limit: 1)
+        let line = await lineBeforeFilm(opensOneStream: false)
+        XCTAssertNil(line)
+    }
+
+    func test_thePlayerWarnsBeforeAFilm_andGoesOnWhenTold() async {
+        let busy = BusyLine(source: "Essai", beforeStarting: "Dune")
+        let player = filmPlayer()
+        var asked = 0, started = 0
+        player.lineTaken = { _, _, _ in asked += 1; return busy }
+        player.playbackRouteStart = { _, _, _ in started += 1 }
+        await player.startPlayback()
+        XCTAssertEqual(player.playbackState, .failed(.lineTaken(busy, isWarning: true)))
+        XCTAssertEqual(started, 0)
+        await player.retryPlayback()
+        XCTAssertEqual(asked, 1)
+        XCTAssertEqual(started, 1)
+        player.stopPlayback()
+    }
+
+    private func filmPlayer() -> UniversalPlayerViewModel {
+        let provider = panel()
+        let item = JellyfinFixtures.mediaItem("item", providerID: provider.id)
+        let source = MediaSource(id: "source", container: "mp4", duration: 100, bitrate: nil, fileSize: nil, fileName: nil,
+                                 videoResolution: nil, videoTracks: [], audioTracks: [], subtitleTracks: [],
+                                 streamKind: .directPlay, streamURL: film)
+        let detail = MediaItemDetail(item: item, tagline: nil, genres: [], studios: [], cast: [], directors: [], writers: [],
+                                     chapters: [], mediaSources: [source], trailerURL: nil, contentRating: nil,
+                                     nextEpisode: nil, collections: [])
+        let playback = ProviderPlayback(provider: provider, item: item, detail: detail,
+                                        stream: StreamInfo(source: source, playSessionID: nil, trackInfoAvailable: true),
+                                        extras: PlaybackExtras())
+        return UniversalPlayerViewModel(providerPlayback: playback, startOffset: nil)
+    }
+
+    private let film = URL(string: "http://panel.test/movie/me/pass/7.mp4")!
+
+    private func panel(opensOneStream: Bool = true) -> StubMediaProvider {
+        let provider = StubMediaProvider(id: "iptv:test", displayName: "Essai")
+        provider.opensOneStream = opensOneStream
+        return provider
+    }
+
+    private func lineBeforeFilm(_ line: SubscriptionLine? = nil, opensOneStream: Bool = true) async -> BusyLine? {
+        await LiveTVDataStore.shared.lineTaken(beforeFilm: "Dune", at: film, from: panel(opensOneStream: opensOneStream),
+                                               line: line ?? SubscriptionLine(settling: .zero), session: stubbed)
+    }
+
     private var stubbed: URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [PanelStub.self]

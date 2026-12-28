@@ -513,9 +513,18 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     }
 
     /// The account behind this title plays one stream at a time: no still, speed test or early read of its file.
-    private var opensOneStream: Bool {
-        guard case .provider(let playback) = source else { return false }
-        return playback.provider.opensOneStream
+    private var opensOneStream: Bool { oneStreamProvider != nil }
+
+    private var oneStreamProvider: (any MediaProvider)? {
+        guard case .provider(let playback) = source, playback.provider.opensOneStream else { return nil }
+        return playback.provider
+    }
+
+    /// The viewer read that the subscription is in use, and goes on.
+    private var goesOnDespiteLine = false
+    /// Whether another device has the subscription a film would play from. Replaced in tests.
+    var lineTaken: (_ title: String, _ url: URL, _ provider: any MediaProvider) async -> BusyLine? = {
+        await LiveTVDataStore.shared.lineTaken(beforeFilm: $0, at: $1, from: $2)
     }
 
     /// The measured picture for the details pane: "2.39:1", or that the frame has no
@@ -2244,6 +2253,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     func retryPlayback() async {
         // Reset error state and retry
+        if case .failed(.lineTaken) = playbackState { goesOnDespiteLine = true }
         serverEndedPlayback = false
         timeline.begin()
         errorMessage = nil
@@ -2323,6 +2333,12 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             playbackState = .failed(.invalidURL)
             return
         }
+        if let line = await lineTakenElsewhere() {
+            guard stops == stopCount, generation == itemGeneration, !Task.isCancelled else { return }
+            showLineTaken(line, isWarning: true)
+            return
+        }
+        guard stops == stopCount, generation == itemGeneration, !Task.isCancelled else { return }
         hasAttemptedRivuletHLSFallback = false
         directPlayProbeStatus = nil
         hasRetriedWithoutEnrichment = false
@@ -2401,7 +2417,30 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             diagnostics.capture(error, event: "avplayer_start_failed", extraTags: [
                 "player_type": "avplayer"
             ])
+            await explainRefusal()
         }
+    }
+
+    // MARK: - IPTV subscription in use
+
+    private func lineTakenElsewhere() async -> BusyLine? {
+        guard let provider = oneStreamProvider, let streamURL, !goesOnDespiteLine else { return nil }
+        return await lineTaken(metadata.title ?? "", streamURL, provider)
+    }
+
+    /// Says so when a film failed to start because every stream is in use.
+    private func explainRefusal() async {
+        guard let provider = oneStreamProvider, let refused = streamURL else { return }
+        let stops = stopCount, generation = itemGeneration
+        let line = await LiveTVDataStore.shared.busyLine(refusingFilm: refused, headers: streamHeaders, from: provider)
+        guard let line, stops == stopCount, generation == itemGeneration, !Task.isCancelled,
+              case .failed = playbackState else { return }
+        showLineTaken(line, isWarning: false)
+    }
+
+    private func showLineTaken(_ line: BusyLine, isWarning: Bool) {
+        errorMessage = line.message
+        playbackState = .failed(.lineTaken(line, isWarning: isWarning))
     }
 
     // MARK: - Rivulet Direct-Play-First Fallback
@@ -2472,7 +2511,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                 return .runtimeFatal
             case .invalidURL:
                 return .demuxInit
-            case .unknown, .serverTerminated, .serverRefused:
+            case .unknown, .serverTerminated, .serverRefused, .lineTaken:
                 return .unknown
             case .engineFailure(let kind, _):
                 // The engine already classified this. Everything below is the

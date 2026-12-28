@@ -118,6 +118,24 @@ extension LiveTVDataStore {
                                        source: name(ofSource: channel.sourceId), holder: holder)
     }
 
+    /// Before a film or an episode of a subscription: whether another device has the stream it needs. `url` is the
+    /// film's own address, which names the panel. What this device holds does not count.
+    func lineTaken(beforeFilm title: String, at url: URL, from provider: any MediaProvider, line: SubscriptionLine? = nil,
+                   session: URLSession = .shared) async -> BusyLine? {
+        let line = line ?? .shared
+        guard provider.opensOneStream, !line.mayBeOurs(), !line.isLent(), !hasPlayedHereLately,
+              let account = XtreamStream(live: url)?.account,
+              await XtreamService(account: account, session: session).streamsInUse()?.isFull == true else { return nil }
+        return BusyLine(source: provider.displayName, beforeStarting: title)
+    }
+
+    /// Asked once a film has failed to play: the reason, when every stream of its subscription is in use.
+    func busyLine(refusingFilm url: URL, headers: [String: String], from provider: any MediaProvider) async -> BusyLine? {
+        guard provider.opensOneStream else { return nil }
+        return await BusyLine.refusing(url, headers: headers, panel: url, source: provider.displayName,
+                                       holder: DeviceRecorder.shared.runningSources.isEmpty ? .anotherDevice : .recordingHere)
+    }
+
     private func name(ofSource id: String) -> String {
         sources.first { $0.id == id }?.displayName ?? String(localized: "This subscription")
     }
