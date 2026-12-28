@@ -744,6 +744,13 @@ when a channel has a `ChannelArchive`; both apps draw one `ReplayPageModel`.
 - With no panel the past comes from the guide file, kept up to 14 days for those channels only (`GuideFilter.replayedSince`).
 - Opening a channel's page plays nothing; only choosing a programme takes the subscription's stream.
 
+**A full subscription** (`BusyLine`, `RivuletCore/Streaming/`) is said in words, never as a playback error:
+- Before a channel, replay or IPTV film starts, the panel is asked whether another device has the stream
+  (`lineTaken`, `mayStart`). What this device closed under 45 s ago is its own (`SubscriptionLine.mayBeOurs`).
+- After a refusal, `busyLine(refusing:of:)` asks for the stream once more, then the panel's count twice. Ask only once the
+  player's own request has failed: a panel counts it too, and a slow start would look like a full line.
+- Panels that answer a full line with a video of their own cannot be told apart. Casting does not say it yet.
+
 **A Dispatcharr source with a key is a recorder only** (`IPTVProvider.isRecorderOnly`): its playlist and guide are never
 asked for, and it records the channels of an Xtream subscription both know (`LiveTVDataStore.recorder(for:)`). Show Its
 Channels on the source's page brings its own channels back.
@@ -751,7 +758,8 @@ Channels on the source's page brings its own channels back.
   `channels/summary/` for a recorder: it can hold 50,000 rows.
 - A stream in Dispatcharr's reply holds the provider's login in its `url`: never keep, log or show it.
 - **A recording takes a stream of the subscription, and many allow one.** `recordingNotice` says so before recording, and
-  whatever starts a channel goes through `mayStart(_:ask:)` first. Multiview, casting, films and series do not ask yet.
+  whatever starts a channel goes through `mayStart(_:ask:)` first. Multiview and casting do not ask yet, and films and replays
+  ask about other devices but not about recordings.
 - Recordings carry the channel asked for as `tribune_channel`; one made on Dispatcharr's page is tied back by stream id.
 - Record on This Device is iOS only and stays offered beside it, as the fallback when the server is off.
 - **What it has finished** (`LiveTVScheduledRecording.finished`) is played from its disk or copied to the device: neither takes
