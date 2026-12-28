@@ -82,6 +82,8 @@ final class BrowseStore: ObservableObject {
     /// Every film and every series, kept while the app is open: both come back as they were left.
     private(set) lazy var films = MergedTitlesModel(files: titleListFiles)
     private(set) lazy var series = MergedTitlesModel(files: titleListFiles)
+    /// One list for each group of libraries opened (`LibraryGroup`).
+    private var groupTitles: [String: MergedTitlesModel] = [:]
     /// Home opened on what the last launch kept, so nothing on it waits for a server.
     private(set) var openedOnSavedHome = false
     private var isRestoring = false
@@ -116,6 +118,7 @@ final class BrowseStore: ObservableObject {
         ContinueWatchingRow.shared.$version.dropFirst()
             .sink { [weak self] _ in self?.mergeContinueWatching() }
             .store(in: &cancellables)
+        LibraryGroupStore.shared.$choices.dropFirst().sink { [weak self] _ in self?.objectWillChange.send() }.store(in: &cancellables)
         observeContinueWatchingTriggers()
     }
 
@@ -322,6 +325,8 @@ final class BrowseStore: ObservableObject {
         }
         films.forget()
         series.forget()
+        groupTitles.values.forEach { $0.forget() }
+        groupTitles = [:]
         catalog.sync(providers: [], libraries: [])
         signature = ""
         libraries = []
@@ -430,11 +435,19 @@ final class BrowseStore: ObservableObject {
     }
 
     /// These libraries' titles as one list, for the person watching.
-    func titleList(_ libraries: [MediaLibrary], sort: LibrarySortOption, shield: AdultShield) -> MergedTitlesModel.Request {
+    func titleList(_ libraries: [MediaLibrary], sort: LibrarySortOption, filter: MergedFilter = .none, shield: AdultShield) -> MergedTitlesModel.Request {
         let accounts = snapshotAccounts
         let servers = Set(libraries.map(\.providerID)).sorted().map { accounts[$0] ?? $0 }
         return MergedTitlesModel.Request(libraries: libraries, sort: sort, owner: ([snapshotOwner] + servers).joined(separator: "|"),
-                                         shield: shield.hashValue, revision: watchStateRevision)
+                                         shield: shield.hashValue, revision: watchStateRevision, filter: filter)
+    }
+
+    /// The list of a group of libraries, kept while the app is open.
+    func titles(of group: LibraryGroup) -> MergedTitlesModel {
+        if let known = groupTitles[group.id] { return known }
+        let model = MergedTitlesModel(files: titleListFiles)
+        groupTitles[group.id] = model
+        return model
     }
 
     /// Follows the servers in play. New ones start on what was kept for them and this person, until they answer.

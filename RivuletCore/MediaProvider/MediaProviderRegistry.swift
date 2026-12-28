@@ -78,6 +78,8 @@ final class MediaProviderRegistry {
         return "plex:\(machine)"
     }
 
+    func lastingID(of providerID: String) -> String { providers[providerID].map { lastingID(of: $0) } ?? providerID }
+
     /// Replaced in tests.
     @ObservationIgnored var selectedPlexMachineID: () -> String? = { PlexAuthManager.shared.selectedServerMachineID }
 

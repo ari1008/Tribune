@@ -57,6 +57,8 @@ nonisolated enum SyncCatalog {
         SportFollowStore.storageKey, ScoreGuard.enabledKey, ScoreGuard.revealedKey,
         // Who shares the app. What each has of their own is in `ViewerKeys.personal`.
         ViewerStore.storageKey,
+        // Libraries of several servers shown as one
+        LibraryGroupStore.storageKey,
         // Servers the user turned off, by machine id, and the Emby server that plays first, by id
         "plexDisabledServers", EmbySession.preferredKey,
         // Photos

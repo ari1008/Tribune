@@ -19,9 +19,10 @@ final class MergedTitlesModel: ObservableObject {
         var shield = 0
         /// Another value means the same titles, one of them marked since.
         var revision = 0
+        var filter = MergedFilter.none
 
         fileprivate func isSamePlace(as other: Request) -> Bool {
-            sort == other.sort && owner == other.owner && shield == other.shield
+            sort == other.sort && filter == other.filter && owner == other.owner && shield == other.shield
         }
 
         /// By id: a library read again from its server can differ in its name or its settings.
@@ -37,6 +38,8 @@ final class MergedTitlesModel: ObservableObject {
     typealias Load = @Sendable (Page) async throws -> PagedResult<MediaItem>
     /// The titles the device has of a library, in the list's order.
     typealias Kept = @MainActor (MediaLibrary) async -> [MediaItem]?
+    /// The servers where a title was watched, by the ids it shares with the others (`JoinedTitles.keys`).
+    typealias Watched = @MainActor () async -> [String: Set<String>]
 
     private struct Library {
         let library: MediaLibrary
@@ -66,6 +69,8 @@ final class MergedTitlesModel: ObservableObject {
 
     @Published private(set) var titles: [MediaItem] = []
     @Published private(set) var state = State.loading
+    /// The libraries whose server failed or is late: their titles are old, or not there.
+    @Published private(set) var missing: [MediaLibrary] = []
 
     private static let step = 60
     /// Beyond it the servers alone answer: a list of tens of thousands is not held twice.
@@ -81,6 +86,8 @@ final class MergedTitlesModel: ObservableObject {
     private weak var catalog: LibraryCatalog?
     private var kept: Kept?
     private var reading: Task<Void, Never>?
+    private var watched: Watched?
+    private var watchedElsewhere: [String: Set<String>] = [:]
 
     /// `files` keeps the top of the list for the next launch.
     init(files: SealedFiles? = nil, patience: Duration = .seconds(15), deadline: Duration = .seconds(60)) {
@@ -94,14 +101,28 @@ final class MergedTitlesModel: ObservableObject {
         self.catalog = catalog
         show(request) { library in
             guard let provider = provider(library.providerID) else { return nil }
-            return { page in try await provider.items(in: library, sort: request.sort.seamSort, page: page) }
+            guard request.filter.isActive else { return { page in try await provider.items(in: library, sort: request.sort.seamSort, page: page) } }
+            return Self.filtered(library, on: provider, request)
         } kept: { [weak catalog] library in
-            guard let provider = provider(library.providerID) else { return nil }
+            // The device cannot tell a server's genres well enough to answer for it.
+            guard !request.filter.isActive, let provider = provider(library.providerID) else { return nil }
             return await catalog?.titles(in: library, of: provider, sort: request.sort, limit: Self.keptLimit)
+        } watched: { [weak catalog] in
+            await catalog?.watchedTitles(providers: Array(Set(request.libraries.map(\.providerID)))) ?? [:]
         }
     }
 
-    func show(_ request: Request, load: (MediaLibrary) -> Load?, kept: Kept? = nil) {
+    /// A library's titles that pass the filter. Its server's own id for the genre is asked with the first page.
+    private static func filtered(_ library: MediaLibrary, on provider: any MediaProvider, _ request: Request) -> Load {
+        let (wanted, sort) = (request.filter, request.sort.seamSort)
+        return { page in
+            let options = wanted.genre == nil ? LibraryFilterOptions() : try await provider.filterOptions(in: library)
+            guard let filter = wanted.on(options) else { return PagedResult(items: [], total: 0, nextPage: nil) }
+            return try await provider.items(in: library, sort: sort, filter: filter, page: page)
+        }
+    }
+
+    func show(_ request: Request, load: (MediaLibrary) -> Load?, kept: Kept? = nil, watched: Watched? = nil) {
         let old = self.request
         self.request = request
         if let old, old.ids == request.ids, old.isSamePlace(as: request) {
@@ -114,6 +135,8 @@ final class MergedTitlesModel: ObservableObject {
         libraries.forEach { $0.asked?.cancel() }
         libraries = request.libraries.map { Library(library: $0, load: load($0)) }
         self.kept = kept
+        self.watched = request.filter.unwatchedOnly ? watched : nil
+        watchedElsewhere = [:]
         savedTitles = Self.fileName(request).flatMap { files?.read([MediaItem].self, $0) } ?? []
         if known.isEmpty { limit = Self.step }
         titles = []
@@ -132,6 +155,8 @@ final class MergedTitlesModel: ObservableObject {
         libraries = []
         request = nil
         titles = []
+        missing = []
+        watchedElsewhere = [:]
         state = .loading
     }
 
@@ -206,7 +231,7 @@ final class MergedTitlesModel: ObservableObject {
             var listing = library.listing
             listing.isAnswering = library.asked != nil && !library.isLate && !(listing.confirmed.isEmpty && listing.kept.isEmpty)
             return listing
-        }, sort: request.sort, limit: limit, joined: MediaProviderRegistry.shared.joinedServers)
+        }, sort: request.sort, limit: limit, joined: MediaProviderRegistry.shared.joinedServers, leavesOut: isWatchedElsewhere)
         KnownTitles.shared.learn(page.titles)
         for index in page.unsure where libraries[index].asked == nil && libraries[index].failure == nil { ask(index) }
         let isShorter = page.titles.count < titles.count && libraries.contains { $0.asked != nil && !$0.isLate }
@@ -214,7 +239,15 @@ final class MergedTitlesModel: ObservableObject {
         if titles != shown { titles = shown }
         let state = currentState
         if self.state != state { self.state = state }
+        let missing = libraries.filter { $0.failure != nil || $0.isLate }.map(\.library)
+        if self.missing != missing { self.missing = missing }
         save()
+    }
+
+    /// Not watched on its own server, but on another: not one to list as unwatched.
+    private func isWatchedElsewhere(_ title: MediaItem) -> Bool {
+        guard !watchedElsewhere.isEmpty else { return false }
+        return JoinedTitles.keys(of: title).contains { key in watchedElsewhere[key]?.contains { $0 != title.ref.providerID } == true }
     }
 
     private var currentState: State {
@@ -230,7 +263,13 @@ final class MergedTitlesModel: ObservableObject {
     private func readKept() {
         reading?.cancel()
         guard let kept, let request else { return }
-        reading = Task { [weak self] in
+        reading = Task { [weak self, watched] in
+            if let watched {
+                let found = await watched()
+                guard !Task.isCancelled, let self else { return }
+                watchedElsewhere = found
+                update()
+            }
             for library in request.libraries {
                 guard let titles = await kept(library) else { continue }
                 self?.change(library.listKey) { $0.listing.keep(titles, sort: request.sort) }
@@ -251,7 +290,9 @@ final class MergedTitlesModel: ObservableObject {
     /// One file for each list, its name telling nothing. A subscription's films are on the device already, and some are locked.
     private static func fileName(_ request: Request) -> String? {
         guard !request.libraries.contains(where: { MediaProviderKind(providerID: $0.providerID) == .iptv }) else { return nil }
-        let place = ([request.owner, request.sort.rawValue] + request.ids).joined(separator: "\n")
+        // An unfiltered list keeps the name it had before there were filters.
+        let filter = request.filter.isActive ? ["\(request.filter)"] : []
+        let place = ([request.owner, request.sort.rawValue] + filter + request.ids).joined(separator: "\n")
         return SHA256.hash(data: Data(place.utf8)).map { String(format: "%02x", $0) }.joined()
     }
 }

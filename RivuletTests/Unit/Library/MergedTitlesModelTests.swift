@@ -193,4 +193,39 @@ final class MergedTitlesModelTests: XCTestCase {
         // The server has a hundred of them only.
         await until("the server's word") { model.titles.count == 100 }
     }
+
+    // MARK: A group of libraries
+
+    func test_whatIsMissingIsNamed_andNoLongerOnceItAnswers() async {
+        let server = Server(), model = MergedTitlesModel(patience: .milliseconds(100))
+        server.silent = ["2"]
+        model.show(request(), load: server.load)
+        await until("one is late") { model.missing.map(\.id) == ["2"] }
+        XCTAssertFalse(model.titles.isEmpty)
+        server.silent = []
+        await model.refresh()
+        XCTAssertEqual(model.missing, [])
+    }
+
+    func test_anotherFilterIsAnotherList() async {
+        let server = Server(), model = MergedTitlesModel()
+        model.show(request(), load: server.load)
+        await model.refresh()
+        var filtered = request()
+        filtered.filter = MergedFilter(genre: "Drama")
+        model.show(filtered) { _ in { _ in PagedResult(items: [], total: 0, nextPage: nil) } }
+        XCTAssertEqual(model.titles, [])
+        await until("nothing of that genre") { model.state == .empty }
+    }
+
+    func test_watchedOnAnotherServerIsNotUnwatched() async {
+        let model = MergedTitlesModel(), one = MediaLibrary(id: "1", providerID: "emby:a", title: "Films", kind: .movies)
+        let seen = MediaFixtures.item("seen", on: "emby:a", tmdb: "1"), new = MediaFixtures.item("new", on: "emby:a", tmdb: "2")
+        let watched = Dictionary(uniqueKeysWithValues: JoinedTitles.keys(of: seen).map { ($0, Set(["emby:b"])) })
+            .merging(JoinedTitles.keys(of: new).map { ($0, Set(["emby:a"])) }) { a, _ in a }
+        var request = request([one])
+        request.filter.unwatchedOnly = true
+        model.show(request, load: { _ in { _ in PagedResult(items: [seen, new], total: 2, nextPage: nil) } }, kept: { _ in nil }, watched: { watched })
+        await until("the other server's mark") { model.titles.map(\.ref.itemID) == ["new"] }
+    }
 }

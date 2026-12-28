@@ -67,6 +67,21 @@ extension BrowseStore {
         (libraries + photoLibraries).filter(isSidebarLibraryShown)
     }
 
+    /// The libraries not hidden, as they are listed: several shown as one (`isJoined`) first, then each server's own.
+    var libraryGroups: [LibraryGroup] { LibraryGroupStore.shared.arranged(shownLibraries, silent: Set(failures.keys)) }
+
+    /// Those shown as one.
+    var joinedLibraries: [LibraryGroup] { libraryGroups.filter(\.isJoined) }
+
+    /// The servers of `group` that do not answer, by name.
+    func silentServers(of group: LibraryGroup, missing: [MediaLibrary]) -> [String] {
+        var silent = Set(missing.map(\.providerID))
+        silent.formUnion(failures.keys.filter { id in
+            group.absentServers.contains(registry.lastingID(of: id)) || group.libraries.contains { $0.providerID == id }
+        })
+        return allProviders.filter { silent.contains($0.id) }.map(\.displayName)
+    }
+
     /// Music libraries (`MusicLibraries`) less the hidden ones: listed wherever the sidebar lists libraries,
     /// never on Home.
     func shownMusic(_ music: [MediaLibrary]) -> [MediaLibrary] {
