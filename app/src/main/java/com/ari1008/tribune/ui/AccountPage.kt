@@ -74,6 +74,11 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
             }
             for (one in server.parts) SignedInServer(app, server, one)
             if (server.parts.distinctBy { it.account.serverId }.size > 1) FirstServer(app, server)
+            if (server.parts.size > 1) {
+                Text(stringResource(R.string.joined_libraries), Modifier.padding(top = 16.dp), style = Type.section)
+                Text(stringResource(R.string.joined_open_about), color = Palette.secondary)
+                ActionButton(stringResource(R.string.joined_open), { navigator.open(Page.JoinedLibraries) }, Modifier.remembersFocus("joined"), Icons.folder)
+            }
             Text(stringResource(R.string.server_add_about), color = Palette.secondary)
             ActionButton(stringResource(R.string.server_add), { navigator.open(Page.AddServer) }, Modifier.remembersFocus("addServer"), Icons.plus)
             Text(stringResource(R.string.people), Modifier.padding(top = 16.dp), style = Type.section)

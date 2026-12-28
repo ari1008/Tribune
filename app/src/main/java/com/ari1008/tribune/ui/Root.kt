@@ -160,6 +160,9 @@ sealed interface Page {
     @Serializable data object Subtitles : Page
     /** What Home shows, and in which order. */
     @Serializable data object HomeSettings : Page
+    @Serializable data object JoinedLibraries : Page
+    /** [key] is that of one of its libraries. */
+    @Serializable data class JoinedLibrary(val key: String) : Page
     /** The remote control of what plays on a Chromecast. */
     @Serializable data object Cast : Page
     /** The titles sorted by service, mood, award, person… */
@@ -369,6 +372,8 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                     Page.Recorder -> RecorderPage(app, navigator)
                     Page.Subtitles -> SubtitlesPage(app, navigator)
                     Page.HomeSettings -> HomeSettingsPage(app, server, navigator)
+                    Page.JoinedLibraries -> JoinedLibrariesPage(app, server, navigator)
+                    is Page.JoinedLibrary -> JoinedLibraryPage(app, server, page.key, navigator)
                     Page.Adults -> AdultPage(app, navigator)
                     is Page.FolderCode -> FolderCodePage(app, page.folder, navigator)
                     is Page.CatchUp -> CatchUpPage(app, page.channel, navigator)

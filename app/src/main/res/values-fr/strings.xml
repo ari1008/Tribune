@@ -990,4 +990,21 @@
     <string name="live_badge">Direct</string>
     <string name="live_tomorrow">Demain</string>
     <string name="audio_subtitles">Audio et sous-titres</string>
+    <string name="joined_libraries">Bibliothèques réunies</string>
+    <string name="joined_library">Bibliothèque</string>
+    <string name="joined_open">Choisir ce qui est réuni</string>
+    <string name="joined_open_about">Affiche les bibliothèques de plusieurs serveurs en une seule, avec chaque titre une seule fois.</string>
+    <string name="joined">Réunies</string>
+    <string name="joined_about">Chaque titre apparaît une seule fois, quel que soit son serveur. Rien ne change sur tes serveurs.</string>
+    <string name="joined_apart">Séparées</string>
+    <string name="joined_apart_about">Les bibliothèques de même contenu et de nom équivalent se réunissent d’elles-mêmes. Ouvre-en une pour la réunir avec une autre.</string>
+    <string name="joined_reset">Revenir à l’automatique</string>
+    <string name="joined_reset_about">Les bibliothèques que tu as réunies, séparées ou renommées reviennent au choix automatique.</string>
+    <string name="joined_with">Réunir avec</string>
+    <string name="joined_join">Réunir</string>
+    <string name="joined_separate">Séparer</string>
+    <string name="joined_rename">Renommer</string>
+    <string name="joined_rename_about">Laisse vide pour utiliser le nom donné par ton serveur.</string>
+    <string name="joined_automatic">Utiliser le choix automatique</string>
+    <string name="joined_absent">Pas de réponse de : %1$s.</string>
 </resources>

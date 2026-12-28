@@ -32,6 +32,7 @@ import com.ari1008.tribune.catalog.rememberCollections
 import com.ari1008.tribune.data.JoinedListing
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Library
+import com.ari1008.tribune.data.LibraryGroups
 import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.MyList
 import com.ari1008.tribune.data.Sort
@@ -199,10 +200,24 @@ private fun Libraries(app: TribuneApp, server: MediaServer, all: List<Library>, 
     key(shown) {
         when {
             library == null -> PanelLibrary(app, shown == PANEL_SERIES, navigator)
+            LibraryGroups.isGroup(library.id) -> Joined(server, library, navigator)
             library.kind == Kind.MUSIC -> MusicLibrary(app, server, library, navigator)
             library.kind == Kind.PHOTOS -> PhotoLibrary(server.of(library.id), library, navigator)
             else -> SortedGrid(server, library.id, navigator, showsServer = false, isShared = false) { sort, unwatched -> { server.titles(library, sort, unwatched, it) } }
         }
+    }
+}
+
+/** Several libraries shown as one, or the one of them that is picked. */
+@Composable
+private fun Joined(server: MediaServer, library: Library, navigator: Navigator) {
+    val group = rememberLoaded(server, "library groups") { server.groups() }.value?.firstOrNull { it.id == library.id }
+    val members = group?.members.orEmpty().map { it.library }
+    var picked by rememberSaveable { mutableStateOf<String?>(null) }
+    val one = members.firstOrNull { it.id == picked }
+    if (members.size > 1) ChipRow(listOf(null) + members, one, { it?.let { part -> "${part.name} · ${server.label(server.of(part.id))}" } ?: stringResource(R.string.search_all) }, { "part:${it?.id}" }) { picked = it?.id }
+    key(one?.id) {
+        SortedGrid(server, (one ?: library).id + "|" + members.joinToString("+") { it.id }, navigator, showsServer = one == null, isShared = one == null) { sort, unwatched -> { server.titles(one ?: library, sort, unwatched, it) } }
     }
 }
 

@@ -987,4 +987,21 @@
     <string name="live_badge">Live</string>
     <string name="live_tomorrow">Tomorrow</string>
     <string name="audio_subtitles">Audio and Subtitles</string>
+    <string name="joined_libraries">Joined libraries</string>
+    <string name="joined_library">Library</string>
+    <string name="joined_open">Choose what is joined</string>
+    <string name="joined_open_about">Shows libraries of several servers as one, with each title once.</string>
+    <string name="joined">Joined</string>
+    <string name="joined_about">Each title shows once, whichever server it is on. Nothing changes on your servers.</string>
+    <string name="joined_apart">On their own</string>
+    <string name="joined_apart_about">Libraries with the same content and an equivalent name join by themselves. Open one to join it with another.</string>
+    <string name="joined_reset">Join automatically again</string>
+    <string name="joined_reset_about">The libraries you joined, separated or renamed go back to the automatic choice.</string>
+    <string name="joined_with">Join with</string>
+    <string name="joined_join">Join</string>
+    <string name="joined_separate">Separate</string>
+    <string name="joined_rename">Rename</string>
+    <string name="joined_rename_about">Leave it empty to use the name from your server.</string>
+    <string name="joined_automatic">Use the automatic choice</string>
+    <string name="joined_absent">%1$s is not answering.</string>
 </resources>
