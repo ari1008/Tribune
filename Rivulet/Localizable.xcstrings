@@ -11742,6 +11742,16 @@
         }
       }
     },
+    "Couldn't Load Library" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger la bibliothèque"
+          }
+        }
+      }
+    },
     "Couldn't load the next episode." : {
       "localizations" : {
         "de" : {
@@ -25177,6 +25187,16 @@
         }
       }
     },
+    "More Like This" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titres similaires"
+          }
+        }
+      }
+    },
     "Most Anticipated" : {
       "localizations" : {
         "fr" : {
@@ -25791,6 +25811,16 @@
         }
       }
     },
+    "My Space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mon espace"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "de" : {
@@ -26261,6 +26291,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一個精選內容"
+          }
+        }
+      }
+    },
+    "Next on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite sur %@"
           }
         }
       }
@@ -26881,6 +26921,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Plex 上找不到相關資訊。"
+          }
+        }
+      }
+    },
+    "No Items" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun élément"
           }
         }
       }
@@ -38011,6 +38061,16 @@
         }
       }
     },
+    "Scheduled" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programmé"
+          }
+        }
+      }
+    },
     "Scores" : {
       "localizations" : {
         "de" : {
@@ -38857,6 +38917,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "第 %1$lld 季第 %2$lld 集 · %3$@"
+          }
+        }
+      }
+    },
+    "Season Details" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détails de la saison"
           }
         }
       }
@@ -40369,6 +40439,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tirs cadrés"
+          }
+        }
+      }
+    },
+    "Show" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Série"
           }
         }
       }
@@ -42948,6 +43028,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "歌曲"
+          }
+        }
+      }
+    },
+    "Sort By" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trier par"
           }
         }
       }
@@ -52488,6 +52578,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "版本 %@"
+          }
+        }
+      }
+    },
+    "Versions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versions"
           }
         }
       }

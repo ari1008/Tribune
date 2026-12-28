@@ -12,11 +12,15 @@ final class ChoiceCapsule: UIControl {
     private let label = UILabel()
     private let icon = UIImageView()
     private let restingColor: UIColor
+    private let restsProminent: Bool
     private var takesFocus = false
 
-    /// With a `symbol`, the title is only spoken.
-    init(title: String, symbol: String? = nil, fontSize: CGFloat, height: CGFloat, restingColor: UIColor = .clear) {
+    /// With a `symbol`, the title is only spoken. Not `restsProminent`: grey while open and focus is elsewhere, for a bar
+    /// above another one.
+    init(title: String, symbol: String? = nil, fontSize: CGFloat, height: CGFloat, restingColor: UIColor = .clear,
+         restsProminent: Bool = true) {
         self.restingColor = restingColor
+        self.restsProminent = restsProminent
         super.init(frame: .zero)
         layer.cornerRadius = height / 2
         layer.shadowColor = UIColor.black.cgColor
@@ -49,7 +53,7 @@ final class ChoiceCapsule: UIControl {
         isChosen = isSelected
         takesFocus = isSelected || barHoldsFocus
         accessibilityTraits = isSelected ? [.button, .selected] : .button
-        let isWhite = barHoldsFocus ? isFocused : isSelected
+        let isWhite = isFocused || (isSelected && !barHoldsFocus && restsProminent)
         backgroundColor = isWhite ? AppColors.prominent : isSelected ? AppColors.raisedSurface : restingColor
         label.textColor = isWhite ? AppColors.onProminent : AppColors.text
         icon.tintColor = label.textColor

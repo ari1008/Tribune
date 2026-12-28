@@ -3,18 +3,18 @@
 
 import UIKit
 
-/// The chips above the channels.
-final class LiveChipBarView: UIView {
-    static let height: CGFloat = 60
+/// The chips above a page's content.
+final class ChipBarView<Chip: Hashable>: UIView {
+    static var height: CGFloat { 60 }
 
-    var onSelect: ((LiveChip) -> Void)?
+    var onSelect: ((Chip) -> Void)?
 
     private let scroller = UIScrollView()
     private let row = UIStackView()
     private var buttons: [ChoiceCapsule] = []
-    private var chips: [LiveChip] = []
+    private var chips: [Chip] = []
     private var titles: [String] = []
-    private var selected: LiveChip?
+    private var selected: Chip?
     private var holdsFocus = false
 
     override init(frame: CGRect) {
@@ -43,7 +43,7 @@ final class LiveChipBarView: UIView {
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
     /// `titles` go with `chips`: a list may have been renamed.
-    func show(_ chips: [LiveChip], titles: [String], selected: LiveChip) {
+    func show(_ chips: [Chip], titles: [String], selected: Chip) {
         self.selected = selected
         if chips != self.chips || titles != self.titles {
             self.chips = chips

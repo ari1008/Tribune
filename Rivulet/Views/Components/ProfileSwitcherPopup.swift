@@ -23,9 +23,9 @@ struct ProfileSwitcherPopup: View {
     @FocusState private var focusedUserId: Int?
 
     // The Apple TV app's profile panel: 384 wide, insets 14 / 14 / 34, two columns
-    // that overlap 4pt, rows 218 apart, 160pt avatars growing to 180. It sits at
-    // (50, 126) on screen, so the cover's safe area is ignored.
-    private let panelOrigin = CGPoint(x: 50, y: 126)
+    // that overlap 4pt, rows 218 apart, 160pt avatars growing to 180. It hangs
+    // under the account's picture on the right, so the cover's safe area is ignored.
+    private let panelOrigin = CGPoint(x: 80, y: 132)
     private let rowHeight: CGFloat = 208
     private let columns = [
         GridItem(.fixed(180), spacing: -4),
@@ -34,7 +34,7 @@ struct ProfileSwitcherPopup: View {
 
     var body: some View {
         GeometryReader { proxy in
-            // Popup card — positioned top-left directly below sidebar pill. It hugs
+            // Popup card — top right, under the account's picture. It hugs
             // its rows and scrolls past the screen: Plex Home allows 15 profiles.
             ScrollView {
                 LazyVGrid(columns: columns, spacing: 10) {
@@ -51,7 +51,8 @@ struct ProfileSwitcherPopup: View {
             .clipShape(.rect(cornerRadius: 50))
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 50))
             .padding(.top, panelOrigin.y)
-            .padding(.leading, panelOrigin.x)
+            .padding(.trailing, panelOrigin.x)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .ignoresSafeArea()
         .onAppear {

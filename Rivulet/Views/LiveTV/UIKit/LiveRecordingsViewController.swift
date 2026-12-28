@@ -40,6 +40,16 @@ final class LiveRecordingsViewController: UIViewController {
         return formatter
     }()
 
+    private let isPagePart: Bool
+
+    /// `isPagePart`: under a page's chips, which name it.
+    init(isPagePart: Bool = false) {
+        self.isPagePart = isPagePart
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
+
     override func viewDidLoad() {
         super.viewDidLoad()
         view.backgroundColor = AppColors.background
@@ -47,6 +57,7 @@ final class LiveRecordingsViewController: UIViewController {
         titleLabel.text = String(localized: "Recordings")
         titleLabel.font = .systemFont(ofSize: 48, weight: .bold)
         titleLabel.textColor = .white
+        titleLabel.isHidden = isPagePart
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(titleLabel)
 
@@ -68,7 +79,8 @@ final class LiveRecordingsViewController: UIViewController {
             titleLabel.topAnchor.constraint(equalTo: view.topAnchor, constant: 70),
             titleLabel.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 120),
 
-            tableView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 30),
+            isPagePart ? tableView.topAnchor.constraint(equalTo: view.topAnchor, constant: ShellPillMetrics.contentClearance)
+                : tableView.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 30),
             tableView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 100),
             tableView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -100),
             tableView.bottomAnchor.constraint(equalTo: view.bottomAnchor),

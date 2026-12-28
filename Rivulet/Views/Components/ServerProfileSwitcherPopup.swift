@@ -24,9 +24,9 @@ struct ServerProfileSwitcherPopup: View {
     @State private var failure: String?
     @FocusState private var focusedID: String?
 
-    // `ProfileSwitcherPopup`'s measurements, the Apple TV app's profile panel: 384 wide at
-    // (50, 126), rows 218 apart, 160pt avatars growing to 180.
-    private let panelOrigin = CGPoint(x: 50, y: 126)
+    // `ProfileSwitcherPopup`'s measurements, the Apple TV app's profile panel: 384 wide,
+    // under the account's picture, rows 218 apart, 160pt avatars growing to 180.
+    private let panelOrigin = CGPoint(x: 80, y: 132)
     private let rowHeight: CGFloat = 208
     private let columns = [
         GridItem(.fixed(180), spacing: -4),
@@ -50,7 +50,8 @@ struct ServerProfileSwitcherPopup: View {
             .clipShape(.rect(cornerRadius: 50))
             .glassEffect(.regular.interactive(), in: .rect(cornerRadius: 50))
             .padding(.top, panelOrigin.y)
-            .padding(.leading, panelOrigin.x)
+            .padding(.trailing, panelOrigin.x)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .ignoresSafeArea()
         .onAppear {
