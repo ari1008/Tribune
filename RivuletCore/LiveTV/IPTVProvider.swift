@@ -263,14 +263,14 @@ actor IPTVProvider: LiveTVProvider {
     }
 
     func streamLimit() async -> Int? {
-        if xtreamInfo == nil { xtreamInfo = try? await xtreamService?.verify() }
+        if xtreamInfo == nil { xtreamInfo = try? await panel?.verify() }
         return xtreamInfo?.maxConnections
     }
 
-    func streamsInUse() async -> StreamsInUse? {
-        guard let account = xtreamLogin else { return nil }
-        return await (xtreamService ?? XtreamService(account: account)).streamsInUse()
-    }
+    func streamsInUse() async -> StreamsInUse? { await panel?.streamsInUse() }
+
+    /// The subscription's panel; a playlist's address can lead to one too.
+    private var panel: XtreamService? { xtreamService ?? xtreamLogin.map { XtreamService(account: $0) } }
 
     func refreshChannels() async throws -> [UnifiedChannel] {
         if isRecorderOnly { return [] }
