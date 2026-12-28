@@ -75,7 +75,7 @@ final class HomeStateView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     private func setUp() {
-        backgroundColor = .black
+        backgroundColor = AppColors.background
 
         iconView.tintColor = UIColor.white.withAlphaComponent(0.6)
         iconView.contentMode = .scaleAspectFit

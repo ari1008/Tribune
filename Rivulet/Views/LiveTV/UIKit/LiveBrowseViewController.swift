@@ -125,6 +125,7 @@ final class LiveBrowseViewController: UIViewController {
             .store(in: &cancellables)
         // Backgrounding ends the corner channel too: its tune expires (#390).
         NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .merge(with: NotificationCenter.default.publisher(for: .runningStreamsStopped))
             .sink { [weak self] _ in self?.stopMini() }
             .store(in: &cancellables)
 

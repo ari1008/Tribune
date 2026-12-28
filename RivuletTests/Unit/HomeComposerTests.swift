@@ -145,7 +145,12 @@ final class StubMediaProvider: MediaProvider, @unchecked Sendable {
         relatedKinds.append(kind)
         return relatedContent
     }
-    func allEpisodes(of showRef: MediaItemRef) async throws -> [MediaItem] { episodesByShow[showRef.itemID] ?? [] }
+    /// Awaited before `allEpisodes` answers.
+    var episodesGate: (@Sendable () async -> Void)?
+    func allEpisodes(of showRef: MediaItemRef) async throws -> [MediaItem] {
+        await episodesGate?()
+        return episodesByShow[showRef.itemID] ?? []
+    }
     /// What the playback calls answer (nil throws `.notFound`), and the calls
     /// made, as "detail(m1)", "stream(m1,nil)", "extras(m1,src)".
     var detailResult: MediaItemDetail?
@@ -164,8 +169,11 @@ final class StubMediaProvider: MediaProvider, @unchecked Sendable {
     private func recordCall(_ call: String) { callLock.withLock { recordedCalls.append(call) } }
     /// Answers `fullDetail` per item when set.
     var detailResultFor: (@Sendable (MediaItemRef) throws -> MediaItemDetail)?
+    /// Awaited before `fullDetail` answers.
+    var detailGate: (@Sendable () async -> Void)?
     func fullDetail(for itemRef: MediaItemRef) async throws -> MediaItemDetail {
         recordCall("detail(\(itemRef.itemID))")
+        await detailGate?()
         if let detailResultFor { return try detailResultFor(itemRef) }
         guard let detailResult else { throw MediaProviderError.notFound }
         return detailResult

@@ -6,7 +6,7 @@ import Foundation
 /// A page of the app's own in the sidebar, beside Live TV. The viewer can move or hide each,
 /// like a library: its key joins the same stored order and the same hidden set.
 enum SidebarPage: String, CaseIterable {
-    case collections, channels, sport, requests
+    case collections, channels, sport, requests, tonight
 
     var key: String { SidebarArrangement.page(rawValue) }
 
@@ -16,6 +16,7 @@ enum SidebarPage: String, CaseIterable {
         case .sport: String(localized: "Sport")
         case .collections: String(localized: "Collections")
         case .requests: String(localized: "Requests")
+        case .tonight: String(localized: "Tonight for You")
         }
     }
 
@@ -26,6 +27,7 @@ enum SidebarPage: String, CaseIterable {
         case .sport: "sportscourt.fill"
         case .collections: "square.stack.fill"
         case .requests: "tray.and.arrow.down.fill"
+        case .tonight: "moon.stars.fill"
         }
     }
 
@@ -36,6 +38,7 @@ enum SidebarPage: String, CaseIterable {
             case .channels, .sport: hasLiveTV
             case .requests: hasSeerr
             case .collections: hasLibraries
+            case .tonight: hasLibraries || hasLiveTV
             }
         }
     }

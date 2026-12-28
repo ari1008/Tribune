@@ -293,7 +293,7 @@ final class PreviewCarouselViewController: UIViewController {
         // Held Select on an episode → Home's tile menu, less the Go to entries.
         expandedDetail.onEpisodeMenu = { [weak self] episode, thumbFrame in
             guard let self else { return }
-            EpisodeMenu.present(for: episode, from: self, sourceFrame: thumbFrame,
+            TitleMenu.present(for: episode, from: self, sourceFrame: thumbFrame,
                                 play: { [weak self] sourceID, fromBeginning in
                                     self?.playMediaItem(episode, sourceID: sourceID, fromBeginning: fromBeginning)
                                 },

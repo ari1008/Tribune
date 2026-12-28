@@ -45,7 +45,8 @@ final class MySpaceViewController: UIViewController {
         NotificationCenter.default.addObserver(self, selector: #selector(contentMovedBelowTop(_:)),
                                                name: .contentFocusBelowTopChanged, object: nil)
         // Which libraries are shown as one: chosen by hand, or a server that stopped or came back.
-        LibraryGroupStore.shared.$choices.map { _ in }.merge(with: ServerDataStore.shared.$isLoading.map { _ in })
+        LibraryGroupStore.shared.$choices.map { _ in }.merge(with: ServerDataStore.shared.$isLoading.map { _ in },
+                                                                     IPTVLibraries.shared.$libraries.map { _ in })
             .dropFirst().debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] in self?.update() }.store(in: &observers)
         update()
@@ -75,7 +76,7 @@ final class MySpaceViewController: UIViewController {
     private func update() {
         let tabs = Set(rows.flatMap(\.items).map(\.tab))
         sections = MySpaceSection.sections(MySpaceSection.Offer(
-            kinds: Set(DeviceCatalog.shared.collectionLibraries.map(\.kind)), hasWatchlist: tabs.contains(.watchlist),
+            kinds: Set((DeviceCatalog.shared.collectionLibraries + IPTVLibraries.shared.libraries).map(\.kind)), hasWatchlist: tabs.contains(.watchlist),
             hasFavorites: tabs.contains(.favorites), hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty,
             hasCollections: tabs.contains(.page(.collections)), hasRequests: tabs.contains(.page(.requests)))
         ).filter { $0 != .downloads }
@@ -106,8 +107,10 @@ final class MySpaceViewController: UIViewController {
 
     private func makePage(_ section: MySpaceSection) -> UIViewController {
         switch section {
-        case .films: return AllTitlesViewController(.all(.movies))
-        case .series: return AllTitlesViewController(.all(.shows))
+        case .films, .series:
+            let page = AllTitlesViewController(.all(section == .films ? .movies : .shows))
+            page.onOpen = { [weak self] in self?.onOpen?($0) }
+            return page
         case .myList: return PlexHomeViewController(mode: .watchlist)
         case .favorites: return PlexHomeViewController(mode: .favorites)
         case .recordings: return LiveRecordingsViewController(isPagePart: true)

@@ -8,12 +8,15 @@ final class MenuCapsuleButton: UIButton {
     static let height: CGFloat = 60
 
     var onFocused: (() -> Void)?
+    /// What it does where there is nothing to choose between.
+    private var onPress: (() -> Void)?
 
     /// Leading with `symbol`, or ending with a chevron without one.
     init(symbol: String? = nil) {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         showsMenuAsPrimaryAction = true
+        addAction(UIAction { [weak self] _ in self?.onPress?() }, for: .primaryActionTriggered)
         configuration = .filled()
         configurationUpdateHandler = { button in
             var look = UIButton.Configuration.filled()
@@ -55,6 +58,18 @@ final class MenuCapsuleButton: UIButton {
         accessibilityLabel = menu.title
         accessibilityValue = title
         self.menu = menu
+        showsMenuAsPrimaryAction = true
+        onPress = nil
+    }
+
+    /// No menu: `title` does `action`.
+    func show(title: String, action: @escaping () -> Void) {
+        configuration?.title = title
+        accessibilityLabel = title
+        accessibilityValue = nil
+        menu = nil
+        showsMenuAsPrimaryAction = false
+        onPress = action
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {

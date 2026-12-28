@@ -532,6 +532,10 @@ final class MediaItemDetailPageViewController: UIViewController {
 
     private func dateRuntimeText() -> String? {
         var parts: [String] = []
+        // The synopsis opens with the episode's number. Without one, it goes here.
+        if (item.overview ?? "").isEmpty, let s = item.seasonNumber, let e = item.episodeNumber {
+            parts.append(String(localized: "S\(s), E\(e)"))
+        }
         if let date = Self.displayDate(item.releaseDate) { parts.append(date) }
         else if let year = item.year { parts.append(String(year)) }
         if let runtime = item.runtime, runtime > 0 { parts.append(Self.formatRuntime(runtime)) }

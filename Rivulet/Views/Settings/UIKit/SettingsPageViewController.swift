@@ -39,6 +39,7 @@ final class SettingsPageViewController: UIViewController, SidebarTabReselecting 
     private var reorder: GrabReorderController!
     private var speechModelState: AnyCancellable?
     private var homeRowsUpdates: AnyCancellable?
+    private var iptvUpdates: AnyCancellable?
 
     init(page: SettingsPage) {
         self.page = page
@@ -121,6 +122,14 @@ final class SettingsPageViewController: UIViewController, SidebarTabReselecting 
                 .dropFirst()
                 .throttle(for: .milliseconds(250), scheduler: DispatchQueue.main, latest: true)
                 .sink { [weak self] _ in self?.refreshVisibleValues() }
+        }
+
+        // What the IPTV subscriptions gave comes while the page is open.
+        if page == .liveTV {
+            iptvUpdates = IPTVLibraries.shared.$statuses.map { _ in }.merge(with: IPTVLibraries.shared.$isShown.map { _ in })
+                .dropFirst(2)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] in self?.reloadRows() }
         }
 
         // Home Rows: a favorites or playlist row just switched on can move once

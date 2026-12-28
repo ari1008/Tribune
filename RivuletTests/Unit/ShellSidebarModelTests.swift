@@ -29,6 +29,18 @@ final class ShellSidebarModelTests: XCTestCase {
         XCTAssertFalse(tabs(showFavorites: true, hasServer: false).contains(.favorites))
     }
 
+    func test_iptvFilms_areASectionOfTheirOwn_andSearchNeedsNoServer() {
+        let films = ShellSidebarItem(tab: .providerLibrary(providerID: "iptv:1", libraryID: "films"), title: "Movies", icon: "film")
+        func sections(_ iptv: [ShellSidebarItem]) -> [ShellSidebarSection] {
+            ShellSidebarModel.sections(
+                libraries: [], liveTVSources: [], combineLiveTV: true, showDiscover: false, showWatchlist: false,
+                profileName: "Bain", hasMediaServer: false, iptvLibraries: iptv)
+        }
+        XCTAssertEqual(sections([films]).first { $0.items.contains(films) }?.items, [films])
+        XCTAssertTrue(sections([films]).flatMap(\.items).contains { $0.tab == .search })
+        XCTAssertFalse(sections([]).flatMap(\.items).contains { $0.tab == .search })
+    }
+
     func test_favorites_areOffUnlessAskedFor() {
         let rows = ShellSidebarModel.arrangeableRows(
             libraries: [], liveTVSources: [], combineLiveTV: true, showDiscover: false, showWatchlist: false)

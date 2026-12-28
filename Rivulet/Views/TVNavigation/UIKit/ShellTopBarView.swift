@@ -65,9 +65,8 @@ final class ShellTopBarView: UIView {
             let leaving = zip(self.items, buttons).filter { old, _ in !items.contains { $0.kind == old.kind } }.map(\.1)
             self.items = items
             buttons = items.map { item in
-                // Search is its symbol alone.
                 let button = kept[item.kind] ?? ChoiceCapsule(
-                    title: item.title, symbol: item.kind == .search ? "magnifyingglass" : nil, fontSize: 29,
+                    title: item.title, symbol: item.symbol, fontSize: 29,
                     height: Metrics.height - 2 * Metrics.inset, restsProminent: false)
                 button.onPress = { [weak self] in self?.onSelect?(item) }
                 return button

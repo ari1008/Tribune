@@ -505,6 +505,12 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         }
     }
 
+    /// The account behind this title plays one stream at a time: no still, speed test or early read of its file.
+    private var opensOneStream: Bool {
+        guard case .provider(let playback) = source else { return false }
+        return playback.provider.opensOneStream
+    }
+
     /// The measured picture for the details pane: "2.39:1", or that the frame has no
     /// bars. nil on Center, where nothing is measured, and until the measurement is in.
     var pictureSummary: String? {
@@ -524,7 +530,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// 16:9 frame, so its size alone does not say where the picture is.
     private func measureLetterboxIfNeeded() {
         guard picturePosition != .center, letterbox == nil, letterboxTask == nil,
-              !isPlayingCinemaExtra else { return }
+              !isPlayingCinemaExtra, !opensOneStream else { return }
         let keys = letterboxKeys
         if let key = keys?.item, let known = LetterboxReadingStore.shared.reading(for: key) {
             letterbox = known
@@ -2636,6 +2642,17 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                 // (it makes its own item, so our native-path externalMetadata never
                 // reaches it). Set before load so Aether stashes + replays it.
                 ap.setExternalMetadata(buildExternalMetadata())
+                ap.opensOneStream = opensOneStream
+                if opensOneStream {
+                    // The channel in the corner of the guide leaves the account's stream first.
+                    await SubscriptionLine.shared.take(for: ap)
+                    guard stops == stopCount, generation == itemGeneration, !Task.isCancelled else {
+                        if stops != stopCount || aetherPlayer !== ap { SubscriptionLine.shared.release(ap) }
+                        throw CancellationError()
+                    }
+                } else {
+                    SubscriptionLine.shared.release(ap)
+                }
                 // Raced against a deadline (#245): a load that never returns never
                 // throws, so without one the HLS fallback never fires.
                 try await runAetherLoadWithDeadline(
@@ -3503,6 +3520,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                partId: partId, time: time, serverURL: serverURL, authToken: authToken) {
             return (image, true)
         }
+        // No engine still will ever come: `chapterStill` does not wait for one.
+        if opensOneStream { return (nil, true) }
         return (await engineStill(at: time), false)
     }
 
@@ -3694,6 +3713,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         guard let ap = aetherPlayer else { return }
         aetherCancellables.removeAll()
         ap.stop(resetDisplayCriteria: false)
+        SubscriptionLine.shared.release(ap)
         aetherPlayer = nil
         aetherSubtitleModel.update(cues: [])
         assTrack = nil
@@ -4278,7 +4298,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         kind: DirectPlayFailureKind
     ) {
         // A deadline expiry is a hang, not a bad body (#245): nothing to probe.
-        if error is AetherLoadTimeoutPolicy.TimedOut { return }
+        // An account of one stream does not get a second one for this.
+        if error is AetherLoadTimeoutPolicy.TimedOut || opensOneStream { return }
 
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -4557,6 +4578,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         // currentTime is reported to Plex and wipes the resume point (#605).
         aetherCancellables.removeAll()
         aetherPlayer?.stop()
+        aetherPlayer.map(SubscriptionLine.shared.release)
         aetherPlayer = nil
         aetherSubtitleModel.update(cues: [])
         assTrack = nil
@@ -6392,7 +6414,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         Task {
             if case .provider = source, let next = nextEpisode {
                 if let prepared = await preparedNextProviderPlayback(for: next) {
-                    Self.prewarmProviderStream(prepared.stream)
+                    if !opensOneStream { Self.prewarmProviderStream(prepared.stream) }
                 }
             } else {
                 await preloadNextEpisode()

@@ -771,6 +771,10 @@ enum SettingsDescriptorStore {
             icon: "tv",
             description: "Off, Live TV and IPTV movies are not shown to this person. They can still add their own subscription."
         ),
+        "iptvLibraries": SettingDescriptor(
+            icon: "film.stack",
+            description: "Shows the movies and TV shows your IPTV subscription offers in a category of their own, and in Search after your servers' results."
+        ),
         "adultContent": SettingDescriptor(
             icon: "lock",
             description: "Adult channels, movies and shows stay hidden until you type your code, and again once you leave Rivulet."

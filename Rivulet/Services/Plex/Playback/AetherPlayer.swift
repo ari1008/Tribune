@@ -109,6 +109,10 @@ final class AetherPlayer: PlayerProtocol {
     /// metadata onto them.
     @Published private(set) var subtitleTracks: [MediaTrack] = []
 
+    /// The title's account plays one stream at a time (`MediaProvider.opensOneStream`): its file is read one request
+    /// at a time, and nothing else opens it.
+    var opensOneStream = false
+
     /// Whether the USER wants playback running. Mutated only by play()/pause()
     /// and set at load start (every load auto-plays). Deliberately NOT derived
     /// from engine state: tvOS auto-pauses the AVPlayer on resign-active and
@@ -900,6 +904,7 @@ final class AetherPlayer: PlayerProtocol {
                   joinsAtRecordingStart: Bool = false, role: LiveLoadRole = .fullscreen) async throws {
         finishAVCapture()
         dropFrameExtractor()
+        RunningStreams.shared.started(self)
         if role == .fullscreen { startAVCapture(url: url) }
         let isHLS = Self.liveRoute(for: url, forceEngineDemux: forceEngineDemux) == .nativeHLS
         isOnNativeLiveRoute = isHLS
@@ -1174,6 +1179,7 @@ final class AetherPlayer: PlayerProtocol {
         stack = nil
         partIndex = 0
         partLoad = nil
+        RunningStreams.shared.started(self)
         try await loadFile(url: url, headers: headers, startTime: nil, preferredAudioLanguages: [],
                            preferredSubtitleLanguages: [], externalSubtitles: [], isLive: false,
                            archiveDuration: duration)
@@ -1280,6 +1286,7 @@ final class AetherPlayer: PlayerProtocol {
             options.declaredDurationSeconds = options.nativeRemoteHLS ? nil : archiveDuration
         }
         options.sourceOpenPolicy = SourceOpenBudget.policy
+        if opensOneStream { options.maxConcurrentSourceRequests = 1 }
         // Settings → Playback → Height Speakers: TrueHD Atmos and DTS:X keep their heights as a
         // rendered bed (lossless PCM, APAC on AirPlay) instead of 7.1 without them.
         if Self.buildsHeightAudio,
@@ -1343,7 +1350,7 @@ final class AetherPlayer: PlayerProtocol {
             errorSubject.send(pe)
             throw pe
         }
-        if engine.sourceDVProfile == 7 { probeEnhancementLayer(url: url, headers: headers ?? [:]) }
+        if engine.sourceDVProfile == 7, !opensOneStream { probeEnhancementLayer(url: url, headers: headers ?? [:]) }
         assFonts = engine.fontAttachments.map { LibassRenderer.Font(name: $0.filename, data: $0.data) }
         // The track may have been published during the load with no fonts;
         // republish so the renderer is built with them.
@@ -1454,6 +1461,7 @@ final class AetherPlayer: PlayerProtocol {
     /// `resetDisplayCriteria: false` keeps the TV's mode for a following load
     /// on this player, so a same-format channel change makes no HDMI switch (#419).
     func stop(resetDisplayCriteria: Bool) {
+        RunningStreams.shared.stopped(self)
         foregroundReloadTask?.cancel()
         pendingReloadSince = nil
         userIntendsToPlay = false
@@ -1473,8 +1481,9 @@ final class AetherPlayer: PlayerProtocol {
     /// A low-res still of the loaded item at `seconds`, for the scrub bar.
     /// Keyframe-snapped and cached by the engine, and it yields while playback
     /// is starved. nil with no engine session (the hls route) or when the
-    /// source cannot open a second reader.
+    /// source cannot open a second reader, or must not (`opensOneStream`).
     func scrubFrame(atSeconds seconds: TimeInterval, maxWidth: Int = 320) async -> CGImage? {
+        guard !opensOneStream else { return nil }
         // A stacked title's stills come from the open file only.
         let local = stack.map { $0.locate(seconds) }
         if let local, local.index != partIndex { return nil }

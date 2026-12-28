@@ -11,10 +11,10 @@ final class ShellTopBarModelTests: XCTestCase {
     }
 
     func test_places_comeInTheirOwnOrder_eachOnce() {
-        let bar = items(.account, .search, .home, .library(key: "1"), .library(key: "2"), .page(.channels), .page(.sport),
+        let bar = items(.account, .search, .home, .library(key: "1"), .library(key: "2"), .page(.channels), .page(.sport), .page(.tonight),
                         .discover, .liveTV(sourceId: nil), .settings)
-        XCTAssertEqual(bar.map(\.kind), [.home, .liveTV, .sport, .discover, .mySpace, .search])
-        XCTAssertEqual(bar.map(\.tab), [.home, .liveTV(sourceId: nil), .page(.sport), .discover, .mySpace, .search])
+        XCTAssertEqual(bar.map(\.kind), [.home, .liveTV, .sport, .discover, .mySpace, .tonight, .search])
+        XCTAssertEqual(bar.map(\.tab), [.home, .liveTV(sourceId: nil), .page(.sport), .discover, .mySpace, .page(.tonight), .search])
     }
 
     /// Hidden from the sidebar, hidden from the bar.

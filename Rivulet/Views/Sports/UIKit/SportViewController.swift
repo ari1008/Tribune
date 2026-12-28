@@ -95,7 +95,7 @@ final class SportViewController: SideListPageViewController {
                       withReuseIdentifier: HubHeaderView.reuseID)
         cells = UICollectionViewDiffableDataSource(collectionView: grid) { [weak self] grid, indexPath, entry in
             let cell = grid.dequeueReusableCell(withReuseIdentifier: SportEventCell.reuseID, for: indexPath) as! SportEventCell
-            if let self, let event = events[entry.eventId] { cell.configure(content(of: event)) }
+            if let self, let event = events[entry.eventId] { cell.configure(.init(event: event, broadcasts: hub.broadcasts[event.id] ?? [], scores: scores)) }
             return cell
         }
         cells.supplementaryViewProvider = { [weak self] grid, kind, indexPath in
@@ -181,14 +181,6 @@ final class SportViewController: SideListPageViewController {
         setMessage(missing.isEmpty
             ? String(localized: "Nothing on this day.")
             : String(localized: "No answer for \(missing.map(\.name).formatted())."))
-    }
-
-    private func content(of event: SportEvent) -> SportEventCell.Content {
-        let broadcasts = hub.broadcasts[event.id] ?? []
-        let live = event.liveChannel(among: broadcasts, at: Date())
-        let channel = live ?? (event.state == .scheduled ? broadcasts.first?.channel : nil)
-        return .init(event: scores.shown(event), hidesScore: scores.hides(event),
-                     channelName: channel.map { ChannelName.title(of: $0.name) }, isPlayable: live != nil)
     }
 
     private func event(at indexPath: IndexPath) -> SportEvent? {

@@ -468,7 +468,6 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
                     cell.onFocused = { [weak self] focused in
                         guard let self, focused else { return }
                         self.clearPendingInitialFocus()
-                        self.restoreInitialFocusScrollAfterUpdate()
                         self.onEpisodeFocused?(ep)
                     }
                     // Two focus stops: thumb = play, description = detail page.
@@ -652,9 +651,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
             guard allowRowFallback, !sectionKinds.isEmpty else { return }
             collectionView.layoutIfNeeded()
         }
-        let request = offsetRequest
         ready()
-        if offsetRequest == request { restoreInitialFocusScrollAfterUpdate() }
     }
 
     /// Patch the About cell with the rich advisory after it arrives, without a
@@ -1289,11 +1286,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     private func handOffEntryFocusIfReady() {
         guard let ready = offsetFocusReady, prepareInitialFocusScroll() else { return }
         offsetFocusReady = nil
-        let request = offsetRequest
         ready()
-        if offsetRequest == request, offsetLink == nil {
-            restoreInitialFocusScrollAfterUpdate()
-        }
     }
 
     private func prepareInitialFocusScroll() -> Bool {
@@ -1307,8 +1300,8 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
               let scroller = orthogonalScrollView(forSection: target.section) else { return true }
         initialFocusScroller = scroller
         initialFocusScrollWasEnabled = scroller.isScrollEnabled
-        // The initial episode is already aligned. Suppress UIKit's second horizontal landing
-        // until this focus update returns, then ordinary rail navigation resumes.
+        // The initial episode is already aligned. UIKit's own landing would move it, and comes as soon as the rail
+        // scrolls again, however late: it stays still until focus leaves the episode.
         scroller.isScrollEnabled = false
         return true
     }
@@ -1316,15 +1309,6 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     private func restoreInitialFocusScroll() {
         initialFocusScroller?.isScrollEnabled = initialFocusScrollWasEnabled
         initialFocusScroller = nil
-    }
-
-    private func restoreInitialFocusScrollAfterUpdate() {
-        guard initialFocusScroller != nil else { return }
-        let request = offsetRequest
-        DispatchQueue.main.async { [weak self] in
-            guard let self, self.offsetRequest == request else { return }
-            self.restoreInitialFocusScroll()
-        }
     }
 
     private func setOffsetY(_ y: CGFloat) {
@@ -1400,7 +1384,6 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
         }
         guard finished else { return }
         stopSlideAnimation()
-        restoreInitialFocusScroll()
         collectionView.isScrollEnabled = true
         let done = offsetCompletion
         offsetCompletion = nil
@@ -1457,8 +1440,16 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     private static let headerLift: CGFloat = 13
     private weak var liftedHeader: BelowFoldSectionHeader?
 
+    /// Asked before UIKit scrolls for the move, so the rail follows it.
+    override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
+        if let rail = initialFocusScroller, context.previouslyFocusedView?.isDescendant(of: rail) == true { restoreInitialFocusScroll() }
+        return super.shouldUpdateFocus(in: context)
+    }
+
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
+        // A move that UIKit did not ask about, as when the episode goes away.
+        if let rail = initialFocusScroller, context.previouslyFocusedView?.isDescendant(of: rail) == true { restoreInitialFocusScroll() }
         updateHeaderLift(focused: context.nextFocusedView, coordinator: coordinator)
     }
 

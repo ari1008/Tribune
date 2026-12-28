@@ -2569,6 +2569,16 @@
         }
       }
     },
+    "%lld movies, %lld shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld films, %lld séries"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "localizations" : {
         "de" : {
@@ -4663,6 +4673,16 @@
         }
       }
     },
+    "A Movie" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un film"
+          }
+        }
+      }
+    },
     "A recording on this device is using %@. Wait for it to end or stop it, then try again." : {
       "localizations" : {
         "fr" : {
@@ -6313,6 +6333,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annoncé sur %@. Aucune de tes chaînes ne porte ce nom."
+          }
+        }
+      }
+    },
+    "Another One" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre"
           }
         }
       }
@@ -8909,6 +8939,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "投放"
+          }
+        }
+      }
+    },
+    "Categories" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catégories"
           }
         }
       }
@@ -19096,6 +19136,16 @@
         }
       }
     },
+    "Follow a team or a competition to see its matches here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivez une équipe ou une compétition pour voir ses matchs ici."
+          }
+        }
+      }
+    },
     "Football" : {
       "localizations" : {
         "fr" : {
@@ -23012,6 +23062,16 @@
         }
       }
     },
+    "IPTV Movies & Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et séries IPTV"
+          }
+        }
+      }
+    },
     "Isolate" : {
       "localizations" : {
         "de" : {
@@ -26017,6 +26077,16 @@
         }
       }
     },
+    "Movies from Your IPTV" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films de votre IPTV"
+          }
+        }
+      }
+    },
     "Multiview" : {
       "localizations" : {
         "de" : {
@@ -28187,6 +28257,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器都沒有 %@。"
+          }
+        }
+      }
+    },
+    "None of your teams plays tonight." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune de vos équipes ne joue ce soir."
           }
         }
       }
@@ -35659,6 +35739,16 @@
         }
       }
     },
+    "Refresh Movies & Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les films et séries"
+          }
+        }
+      }
+    },
     "Refreshing Channels…" : {
       "localizations" : {
         "de" : {
@@ -41585,6 +41675,16 @@
         }
       }
     },
+    "Shows the movies and TV shows your IPTV subscription offers in a category of their own, and in Search after your servers' results." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche les films et séries de votre abonnement IPTV dans une catégorie à part, et dans la recherche après les résultats de vos serveurs."
+          }
+        }
+      }
+    },
     "Shows the password as you type it and on its row." : {
       "localizations" : {
         "de" : {
@@ -43936,6 +44036,46 @@
         }
       }
     },
+    "Source" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πηγή"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Источник"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "來源"
+          }
+        }
+      }
+    },
     "Source Details" : {
       "localizations" : {
         "de" : {
@@ -44458,6 +44598,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開始觀看"
+          }
+        }
+      }
+    },
+    "Started now, it ends at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancé maintenant, il finit à %@"
+          }
+        }
+      }
+    },
+    "Started now, it ends at %@, before %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancé maintenant, il finit à %1$@, avant %2$@"
           }
         }
       }
@@ -51086,6 +51246,16 @@
         }
       }
     },
+    "Tonight for You" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce soir pour vous"
+          }
+        }
+      }
+    },
     "Too many requests. Try again in a moment." : {
       "localizations" : {
         "fr" : {
@@ -56669,6 +56839,16 @@
         }
       }
     },
+    "Your Matches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos matchs"
+          }
+        }
+      }
+    },
     "Your own TMDB key, for Discover and the collections by streaming service." : {
       "localizations" : {
         "fr" : {
@@ -57223,6 +57403,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器拒絕了此影片。它可能已被移動，或者你的存取權限已更改。"
+          }
+        }
+      }
+    },
+    "Your Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos séries"
           }
         }
       }

@@ -156,7 +156,7 @@ message, and a standing exception is listed below. A gap nobody wrote down is a 
 
 Standing exceptions:
 - Emby Connect sign-in is not in the Mac app yet: it signs in by address.
-- IPTV films and series are on iPhone and iPad only so far: tvOS and the Mac app have no page for them (`IPTVLibraries.start()` is never called there). They cannot be cast, and what was watched stays on the device.
+- IPTV films and series are on iPhone, iPad and Apple TV: the Mac app has no page for them (`IPTVLibraries.start()` is never called there). They cannot be cast, and what was watched stays on the device. On tvOS there are no downloads, and marking one folder as adult or not is done on iPhone and iPad.
 - Requests are not in the Mac app: neither the page, nor the button on a title's page.
 - The page of a joined library and its settings are not on the Mac app yet: it lists each server's libraries. The choices
   sync, so they are there once those pages exist.
@@ -173,7 +173,7 @@ Standing exceptions:
   folder, read or not: `AdultContent` judges those, or a favorite of a folder that is not read would show.
 - Playing, copying and deleting what Dispatcharr has finished recording is on iPhone and iPad only so far: tvOS and the Mac
   app list what is to come.
-- The adult lock (`AdultLock`) is on iPhone and iPad only: tvOS and the Mac app have no page to open it, so they hide
+- The adult lock (`AdultLock`) is on iPhone, iPad and Apple TV: the Mac app has no page to open it, so it hides
   nothing (`isActive` stays false there).
 - Online subtitle search and picking a subtitle file are iOS only for now (see "Added subtitles").
 - The pause screen is tvOS only: iOS and the Mac app keep their controls up while paused, as the system player does.
@@ -395,13 +395,15 @@ sidebar.
   stays the tab authority. The shell reports intent through `onTabChange`, and
   `TVSidebarView`'s selection binding pushes the result back. The rows come from
   `ShellSidebarModel.sections`, which is pure and unit-tested.
-- **The top bar holds the main places** (`ShellTopBarView`: Home, Live TV, Sport, Discover, My Space, Search, with the
+- **The top bar holds the main places** (`ShellTopBarView`: Home, Live TV, Sport, Discover, My Space, Tonight, Search, with the
   account on its right), named as on iPad (`ShellTopBarModel`, pure and unit-tested). Up from the top of a page lands on
   it through `topEdgeGuide`. Menu goes one level up: from a page to its chips, to the bar, to Home, then out. No place of the
   bar opens the sidebar. Pages start under `ShellPillMetrics.contentClearance`, which clears the bar and the pill.
 - **My Space** (`MySpaceViewController`) has one chip for each part (`MySpaceSection`, shared with iOS), each a page of its
   own under the chips. Films and Series are `AllTitlesViewController`, over the shared `MergedTitlesModel`; `AllTitles` is the
   one place of the tvOS app that asks for these lists. Libraries lists the joined ones first, then each server's.
+- **Tonight** (`TonightViewController`) chooses nothing itself: matches come from `TonightMatches`, episodes and movies from
+  `TonightPlan` over Home's own rows, the same as on iPhone and iPad.
 - **The profile row is not a tab.** Selecting `.account` never becomes
   `selectedTab`: with more than one profile it presents `ProfileSwitcherPopup`
   (the profile panel), and while that is up the collapsed pill names the user.
@@ -1210,8 +1212,11 @@ An Xtream subscription's films and series are a fourth backend, `XtreamMediaProv
 `RivuletCore/MediaProvider/Xtream/`), so the library page, detail page and player show them unchanged.
 
 - **They have a category of their own and never mix with a server's.** `IPTVLibraries` registers the providers by
-  id only: `.iptv` is not in `otherServerKinds`, which keeps them off Home, Collections and the library lists. Search
+  id only: `.iptv` is not in `otherServerKinds`, which keeps them off Collections and a server's rows and lists. Home ends with one row of their films. Search
   is the one shared place: servers first, then IPTV, always labelled.
+- **On tvOS** they are the IPTV side of My Space's Films and Series (`TitleOrigin`), their own section of Libraries, and a
+  provider library page (`PlexHomeViewController`), which makes room for two pages of titles past those read, never for
+  the whole list. A film stops what is on air through `SubscriptionLine.giveUp` (`RunningStreams`).
 - **IPTV Movies & Shows (Account > Live TV) hides all of it**: nothing registered, listed, searched or downloaded.
 - **An account often plays one stream at a time.** `opensOneStream` turns off the speed test and the stills read from
   the file, and has the engine read it one request at a time (`maxConcurrentSourceRequests`). Anything new that opens a playing title's file must ask it first.

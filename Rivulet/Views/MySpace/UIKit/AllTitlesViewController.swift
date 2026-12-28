@@ -23,7 +23,7 @@ final class AllTitlesViewController: UIViewController {
         case joined(LibraryGroup.ID)
     }
 
-    /// Opens one server's own library, from the page of a joined one.
+    /// Opens one server's own library, from the page of a joined one, or a subscription's.
     var onOpen: ((SidebarTab) -> Void)?
 
     private let shown: Content
@@ -32,7 +32,10 @@ final class AllTitlesViewController: UIViewController {
     private let sortButton = MenuCapsuleButton(symbol: "arrow.up.arrow.down")
     private let filterButton = MenuCapsuleButton(symbol: "line.3.horizontal.decrease")
     private let serversButton = MenuCapsuleButton(symbol: "server.rack")
-    private lazy var buttons = UIStackView(arrangedSubviews: isJoined ? [serversButton, sortButton, filterButton] : [sortButton])
+    private let originButton = MenuCapsuleButton(symbol: "square.stack")
+    private let categoriesButton = MenuCapsuleButton(symbol: "folder")
+    private lazy var buttons = UIStackView(
+        arrangedSubviews: isJoined ? [serversButton, sortButton, filterButton] : [originButton, categoriesButton, sortButton])
     private let titleLabel = UILabel()
     private let noticeLabel: UILabel = {
         let label = UILabel()
@@ -68,6 +71,23 @@ final class AllTitlesViewController: UIViewController {
     private var group: LibraryGroup? {
         guard case .joined(let id) = shown else { return nil }
         return DeviceCatalog.shared.libraryGroups.first { $0.id == id }
+    }
+
+    private static let originKey = "allTitlesOrigin"
+
+    private func libraries(_ kind: MediaLibrary.LibraryKind, _ origin: TitleOrigin) -> [MediaLibrary] {
+        (origin == .iptv ? IPTVLibraries.shared.libraries : DeviceCatalog.shared.collectionLibraries).filter { $0.kind == kind }
+    }
+
+    private func origins(_ kind: MediaLibrary.LibraryKind) -> [TitleOrigin] {
+        TitleOrigin.allCases.filter { !libraries(kind, $0).isEmpty }
+    }
+
+    /// The side shown: the one picked, for films and series alike, while it has some.
+    private func origin(_ kind: MediaLibrary.LibraryKind) -> TitleOrigin {
+        let origins = origins(kind)
+        let picked = UserDefaults.standard.string(forKey: Self.originKey).flatMap(TitleOrigin.init) ?? .servers
+        return origins.contains(picked) ? picked : origins.first ?? .servers
     }
 
     private var sortKey: String {
@@ -144,6 +164,7 @@ final class AllTitlesViewController: UIViewController {
             .merge(with: ServerDataStore.shared.$libraries.map { _ in }, LibrarySettingsManager.shared.objectWillChange.map { _ in },
                    NotificationCenter.default.publisher(for: .plexDataNeedsRefresh).map { _ in },
                    LibraryGroupStore.shared.$choices.map { _ in })
+            .merge(with: IPTVLibraries.shared.$libraries.map { _ in }, AdultLock.shared.$shield.map { _ in })
             .debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
             .sink { [weak self] in if self?.view.window != nil { self?.ask() } }.store(in: &observers)
     }
@@ -159,7 +180,9 @@ final class AllTitlesViewController: UIViewController {
         labels = ServerLabels(providers: PersonalHomeRows.providers)
         switch shown {
         case .all(let kind):
-            AllTitles.shared.show(DeviceCatalog.shared.collectionLibraries.filter { $0.kind == kind }, in: model, sort: sort)
+            let origin = origin(kind)
+            updateOrigin(kind, origin)
+            AllTitles.shared.show(libraries(kind, origin), in: model, sort: sort)
         case .joined:
             guard let group else { return }
             titleLabel.text = group.title
@@ -231,6 +254,36 @@ final class AllTitlesViewController: UIViewController {
             noticeLabel.topAnchor.constraint(equalTo: buttons.bottomAnchor, constant: 14),
         ])
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    }
+
+    /// Subscriptions stay on a side of their own, with their folders.
+    private func updateOrigin(_ kind: MediaLibrary.LibraryKind, _ origin: TitleOrigin) {
+        let origins = origins(kind)
+        originButton.isHidden = origins.count < 2
+        let servers = PersonalHomeRows.providers.filter { provider in
+            libraries(kind, .servers).contains { $0.providerID == provider.id }
+        }.map(\.kind)
+        originButton.show(name: String(localized: "Source"), options: origins.map { $0.title(servers: servers) },
+                          selected: origins.firstIndex(of: origin) ?? 0) { [weak self] index in
+            UserDefaults.standard.set(origins[index].rawValue, forKey: Self.originKey)
+            guard let self else { return }
+            lastFocus = nil
+            ask()
+        }
+        let subscriptions = origin == .iptv ? libraries(kind, .iptv) : []
+        categoriesButton.isHidden = subscriptions.isEmpty
+        let name = String(localized: "Categories")
+        if subscriptions.count == 1 {
+            categoriesButton.show(title: name) { [weak self] in self?.openCategories(subscriptions[0]) }
+        } else {
+            categoriesButton.show(title: name, menu: UIMenu(title: name, children: subscriptions.map { library in
+                UIAction(title: IPTVLibraries.shared.title(of: library)) { [weak self] _ in self?.openCategories(library) }
+            }))
+        }
+    }
+
+    private func openCategories(_ library: MediaLibrary) {
+        onOpen?(.providerLibrary(providerID: library.providerID, libraryID: library.id))
     }
 
     /// The way to one server's own library, which the list of libraries no longer names.
@@ -351,7 +404,9 @@ final class AllTitlesViewController: UIViewController {
             }
         }
 
-        buttons.isHidden = list.isEmpty && !isJoined
+        // The way back to the other side stays while one is empty.
+        buttons.isHidden = list.isEmpty && !isJoined && originButton.isHidden
+        sortButton.isHidden = list.isEmpty && !isJoined
         updateNotice()
         if list.isEmpty, state == .loading { spinner.startAnimating() } else { spinner.stopAnimating() }
         retryButton.isHidden = true
@@ -368,7 +423,9 @@ final class AllTitlesViewController: UIViewController {
     private func content(of item: MediaItem) -> PosterGridCell.Content {
         .init(title: item.title, caption: item.year.map(String.init), poster: item.artwork.poster,
               mark: item.isWatched ? .init(symbol: "checkmark", color: UIColor.black.withAlphaComponent(0.55)) : nil,
-              server: labels.badge(providerID: item.ref.providerID), progress: item.watchProgress)
+              // One subscription's side needs no name on each of its titles.
+              server: MediaProviderKind(providerID: item.ref.providerID) == .iptv ? nil : labels.badge(providerID: item.ref.providerID),
+              progress: item.watchProgress)
     }
 
     // MARK: Actions
@@ -380,14 +437,14 @@ final class AllTitlesViewController: UIViewController {
                                               standaloneDetail: true, onDismiss: { _ in }), animated: true)
     }
 
-    private func play(_ item: MediaItem, fromBeginning: Bool = false) {
+    private func play(_ item: MediaItem, fromBeginning: Bool = false, sourceID: String? = nil) {
         Task {
             var target: MediaItem?
             if item.kind == .show, let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID) {
                 target = await EpisodePicker.resolvePlayTarget(for: item, provider: provider)
             }
             guard presentedViewController == nil, view.window != nil else { return }
-            ProviderPlayer.play(target ?? item, fromBeginning: fromBeginning, from: self, onDismiss: nil)
+            ProviderPlayer.play(target ?? item, fromBeginning: fromBeginning, sourceID: sourceID, from: self, onDismiss: nil)
         }
     }
 
@@ -396,14 +453,11 @@ final class AllTitlesViewController: UIViewController {
     }
 
     @objc private func gridHeld(_ recognizer: UILongPressGestureRecognizer) {
-        guard recognizer.state == .began, let indexPath = TileLongPress.focusedCell(in: grid), let item = title(at: indexPath),
-              let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID) else { return }
-        let sections = PlexHomeViewController.providerTileMenuSections(
-            for: item, provider: provider, isContinueWatching: false,
-            onWatchFromBeginning: { [weak self] in self?.play(item, fromBeginning: true) },
-            onMoreInfo: { [weak self] in self?.showDetail(item) })
-        let frame = grid.cellForItem(at: indexPath).map { $0.convert($0.bounds, to: nil) }
-        present(TileMenuPopupViewController(sections: sections, sourceFrame: frame), animated: false)
+        guard recognizer.state == .began, let indexPath = TileLongPress.focusedCell(in: grid), let item = title(at: indexPath) else { return }
+        guard let frame = grid.cellForItem(at: indexPath).map({ $0.convert($0.bounds, to: nil) }) else { return }
+        TitleMenu.present(for: item, from: self, sourceFrame: frame, offersDelete: false,
+                          play: { [weak self] in self?.play(item, fromBeginning: $1, sourceID: $0) },
+                          moreInfo: { [weak self] in self?.showDetail(item) })
     }
 
     // MARK: Focus
@@ -414,14 +468,15 @@ final class AllTitlesViewController: UIViewController {
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
-        guard let next = context.nextFocusedView else { return }
+        // A menu or a page over the posters: they stay as they were.
+        guard let next = context.nextFocusedView, presentedViewController == nil else { return }
         sortGuide.isEnabled = next.isDescendant(of: grid)
         if let indexPath = TileLongPress.focusedCell(in: grid), next.isDescendant(of: grid) {
             lastFocus = indexPath
             setBelowTop(indexPath.item >= Metrics.columns)
         } else {
             setBelowTop(false)
-            if context.previouslyFocusedView?.isDescendant(of: grid) == true, next.isDescendant(of: view.window ?? view), presentedViewController == nil {
+            if context.previouslyFocusedView?.isDescendant(of: grid) == true, next.isDescendant(of: view.window ?? view) {
                 grid.setContentOffset(CGPoint(x: 0, y: -gridTop), animated: true)
             }
         }

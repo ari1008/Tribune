@@ -29,6 +29,8 @@ struct TVSidebarView: View {
     @StateObject private var liveTVDataStore = LiveTVDataStore.shared
     // Other servers' libraries (sidebar sections) and sign-ins (welcome gate).
     @StateObject private var serverStore = ServerDataStore.shared
+    /// The films and series of the IPTV subscriptions, a category of their own.
+    @ObservedObject private var iptv = IPTVLibraries.shared
     @StateObject private var profileManager = PlexUserProfileManager.shared
     @ObservedObject private var viewers = ViewerStore.shared
     @StateObject private var nestedNavState = NestedNavigationState()
@@ -133,6 +135,10 @@ struct TVSidebarView: View {
                 ?? (viewers.isShared ? viewers.active.flatMap(ServerUserProfiles.pictureURL) : nil),
             canSwitchProfile: ProfilePickerOverlay.Choice.offered != nil,
             hasMediaServer: isSignedInToAnyServer,
+            iptvLibraries: iptv.libraries.map { library in
+                ShellSidebarItem(tab: .providerLibrary(providerID: library.providerID, libraryID: library.id),
+                                 title: iptv.title(of: library), icon: ShellSidebarModel.icon(forLibraryKind: library.kind))
+            },
             playlistServers: PlaylistServer.current(visiblePlaylistProviders),
             pages: offeredPages,
             nowPlaying: nowPlayingFeed.track)
@@ -255,8 +261,15 @@ struct TVSidebarView: View {
                 selectedTab = .home
             }
         }
+        .onChange(of: iptv.libraries) { _, libraries in
+            // Hidden in Settings, locked again, or its source is gone.
+            if case .providerLibrary(let providerID, let libraryID) = selectedTab, MediaProviderKind(providerID: providerID) == .iptv,
+               !libraries.contains(where: { $0.providerID == providerID && $0.id == libraryID }) {
+                selectedTab = opensToLiveTV ? firstLiveTVTab : .home
+            }
+        }
         .onChange(of: serverStore.visibleLibraries) { _, libraries in
-            if case .providerLibrary(let providerID, let libraryID) = selectedTab,
+            if case .providerLibrary(let providerID, let libraryID) = selectedTab, MediaProviderKind(providerID: providerID) != .iptv,
                !libraries.contains(where: { $0.providerID == providerID && $0.id == libraryID }) {
                 selectedTab = .home
             }
@@ -726,6 +739,7 @@ struct TVSidebarView: View {
             case .sport: return SportViewController()
             case .requests: return RequestsViewController()
             case .collections: return CollectionsViewController()
+            case .tonight: return TonightViewController()
             }
         case .library(let key):
             // The shell caches per `SidebarTab`, so each library key gets its
@@ -745,7 +759,7 @@ struct TVSidebarView: View {
             }
         case .providerLibrary(let providerID, let libraryID):
             // The same page as a Plex library, through the provider.
-            if let library = serverStore.libraries.first(where: { $0.providerID == providerID && $0.id == libraryID }) {
+            if let library = (serverStore.libraries + iptv.libraries).first(where: { $0.providerID == providerID && $0.id == libraryID }) {
                 if library.offersFolders(on: MediaProviderRegistry.shared.provider(for: library.providerID)) {
                     return LibraryModeViewController(provider: library)
                 }
@@ -868,7 +882,7 @@ struct TVSidebarView: View {
         top.present(popup, animated: true)
     }
 
-    private static func rootViewController() -> UIViewController? {
+    static func rootViewController() -> UIViewController? {
         guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
               let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first else { return nil }
         return window.rootViewController
