@@ -62,6 +62,7 @@ struct IOSCastScreen: View {
             if cast.next != nil {
                 button("Next Episode", systemImage: "forward.end.fill", action: cast.playNext)
             }
+            IOSSleepTimerButton(timer: controller.sleepTimer, playing: playing(source))
             if let volume = cast.volume, volume.canChange {
                 IOSCastVolumeSlider(level: volume.level, set: cast.setVolume)
             }
@@ -74,6 +75,13 @@ struct IOSCastScreen: View {
         }
         return .live(range: nil, position: 0, edge: 0, isAtEdge: true,
                      programme: live.programme.map { $0.startTime...max($0.startTime, $0.endTime) })
+    }
+
+    private func playing(_ source: any IOSCastSource) -> SleepTimer.Playing {
+        if let live = source as? IOSCastLiveSource {
+            return live.programme.map { .programme(endsAt: $0.endTime) } ?? .channel
+        }
+        return (source as? IOSCastLibrarySource)?.request.item.type == "episode" ? .episode : .movie
     }
 
     private var failure: IOSPlayerFailure? {
@@ -123,7 +131,7 @@ private struct IOSCastVolumeSlider: View {
         }
         .font(.footnote)
         .padding(.horizontal, 14)
-        .frame(maxWidth: 220, minHeight: 44)
+        .frame(idealWidth: 160, maxWidth: 220, minHeight: 44)
         .glassEffect(.regular, in: .capsule)
     }
 }

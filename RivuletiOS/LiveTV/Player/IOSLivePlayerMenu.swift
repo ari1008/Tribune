@@ -3,9 +3,9 @@
 
 import SwiftUI
 
-/// What the live player offers besides its few buttons. Equatable, because the player redraws with every
-/// clock tick: a menu drawn again closes as soon as it opens.
-struct IOSLivePlayerMenu<Label: View>: View, Equatable {
+/// What the live player offers besides its few buttons. Used with `.equatable()`: the player redraws several times
+/// a second, and an open menu rebuilt that often answers no tap.
+struct IOSLivePlayerMenu<Label: View>: View {
     let channel: UnifiedChannel
     let isMuted: Bool
     /// Nil when the station has one copy only.
@@ -21,14 +21,10 @@ struct IOSLivePlayerMenu<Label: View>: View, Equatable {
     let pictureInPicture: (() -> Void)?
     let toggleMute: () -> Void
     let testStutter: () -> Void
+    @ObservedObject var sleepTimer: SleepTimer
+    let playing: SleepTimer.Playing
     @ViewBuilder let label: () -> Label
     @ObservedObject private var store = LiveTVDataStore.shared
-
-    nonisolated static func == (one: Self, other: Self) -> Bool {
-        let samePictureInPicture = (one.pictureInPicture == nil) == (other.pictureInPicture == nil)
-        return samePictureInPicture && one.channel == other.channel && one.isMuted == other.isMuted
-            && one.quality == other.quality && one.programmeID == other.programmeID
-    }
 
     var body: some View {
         Menu {
@@ -50,6 +46,13 @@ struct IOSLivePlayerMenu<Label: View>: View, Equatable {
                 Button(isMuted ? "Unmute" : "Mute", systemImage: isMuted ? "speaker.wave.2" : "speaker.slash", action: toggleMute)
             }
             Section {
+                Menu {
+                    IOSSleepTimerChoices(timer: sleepTimer, playing: playing)
+                } label: {
+                    Text("Sleep Timer")
+                    if sleepTimer.choice != .off { Text(sleepTimer.summary(playing: playing)) }
+                    Image(systemName: sleepTimer.symbol)
+                }
                 Button("Why Is It Stuttering?", systemImage: "stethoscope", action: testStutter)
             }
         } label: {
@@ -58,10 +61,27 @@ struct IOSLivePlayerMenu<Label: View>: View, Equatable {
         .accessibilityLabel("More")
     }
 
+    /// The end moves by fractions of a second behind live, which nobody reads.
+    private var endsAt: Date? {
+        if case .programme(let end) = playing { end } else { nil }
+    }
+
     private var favorite: some View {
         let isFavorite = store.isFavorite(channel)
         return Button(isFavorite ? "Remove from Favorites" : "Add to Favorites", systemImage: isFavorite ? "star.fill" : "star") {
             store.toggleFavorite(channel)
         }
+    }
+}
+
+extension IOSLivePlayerMenu: @MainActor Equatable {
+    static func == (old: Self, new: Self) -> Bool {
+        let sameEnd = switch (old.endsAt, new.endsAt) {
+        case (nil, nil): true
+        case let (a?, b?): abs(a.timeIntervalSince(b)) < 5
+        default: false
+        }
+        return sameEnd && old.channel == new.channel && old.programmeID == new.programmeID && old.isMuted == new.isMuted && old.quality == new.quality
+            && (old.showInfo == nil) == (new.showInfo == nil) && (old.pictureInPicture == nil) == (new.pictureInPicture == nil)
     }
 }

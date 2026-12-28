@@ -146,7 +146,9 @@ private struct IOSVideoPlayerScreen: View {
                     fillsScreen: player.fillsScreen
                 )
             }
-        } trailing: {}
+        } trailing: {
+            IOSSleepTimerButton(timer: controller.sleepTimer, playing: .video)
+        }
     }
 
     private var failure: IOSPlayerFailure? {

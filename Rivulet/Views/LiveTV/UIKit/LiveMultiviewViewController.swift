@@ -145,6 +145,8 @@ final class LiveMultiviewViewController: UIViewController {
             .sink { [weak self] _ in self?.showEditHintBriefly() }
             .store(in: &cancellables)
 
+        viewModel.sleepTimer.onStop = { [weak self] in self?.exitMultiview(handingOff: nil) }
+
         view.addSubview(watchHint)
         view.addSubview(editHint)
         editHint.isHidden = true
@@ -375,6 +377,7 @@ final class LiveMultiviewViewController: UIViewController {
     private func exitMultiview(handingOff session: LiveTVSessionHandoff?, animated: Bool = true) {
         guard !isExiting else { return }
         isExiting = true
+        if session == nil { viewModel.sleepTimer.cancel() }
         for tile in tiles.values { tile.release() }
         viewModel.stopAllStreams()
         let onWatchFullScreen = onWatchFullScreen

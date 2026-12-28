@@ -414,6 +414,10 @@ struct GuideLayoutView: View {
         vc.modalPresentationStyle = .fullScreen
         vc.onMinimize = { session in
             miniSession = session
+            session.sleepTimer.onStop = {
+                miniSession?.stop()
+                miniSession = nil
+            }
         }
         vc.onOpenMultiview = { session in
             presentMultiview(adopting: session, adding: nil, fromPlayer: true)

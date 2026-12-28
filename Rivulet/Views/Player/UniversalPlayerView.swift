@@ -444,6 +444,7 @@ private final class UniversalPlaybackInputTarget: PlaybackInputTarget {
 
     func handleInputAction(_ action: PlaybackInputAction, source: PlaybackInputSource) {
         guard let vm = viewModel else { return }
+        vm.viewerTouched()
 
         if vm.playbackState.isFailed {
             if case .back = action {

@@ -5416,6 +5416,16 @@
         }
       }
     },
+    "Are You Still Watching?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous regardez encore ?"
+          }
+        }
+      }
+    },
     "Arriving Now" : {
       "localizations" : {
         "fr" : {
@@ -5612,6 +5622,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Passes décisives"
+          }
+        }
+      }
+    },
+    "At the End of the Episode" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À la fin de l’épisode"
+          }
+        }
+      }
+    },
+    "At the End of the Movie" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À la fin du film"
+          }
+        }
+      }
+    },
+    "At the End of the Programme" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À la fin de l’émission"
+          }
+        }
+      }
+    },
+    "At the End of the Video" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À la fin de la vidéo"
           }
         }
       }
@@ -19348,6 +19398,16 @@
         }
       }
     },
+    "In 30 Minutes" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans 30 minutes"
+          }
+        }
+      }
+    },
     "In a browser signed in to Silo, open your server's address followed by /activate, enter this code and choose the profile." : {
       "localizations" : {
         "fr" : {
@@ -27260,6 +27320,16 @@
         }
       }
     },
+    "Playback Stops in One Minute" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La lecture s’arrête dans une minute"
+          }
+        }
+      }
+    },
     "Playing As" : {
       "localizations" : {
         "de" : {
@@ -35134,6 +35204,16 @@
         }
       }
     },
+    "Sleep Timer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêt automatique"
+          }
+        }
+      }
+    },
     "Skipped Pictures per Second" : {
       "localizations" : {
         "fr" : {
@@ -36294,6 +36374,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "停止"
+          }
+        }
+      }
+    },
+    "Stop Playback" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter la lecture"
           }
         }
       }
@@ -44711,6 +44801,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sans code, toute personne qui a cet appareil peut ouvrir ce profil."
+          }
+        }
+      }
+    },
+    "Without an answer, playback stops in two minutes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sans réponse, la lecture s’arrête dans deux minutes."
           }
         }
       }
