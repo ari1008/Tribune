@@ -107,9 +107,13 @@ struct IOSDetailMainActions: View {
 struct IOSDetailQuickActions: View {
     let item: MediaItem
     let detail: MediaItemDetail?
+    /// The season showing, for a series.
+    let season: MediaItem?
+    let report: ProblemReport
     @EnvironmentObject private var browse: BrowseStore
     @Environment(\.plexActions) private var actions
     @State private var rating: TrackedTitle?
+    @State private var isReporting = false
     private let tracking = TrackingHub.shared
 
     private var canPlay: Bool { IOSPlaybackGate.canPlay(item.ref) }
@@ -125,6 +129,9 @@ struct IOSDetailQuickActions: View {
         .frame(maxWidth: 620)
         .buttonStyle(.plain)
         .sheet(item: $rating) { IOSRatingSheet(title: $0) }
+        .sheet(isPresented: $isReporting) {
+            if let target = report.target { IOSProblemSheet(report: report, target: target, season: season?.seasonNumber) }
+        }
     }
 
     @ViewBuilder
@@ -152,6 +159,9 @@ struct IOSDetailQuickActions: View {
         if canPlay, item.kind == .show {
             button("Shuffle", "shuffle", fills: fills) { actions.shuffleShow(item) }
                 .disabled(actions.preparingID == IOSPlexActions.shuffleID(providerID: item.ref.providerID, itemID: item.ref.itemID))
+        }
+        if report.target != nil {
+            button("Problem?", "exclamationmark.bubble", fills: fills) { isReporting = true }.accessibilityLabel("Report a Problem")
         }
         // Its actions (refresh metadata, playlists) need the title on a server.
         if !item.isMetadataOnly {

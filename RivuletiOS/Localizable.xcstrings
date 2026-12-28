@@ -2840,6 +2840,16 @@
         }
       }
     },
+    "%lld Requests Are Ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld demandes sont prêtes"
+          }
+        }
+      }
+    },
     "%lld seconds" : {
       "localizations" : {
         "de" : {
@@ -4184,6 +4194,16 @@
         }
       }
     },
+    "Add Details (Optional)" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter des précisions (facultatif)"
+          }
+        }
+      }
+    },
     "Add Guide" : {
       "localizations" : {
         "fr" : {
@@ -5026,6 +5046,16 @@
         }
       }
     },
+    "All Seasons" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les saisons"
+          }
+        }
+      }
+    },
     "All tuners are busy. Stop another stream and try again." : {
       "localizations" : {
         "de" : {
@@ -5062,6 +5092,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有調諧器都在使用中。請停止其他串流後重試。"
+          }
+        }
+      }
+    },
+    "Already reported, and not fixed yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà signalé, pas encore réglé."
           }
         }
       }
@@ -10680,6 +10720,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法儲存檔案：%@"
+          }
+        }
+      }
+    },
+    "Couldn't Send" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi impossible"
           }
         }
       }
@@ -28310,6 +28360,84 @@
         }
       }
     },
+    "problem.other" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Something Else"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autre chose"
+          }
+        }
+      }
+    },
+    "problem.picture" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Picture"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image"
+          }
+        }
+      }
+    },
+    "problem.sound" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sound"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son"
+          }
+        }
+      }
+    },
+    "problem.subtitles" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Subtitles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres"
+          }
+        }
+      }
+    },
+    "Problem?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un souci ?"
+          }
+        }
+      }
+    },
     "Processing…" : {
       "localizations" : {
         "de" : {
@@ -30822,6 +30950,26 @@
         }
       }
     },
+    "Report a Problem" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler un souci"
+          }
+        }
+      }
+    },
+    "Report Sent" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signalement envoyé"
+          }
+        }
+      }
+    },
     "Replaces each watched episode with the next" : {
       "localizations" : {
         "fr" : {
@@ -30908,6 +31056,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demandes se trouve dans la barre latérale sur iPad, et dans Bibliothèque sur iPhone."
+          }
+        }
+      }
+    },
+    "Requests That Are Ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandes prêtes"
           }
         }
       }
@@ -32935,6 +33093,16 @@
         }
       }
     },
+    "Send" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer"
+          }
+        }
+      }
+    },
     "Send Diagnostics" : {
       "localizations" : {
         "de" : {
@@ -32971,6 +33139,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "傳送診斷資訊"
+          }
+        }
+      }
+    },
+    "Sent to %@ under your name. It is about the copy on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyé à %1$@ à votre nom. Cela concerne la copie de %2$@."
           }
         }
       }
@@ -44207,12 +44385,32 @@
         }
       }
     },
+    "What's Wrong?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qu’est-ce qui ne va pas ?"
+          }
+        }
+      }
+    },
     "When a movie or show in your favorites gets a sequel or a new season, and on the day it comes out." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Quand un film ou une série de vos favoris a une suite ou une nouvelle saison, puis le jour de sa sortie."
+          }
+        }
+      }
+    },
+    "When a movie or show you asked for can be watched. Your %@ looks from time to time, so it can come a few hours late, or when you open Rivulet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand un film ou une série que vous avez demandé peut être regardé. Votre %@ vérifie de temps en temps : le message peut arriver avec quelques heures de retard, ou à l’ouverture de Rivulet."
           }
         }
       }
@@ -44323,6 +44521,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pendant cet enregistrement, aucune autre chaîne, aucun film et aucune série de cet abonnement ne pourra être lu."
+          }
+        }
+      }
+    },
+    "Whoever runs %@ can see it now." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La personne qui gère %@ peut maintenant le voir."
           }
         }
       }
@@ -45421,6 +45629,16 @@
         }
       }
     },
+    "Your Movie Is Ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre film est prêt"
+          }
+        }
+      }
+    },
     "Your own guides, read before the free ones to fill what a channel is missing. Guides are tried from top to bottom." : {
       "localizations" : {
         "fr" : {
@@ -45751,6 +45969,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Vos serveurs ne l’ont pas. Vous pouvez le demander."
+          }
+        }
+      }
+    },
+    "Your Show Is Ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre série est prête"
           }
         }
       }

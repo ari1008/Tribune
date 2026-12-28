@@ -69,6 +69,7 @@ final class MediaItemDetailPageViewController: UIViewController {
     private weak var watchlistButton: FocusableActionButton?
     private weak var actionRow: UIStackView?
     private weak var versionsButton: FocusableActionButton?
+    private var problemButton: DetailProblemButton?
     /// Other copies of the episode, from other libraries and servers.
     private var otherCopies: [VersionPicker.Copy] = []
     private var copiesTask: Task<Void, Never>?
@@ -587,6 +588,12 @@ final class MediaItemDetailPageViewController: UIViewController {
             badgeRow.addArrangedSubview(Self.badge(text, filled: MediaSource.filledBadges.contains(text)))
         }
         addVersionsButton(detail)
+        // Kept while what it asks about stays the same: a second one would add a second button.
+        if problemButton == nil {
+            problemButton = DetailProblemButton(detail, host: { [weak self] in self }, show: { [weak self] in
+                self?.actionRow?.addArrangedSubview($0)
+            })
+        }
     }
 
     /// The Extras row between the title and the info columns, only when the episode has some.

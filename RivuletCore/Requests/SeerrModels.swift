@@ -47,6 +47,9 @@ nonisolated struct SeerrUser: Decodable, Hashable, Sendable {
 
     /// ADMIN or MANAGE_REQUESTS.
     var canManageRequests: Bool { (permissions ?? 0) & (2 | 16) != 0 }
+
+    /// ADMIN, MANAGE_ISSUES or CREATE_ISSUES.
+    var canReportProblems: Bool { (permissions ?? 0) & (2 | 1 << 20 | 1 << 22) != 0 }
 }
 
 nonisolated struct SeerrMediaInfo: Decodable, Hashable, Sendable {
@@ -63,10 +66,32 @@ nonisolated struct SeerrMediaInfo: Decodable, Hashable, Sendable {
         var isActive: Bool { is4k != true && status.flatMap(SeerrRequestStatus.init)?.isActive == true }
     }
 
+    /// A reported problem (Seerr's `Issue`). Its season and episode stay on the server.
+    struct Issue: Decodable, Hashable, Sendable {
+        let issueType: Int?
+        let status: Int?
+
+        var isOpen: Bool { status == 1 }
+    }
+
     let tmdbId: Int?
     let status: Int?
     let seasons: [Season]?
     let requests: [Request]?
+    /// Seerr's own number for the title, which a report names; only its title page has it.
+    var id: Int?
+    /// The title's ids on the media server Seerr is tied to.
+    var jellyfinMediaId: String?
+    var jellyfinMediaId4k: String?
+    var ratingKey: String?
+    var ratingKey4k: String?
+    var issues: [Issue]?
+
+    /// Whether `itemID` is the copy Seerr knows. Jellyfin writes its ids with or without dashes.
+    func holds(_ itemID: String) -> Bool {
+        func plain(_ id: String) -> String { id.replacing("-", with: "").lowercased() }
+        return [jellyfinMediaId, jellyfinMediaId4k, ratingKey, ratingKey4k].compactMap(\.self).contains { plain($0) == plain(itemID) }
+    }
 
     var mediaStatus: SeerrMediaStatus { status.flatMap(SeerrMediaStatus.init) ?? .unknown }
 
@@ -257,6 +282,19 @@ nonisolated struct SeerrRequest: Decodable, Identifiable, Hashable, Sendable {
     let seasons: [Season]?
     let createdAt: String?
     var requestedBy: SeerrUser?
+    var is4k: Bool?
+
+    /// What was asked for can be watched. A request also ends when its title is deleted; and the title's own status speaks
+    /// of the ordinary copy, not of a 4K one.
+    var isReady: Bool {
+        guard media.status.flatMap(SeerrMediaStatus.init) != .deleted else { return false }
+        return is4k == true ? SeerrRequestStatus(rawValue: status) == .completed : availability == .available
+    }
+
+    /// Neither here nor refused.
+    var isWaiting: Bool {
+        !isReady && ![.declined, .completed].contains(SeerrRequestStatus(rawValue: status)) && media.status != SeerrMediaStatus.deleted.rawValue
+    }
 
     var titleID: SeerrTitle.ID { .init(type: type, tmdbID: media.tmdbId) }
     var seasonNumbers: [Int] { (seasons ?? []).map(\.seasonNumber).sorted() }

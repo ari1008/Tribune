@@ -9,6 +9,7 @@ struct IOSAlertSettingsView: View {
     @ObservedObject private var releases = ReleaseWatch.shared
     @AppStorage(IOSAlertCenter.sportKey) private var wantsSport = true
     @AppStorage(IOSAlertCenter.releasesKey) private var wantsReleases = true
+    @AppStorage(ReadyRequests.enabledKey) private var wantsArrivals = true
     @AppStorage(IOSLiveScores.teamsKey) private var wantsLiveScores = true
     @Environment(\.openURL) private var openURL
 
@@ -18,6 +19,13 @@ struct IOSAlertSettingsView: View {
                 Section {
                     Text("Notifications are off for Rivulet, so no alert can arrive.")
                     Button("Open Settings") { openURL(URL(string: UIApplication.openNotificationSettingsURLString)!) }
+                }
+            }
+            if SeerrSession.shared.isOffered {
+                Section {
+                    Toggle("Requests That Are Ready", isOn: $wantsArrivals)
+                } footer: {
+                    Text("When a movie or show you asked for can be watched. Your \(UIDevice.current.model) looks from time to time, so it can come a few hours late, or when you open Rivulet.")
                 }
             }
             Section {
@@ -55,6 +63,7 @@ struct IOSAlertSettingsView: View {
         .task { await alerts.readPermission() }
         .onChange(of: wantsSport) { alerts.refresh() }
         .onChange(of: wantsReleases) { alerts.refresh() }
+        .onChange(of: wantsArrivals) { alerts.refresh() }
     }
 
     private func row(_ title: String, _ detail: String) -> some View {

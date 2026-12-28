@@ -10,6 +10,7 @@ struct IOSPlexDetailView: View {
     @EnvironmentObject private var browse: BrowseStore
     @StateObject private var sources = IOSTitleSources()
     @State private var request = TitleRequest()
+    @State private var report = ProblemReport()
 
     @State private var detail: MediaItemDetail?
     @State private var seasons: [MediaItem] = []
@@ -84,6 +85,9 @@ struct IOSPlexDetailView: View {
         }
         // Asked again when a request is made or taken back, here or on the Requests page.
         .task(id: requestKey) { await request.load(requestKey.subject, on: browse.allProviders) }
+        .task(id: ReportKey(title: detail?.item.ref, account: SeerrSession.shared.account, servers: browse.providerOrder)) {
+            await report.load(detail, on: browse.allProviders)
+        }
         .task(id: detail?.item.ref) {
             scores = []
             if let detail { scores = await RatingsClient.shared.ratings(for: detail) }
@@ -93,6 +97,12 @@ struct IOSPlexDetailView: View {
     private struct RequestKey: Equatable {
         let subject: TitleRequest.Subject?
         let revision: Int
+        let servers: [String]
+    }
+
+    private struct ReportKey: Equatable {
+        let title: MediaItemRef?
+        let account: SeerrSession.Account?
         let servers: [String]
     }
 
@@ -133,7 +143,7 @@ struct IOSPlexDetailView: View {
         } else if let summary = shown.overview, !summary.isEmpty {
             summaryView(summary)
         }
-        IOSDetailQuickActions(item: shown, detail: detail)
+        IOSDetailQuickActions(item: shown, detail: detail, season: currentSeason, report: report)
         if IOSPlaybackGate.canPlay(shown.ref) {
             IOSDetailSourceRow(sources: sources).frame(maxWidth: 620)
         }

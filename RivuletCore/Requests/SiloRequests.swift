@@ -203,6 +203,8 @@ nonisolated struct SiloRequests: RequestServer {
 
     // MARK: - Requests
 
+    func requests(by user: Int) async throws -> [SeerrRequest] { try await requested(by: user).map(\.request) }
+
     /// Silo answers with the account's own, whoever `user` is.
     func requested(by user: Int) async throws -> [RequestedTitle] {
         nonisolated struct Mine: Decodable { let items: [SiloRequest] }

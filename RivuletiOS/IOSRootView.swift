@@ -56,6 +56,7 @@ struct IOSRootView: View {
     @State private var libraryColumn = NavigationSplitViewColumn.sidebar
     @State private var libraryPath = NavigationPath()
     @ObservedObject private var viewers = ViewerStore.shared
+    @ObservedObject private var alerts = IOSAlertCenter.shared
     @ObservedObject private var adults = AdultLock.shared
     @State private var liveTVPath = NavigationPath()
     /// Each sidebar library tab's pushed pages, by tab value, so they can follow the
@@ -98,6 +99,7 @@ struct IOSRootView: View {
             Tab("Home", systemImage: "house", value: "home") {
                 tabStack(homeZoom, path: $homePath) {
                     IOSPlexHomeView(secondTitle: homeHoldsSecondTab ? second.title : nil).environment(\.launchHeroReady) { splashGate.heroIsReady() }
+                        .navigationDestination(for: SeerrTitle.self) { IOSRequestTitleView(title: $0) }
                         .sportDestinations()
                 }
             }
@@ -203,6 +205,7 @@ struct IOSRootView: View {
             }
         }
         .task(id: linkDeliveryKey) { await deliverLink() }
+        .task(id: arrivalKey) { await openArrival() }
         .task { showWhatsNewIfUpdated() }
         #if DEBUG
         .task { await applyScreenshotState() }
@@ -728,6 +731,33 @@ struct IOSRootView: View {
     /// Changes when a link arrives or something it waits on (profile, servers) does.
     private var linkDeliveryKey: String {
         "\(pendingLink?.url?.absoluteString ?? "")|\(profiles.needsProfileSelection)|\(browse.hasServers)|\(browse.sessionGeneration)"
+    }
+
+    private struct ArrivalKey: Equatable {
+        let title: SeerrTitle.ID?
+        let isLocked: Bool
+        let hasServers: Bool
+    }
+
+    private var arrivalKey: ArrivalKey {
+        ArrivalKey(title: alerts.openedArrival, isLocked: profiles.needsProfileSelection, hasServers: browse.hasServers)
+    }
+
+    /// The notification of an arrival was tapped: opens the server's page of it, or what Seerr says of it when no server
+    /// here answers with a copy.
+    private func openArrival() async {
+        guard let id = alerts.openedArrival, !profiles.needsProfileSelection, browse.hasServers else { return }
+        guard RequestLinks.isForWhoIsHere, let title = try? await SeerrSession.shared.client?.title(id) else {
+            if !Task.isCancelled { alerts.openedArrival = nil }
+            return
+        }
+        let copy = await title.look(on: browse.allProviders, within: .seconds(4)).copies.first
+        guard !Task.isCancelled, alerts.openedArrival == id else { return }
+        alerts.openedArrival = nil
+        playback.close()
+        (showingAccount, showingNowPlaying) = (false, false)
+        selectedTab = "home"
+        homePath = copy.map { NavigationPath([IOSPlexDetailRoute(item: $0, scope: "")]) } ?? NavigationPath([title])
     }
 
     /// Opens a held link's title page, play links included: only the widgets make links here.

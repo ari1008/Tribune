@@ -26,6 +26,8 @@ extension SettingsContent {
             return [
                 SettingsRowItem(id: "seerrServerInfo", title: "Server", kind: .info(value: { account.serverName })),
                 SettingsRowItem(id: "seerrUserInfo", title: "User", kind: .info(value: { account.userName })),
+                SettingsRowItem(id: ReadyRequests.enabledKey, title: "Tell Me When It's Ready", kind: .toggle(
+                    get: { ReadyRequests.shared.isEnabled }, set: { UserDefaults.standard.set($0, forKey: ReadyRequests.enabledKey) })),
                 SettingsRowItem(id: "seerrSignOut", title: "Sign Out", kind: .action(destructive: true, handler: { vc in
                     let popup = ConfirmationPopupViewController(
                         title: String(localized: "Sign Out of \(account.serverName)?"), message: String(localized: "You can sign back in at any time."),

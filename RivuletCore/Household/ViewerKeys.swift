@@ -16,9 +16,10 @@ nonisolated enum ViewerKeys {
         ScoreGuard.enabledKey, ScoreGuard.revealedKey, "trackIntent.subtitle", "trackIntent.subtitleResume", "trackIntent.audio",
     ])
 
-    /// Theirs, and left on the device: habits, a Seerr account (the first person's is in the vault), and what would fill iCloud's small key-value store.
+    /// Theirs, and left on the device: habits, a Seerr account (the first person's is in the vault) and what it was told, and what would fill iCloud's small key-value store.
     static let staysHere: Set<String> = [
         XtreamWatchStore.storageKey, "liveTVRecentChannelIds", "liveTVViewings", SeerrSession.accountKey, recentSearchItems,
+        ReadyRequests.storageKey,
     ]
     /// The titles opened from Search on Apple TV.
     static let recentSearchItems = "recentSearchItems"
