@@ -56,7 +56,11 @@ import com.ari1008.tribune.live.Logo
 import com.ari1008.tribune.live.inGroup
 import com.ari1008.tribune.player.Choice
 import com.ari1008.tribune.player.ScrubBar
+import com.ari1008.tribune.player.SleepSheet
+import com.ari1008.tribune.player.SleepTimer
+import com.ari1008.tribune.player.icon
 import com.ari1008.tribune.player.name
+import com.ari1008.tribune.player.summary
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.Artwork
 import com.ari1008.tribune.ui.Icons
@@ -162,6 +166,7 @@ fun CastPage(app: TribuneApp, onClose: () -> Unit, onHere: (Page) -> Unit) {
     val item = cast.item
     if (device == null || item == null) { LaunchedEffect(Unit) { onClose() }; return }
     var choosing by remember { mutableStateOf(false) }
+    var sleeps by remember { mutableStateOf(false) }
     val error = cast.error
 
     @Composable
@@ -189,6 +194,13 @@ fun CastPage(app: TribuneApp, onClose: () -> Unit, onHere: (Page) -> Unit) {
             val source = cast.source
             if (source != null && (source.audioTracks.size > 1 || source.subtitles.isNotEmpty())) ActionButton(stringResource(R.string.audio_subtitles), { choosing = true }, Modifier.fillMaxWidth(), Icons.subtitles)
             if (cast.next != null) ActionButton(stringResource(R.string.next_episode), cast::playNext, Modifier.fillMaxWidth(), Icons.next)
+            val playing = when (source) {
+                is LiveCastSource -> source.endsAt?.let { SleepTimer.Playing.Programme(it) } ?: SleepTimer.Playing.Channel
+                is EmbyCastSource -> SleepTimer.Playing.of(source.title)
+                else -> SleepTimer.Playing.Video
+            }
+            ActionButton(app.sleep.summary(playing) ?: stringResource(R.string.sleep_timer), { sleeps = true }, Modifier.fillMaxWidth(), app.sleep.icon)
+            if (sleeps) SleepSheet(app.sleep, playing) { sleeps = false }
             ActionButton(stringResource(R.string.cast_here), {
                 val page = when (source) {
                     is EmbyCastSource -> Page.Play(source.title.id, source.versionId, cast.positionMs)

@@ -22,3 +22,6 @@ fun testCastDevices(context: Context): List<CastDevice> = File(context.filesDir,
     val (name, port) = line.split(' ').takeIf { it.size == 2 } ?: return@mapNotNull null
     CastDevice("test-$port", name, InetAddress.getByAddress(byteArrayOf(10, 0, 2, 2)), port.toInt())
 }.orEmpty()
+
+/** On a test device, a file named "fake-sleep" holds how many seconds the timer's half-hour lasts. */
+fun testHalfHour(context: Context): Long? = File(context.filesDir, "fake-sleep").takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()?.times(1000)

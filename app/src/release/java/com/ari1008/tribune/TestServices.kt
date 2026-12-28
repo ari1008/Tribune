@@ -11,3 +11,5 @@ import okhttp3.OkHttpClient
 fun OkHttpClient.Builder.testServices(@Suppress("UNUSED_PARAMETER") context: Context) = this
 
 fun testCastDevices(@Suppress("UNUSED_PARAMETER") context: Context): List<CastDevice> = emptyList()
+
+fun testHalfHour(@Suppress("UNUSED_PARAMETER") context: Context): Long? = null

@@ -39,6 +39,8 @@ class MainActivity : ComponentActivity() {
         (application as TribuneApp).asked.value = Page.Match(event)
     }
 
+    override fun onUserInteraction() { super.onUserInteraction(); (application as TribuneApp).stillWatching.touched() }
+
     override fun onStart() {
         super.onStart()
         (application as TribuneApp).run {

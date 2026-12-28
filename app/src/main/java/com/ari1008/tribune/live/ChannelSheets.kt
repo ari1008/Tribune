@@ -70,13 +70,16 @@ internal fun SheetFrame(title: String, about: String?, onClose: () -> Unit, cont
 }
 
 @Composable
-internal fun SheetLine(text: String, icon: ImageVector?, modifier: Modifier = Modifier, isOn: Boolean = false, onClick: () -> Unit) {
+internal fun SheetLine(text: String, icon: ImageVector?, modifier: Modifier = Modifier, isOn: Boolean = false, about: String? = null, onClick: () -> Unit) {
     Pressable(onClick, modifier.fillMaxWidth().semantics { selected = isOn }, RoundedCornerShape(12.dp), grows = false, outlined = false) { focused ->
         val lit = focused && LocalMetrics.current.isTv
         val ink = if (lit) Palette.onWhite else Palette.text
         Row(Modifier.fillMaxWidth().background(if (lit) Color.White else Color.Transparent).padding(horizontal = 8.dp, vertical = 12.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             if (icon != null) Icon(icon, null, Modifier.size(22.dp), ink)
-            Text(text, Modifier.weight(1f), ink, style = Type.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.weight(1f)) {
+                Text(text, color = ink, style = Type.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (about != null) Text(about, color = if (lit) ink else Palette.secondary, style = Type.small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
             if (isOn) Icon(Icons.check, null, Modifier.size(20.dp), ink)
         }
     }

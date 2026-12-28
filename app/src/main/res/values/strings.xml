@@ -1058,4 +1058,17 @@
     <string name="team_record_match">Record the match</string>
     <string name="team_keep_watching">Keep watching</string>
     <string name="team_do_not">Don’t record</string>
+    <string name="sleep_timer">Sleep timer</string>
+    <string name="sleep_off">Off</string>
+    <string name="sleep_half">In 30 minutes</string>
+    <string name="sleep_episode">At the end of the episode</string>
+    <string name="sleep_movie">At the end of the film</string>
+    <string name="sleep_video">At the end of the video</string>
+    <string name="sleep_programme">At the end of the programme</string>
+    <string name="sleep_soon">Playback stops in one minute</string>
+    <string name="still_there">Are you still watching?</string>
+    <string name="still_about">Without an answer, playback stops in two minutes.</string>
+    <string name="still_yes">Keep watching</string>
+    <string name="still_no">Stop playback</string>
+    <string name="player_more">More</string>
 </resources>

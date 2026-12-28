@@ -1061,4 +1061,17 @@
     <string name="team_record_match">Enregistrer le match</string>
     <string name="team_keep_watching">Continuer à regarder</string>
     <string name="team_do_not">Ne pas enregistrer</string>
+    <string name="sleep_timer">Arrêt automatique</string>
+    <string name="sleep_off">Désactivé</string>
+    <string name="sleep_half">Dans 30 minutes</string>
+    <string name="sleep_episode">À la fin de l’épisode</string>
+    <string name="sleep_movie">À la fin du film</string>
+    <string name="sleep_video">À la fin de la vidéo</string>
+    <string name="sleep_programme">À la fin de l’émission</string>
+    <string name="sleep_soon">La lecture s’arrête dans une minute</string>
+    <string name="still_there">Tu regardes encore ?</string>
+    <string name="still_about">Sans réponse, la lecture s’arrête dans deux minutes.</string>
+    <string name="still_yes">Continuer</string>
+    <string name="still_no">Arrêter la lecture</string>
+    <string name="player_more">Plus</string>
 </resources>

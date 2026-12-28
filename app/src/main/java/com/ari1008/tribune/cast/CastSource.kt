@@ -153,6 +153,8 @@ class EmbyCastSource(
 /** A channel, always passed on by this device: a provider's stream is seldom in a form the TV opens by itself. */
 class LiveCastSource(private val app: TribuneApp, val channel: Channel, val group: String) : CastSource {
     private var programmes = emptyList<Programme>()
+    /** When what is on ends, if the guide says. */
+    val endsAt: Long? get() { val now = System.currentTimeMillis(); return programmes.firstOrNull { it.isOn(now) }?.stop }
     private val isHidden get() = app.adults.shield.value.hides(listOfNotNull(channel.group), channel.isAdult)
 
     /** The name of a hidden channel must not show on the lock screen, nor to whoever opens the app next. */

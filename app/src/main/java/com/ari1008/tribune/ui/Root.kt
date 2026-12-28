@@ -3,7 +3,9 @@
 
 package com.ari1008.tribune.ui
 
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.setValue
+import com.ari1008.tribune.player.SleepNotice
 import com.ari1008.tribune.recording.LineCheck
 import com.ari1008.tribune.people.OwnLivePage
 import com.ari1008.tribune.people.OwnUserPage
@@ -304,7 +306,17 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     }
 
     val page = navigator.top.takeIf { access.allows(it) && !(it is Page.Play && app.downloads.isNotForChild(it.id)) } ?: Page.Home
-    MatchStartAsk(app) { if (navigator.top.let { it is Page.Play || it is Page.Watch || it is Page.Multiview }) navigator.back() }
+    // A replay may lie over its channel.
+    val closePlayers = { while (navigator.pages.size > 1 && navigator.top.let { it is Page.Play || it is Page.Watch || it is Page.Multiview }) navigator.back() }
+    MatchStartAsk(app, closePlayers)
+    DisposableEffect(navigator) {
+        val close = { app.cast.stop(); closePlayers() }
+        app.sleep.onStop = close
+        onDispose { if (app.sleep.onStop === close) app.sleep.onStop = { app.cast.stop() } }
+    }
+    val plays = page is Page.Play || page is Page.Watch || page is Page.Multiview || page is Page.Cast || app.cast.isActive
+    LaunchedEffect(plays) { if (!plays) app.sleep.cancel() }
+    SleepNotice(app.sleep)
     // The remote control takes the place of the player.
     val remote = { navigator.back(); navigator.open(Page.Cast) }
     if (page is Page.Play) {

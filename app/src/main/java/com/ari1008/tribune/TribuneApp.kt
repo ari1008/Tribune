@@ -10,6 +10,8 @@ import com.ari1008.tribune.data.PlexWatchlist
 import com.ari1008.tribune.home.HomeStore
 import com.ari1008.tribune.home.Trending
 import com.ari1008.tribune.recording.TeamRecorder
+import com.ari1008.tribune.player.SleepTimer
+import com.ari1008.tribune.player.StillWatching
 import com.ari1008.tribune.requests.SeerrClient
 import com.ari1008.tribune.requests.TitleKey
 import kotlinx.coroutines.async
@@ -182,7 +184,9 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val music by lazy { MusicPlayer(this, background) }
 
     /** What plays on a Chromecast, for as long as it does. */
-    val cast by lazy { CastController(http, background) { if (it) music.pause(); CastService.follow(this, it) } }
+    val cast by lazy { CastController(http, background) { if (it) music.pause(); CastService.follow(this, it) }.also { it.stopsAtEnd = { sleep.stopsAtEnd } } }
+    val sleep by lazy { SleepTimer(background, testHalfHour(this) ?: (30 * 60_000L)) }
+    val stillWatching = StillWatching()
 
     private val services by lazy {
         // A key rides in some addresses, so nothing is kept, and a redirection must stay encrypted.

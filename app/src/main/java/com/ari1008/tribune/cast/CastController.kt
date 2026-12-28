@@ -48,6 +48,8 @@ class CastController(
     private var usesRelay = false
 
     val isActive get() = device != null
+    /** Asked when a title ends: the person wanted this one to be the last. */
+    var stopsAtEnd: () -> Boolean = { false }
     val isPlaying get() = phase == Phase.PLAYING || phase == Phase.BUFFERING
     val isBusy get() = phase == Phase.CONNECTING || phase == Phase.LOADING || phase == Phase.BUFFERING
     val durationMs get() = status?.durationMs ?: source?.durationMs ?: 0
@@ -208,6 +210,7 @@ class CastController(
     private fun finished() {
         lastMs = maxOf(durationMs, lastMs)
         status = null
+        if (stopsAtEnd()) return stop()
         val following = next
         if (following != null) return play(following)
         source?.finish(lastMs)

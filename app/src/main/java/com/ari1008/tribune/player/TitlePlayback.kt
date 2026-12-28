@@ -191,6 +191,12 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     protected open fun moved() = Unit
     protected open fun ended() = Unit
 
+    /** The next episode waits for someone to say they are still there. */
+    var asksIfThere by mutableStateOf(false); private set
+    /** Nobody can answer in a small window. */
+    var mayAsk = true
+    fun stillThere() { asksIfThere = false; app.stillWatching.touched(); playNext() }
+
     open fun playNext() { next?.let { open(it, null, atMs = 0) } }
 
     override fun onPlaybackStateChanged(state: Int) {
@@ -204,7 +210,11 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
             positionMs = durationMs
             ended()
             scrobbler.stop(positionMs, durationMs)
-            if (next != null) playNext() else { close(); finished = true }
+            when {
+                next == null || app.sleep.stopsAtEnd -> { close(); finished = true }
+                mayAsk && app.stillWatching.mustAsk -> asksIfThere = true
+                else -> { app.stillWatching.episodeStartedAlone(); playNext() }
+            }
         }
     }
 

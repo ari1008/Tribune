@@ -139,10 +139,13 @@ fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: (
     DisposableEffect(Unit) { onDispose { playback.release() } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { playback.leave() }
     LaunchedEffect(playback.handOver) { playback.handOver?.let { onOther(Page.Play(it.id, atMs = 0, isMixed = page.isMixed)) } }
-    LaunchedEffect(playback.finished) { if (playback.finished) { page.reveals?.let(app.sport::reveal); onClose() } }
+    LaunchedEffect(playback.finished) { if (playback.finished) { page.reveals?.let(app.sport::reveal); if (app.sleep.stopsAtEnd) app.sleep.finish() else onClose() } }
     WholeScreen(!tv && !LocalMetrics.current.form.let { it == com.ari1008.tribune.ui.Form.TABLET }, playback.isPlaying)
 
     val small = rememberSmallWindow(playback.isPlaying, playback.size)
+
+    LaunchedEffect(small.isOpen) { playback.mayAsk = !small.isOpen }
+    if (playback.asksIfThere) StillThere(playback::stillThere, onClose)
 
     var controls by remember { mutableStateOf(true) }
     var choosing by remember { mutableStateOf(false) }
@@ -199,9 +202,9 @@ fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: (
         )
         AnimatedVisibility(controls && !choosing && !picking && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
             // A panel converts nothing, and few of its files are what a Chromecast reads.
-            Controls(playback, playButton, onClose, onTracks = { choosing = true }, small.open, onCast = { picking = true }.takeIf { !tv && playback !is PanelPlayback && playback !is RecordingPlayback && playback !is ReplayPlayback && !page.id.startsWith(PanelId.SOURCE) }) { sheet = it }
+            Controls(playback, app.sleep, playButton, onClose, onTracks = { choosing = true }, small.open, onCast = { picking = true }.takeIf { !tv && playback !is PanelPlayback && playback !is RecordingPlayback && playback !is ReplayPlayback && !page.id.startsWith(PanelId.SOURCE) }) { sheet = it }
         }
-        if (!small.isOpen) sheet?.let { PlayerSheets(playback, it) { sheet = null } }
+        if (!small.isOpen) sheet?.let { PlayerSheets(playback, app.sleep, it) { sheet = null } }
         if (playback.skip != null && !controls && !small.isOpen) SkipButton(playback, Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(32.dp))
         if (choosing && !small.isOpen) TrackPanel(app, playback) { choosing = false }
         if (picking && !small.isOpen) DevicePicker(app, onClose = { picking = false }) { device ->
@@ -228,7 +231,7 @@ private fun SkipButton(playback: TitlePlayback, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Controls(playback: TitlePlayback, playButton: FocusRequester, onClose: () -> Unit, onTracks: () -> Unit, onSmall: (() -> Unit)?, onCast: (() -> Unit)?, onSheet: (PlayerSheet) -> Unit) {
+private fun Controls(playback: TitlePlayback, sleep: SleepTimer, playButton: FocusRequester, onClose: () -> Unit, onTracks: () -> Unit, onSmall: (() -> Unit)?, onCast: (() -> Unit)?, onSheet: (PlayerSheet) -> Unit) {
     val m = LocalMetrics.current
     val title = playback.title
     val glass = Color(0x66000000)
@@ -274,13 +277,14 @@ private fun Controls(playback: TitlePlayback, playButton: FocusRequester, onClos
                     ActionButton(stringResource(R.string.audio_subtitles), onTracks, icon = Icons.subtitles)
                     if (m.isTv && title?.overview != null) ActionButton(stringResource(R.string.details), { onSheet(PlayerSheet.DETAILS) }, icon = Icons.info)
                     if (playback.next != null) ActionButton(stringResource(R.string.next_episode), playback::playNext, icon = Icons.next)
+                    ActionButton(sleep.summary(SleepTimer.Playing.of(title)) ?: stringResource(R.string.sleep_timer), { onSheet(PlayerSheet.SLEEP) }, icon = sleep.icon)
                 }
             }
         }
     }
 }
 
-internal enum class PlayerSheet { SPEED, QUALITY, DETAILS }
+internal enum class PlayerSheet { SPEED, QUALITY, DETAILS, SLEEP }
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
 @Composable
@@ -288,13 +292,14 @@ private fun speedName(speed: Float): String = String.format(LocalConfiguration.c
 internal fun qualityOf(kbps: Int): String = if (kbps < 1000) "$kbps kb/s" else "${kbps / 1000} Mb/s"
 
 @Composable
-private fun PlayerSheets(playback: TitlePlayback, open: PlayerSheet, onClose: () -> Unit) = when (open) {
+private fun PlayerSheets(playback: TitlePlayback, sleep: SleepTimer, open: PlayerSheet, onClose: () -> Unit) = when (open) {
     PlayerSheet.SPEED -> SheetFrame(stringResource(R.string.speed), null, onClose) { first ->
         for (one in SPEEDS) SheetLine(if (one == 1f) stringResource(R.string.speed_normal) else speedName(one), null, if (one == playback.speed) Modifier.focusRequester(first) else Modifier, one == playback.speed) { onClose(); playback.play(one) }
     }
     PlayerSheet.QUALITY -> SheetFrame(stringResource(R.string.live_quality), stringResource(R.string.quality_about), onClose) { first ->
         for (one in listOf(null) + playback.qualities) SheetLine(one?.let(::qualityOf) ?: stringResource(R.string.quality_original), null, if (one == playback.limitKbps) Modifier.focusRequester(first) else Modifier, one == playback.limitKbps) { onClose(); playback.limit(one) }
     }
+    PlayerSheet.SLEEP -> SleepSheet(sleep, SleepTimer.Playing.of(playback.title), onClose)
     PlayerSheet.DETAILS -> SheetFrame(playback.title?.headline.orEmpty(), playback.title?.let { t -> listOfNotNull(if (t.kind == Kind.EPISODE) episodeCode(t) else null, facts(t).ifEmpty { null }).joinToString(" · ") }, onClose) { first ->
         Text(playback.title?.overview.orEmpty(), Modifier.padding(horizontal = 8.dp, vertical = 8.dp), style = Type.detail)
         SheetLine(stringResource(R.string.close), Icons.close, Modifier.focusRequester(first), onClick = onClose)
