@@ -80,6 +80,9 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
             Text(stringResource(R.string.people_about), color = Palette.secondary)
             ActionButton(stringResource(if (people.isShared) R.string.people_manage else R.string.people_add), { navigator.open(Page.People) }, Modifier.remembersFocus("people"), Icons.person)
         }
+        Text(stringResource(R.string.tab_home), Modifier.padding(top = 16.dp), style = Type.section)
+        Text(stringResource(R.string.home_settings_about), color = Palette.secondary)
+        ActionButton(stringResource(R.string.home_settings_open), { navigator.open(Page.HomeSettings) }, Modifier.remembersFocus("home"), Icons.home)
         if (!LocalMetrics.current.isTv) {
             Text(stringResource(R.string.downloads), Modifier.padding(top = 16.dp), style = Type.section)
             Text(stringResource(R.string.downloads_about), color = Palette.secondary)

@@ -172,6 +172,7 @@ fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
         answered = asked
     }
     Column(Modifier.fillMaxSize().underBar().imePadding(), Arrangement.spacedBy(12.dp)) {
+        if (LocalMetrics.current.isPhone) MainHeader(app, navigator, stringResource(R.string.tab_search))
         Field(text, { text = it }, stringResource(R.string.search_hint), KeyboardType.Text, modifier = Modifier.padding(horizontal = LocalMetrics.current.margin), last = true)
         val kind = scope.kind
         when {

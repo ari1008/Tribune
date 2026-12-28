@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.sport
 
+import com.ari1008.tribune.ui.MainHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -140,8 +141,7 @@ fun SportPage(app: TribuneApp, navigator: Navigator) {
         }
     }
     Column(Modifier.fillMaxSize().underBar()) {
-        if (!m.isTv) Row(Modifier.fillMaxWidth().padding(horizontal = m.margin).padding(bottom = 6.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            Text(stringResource(R.string.sport), Modifier.weight(1f), style = Type.page)
+        if (!m.isTv) MainHeader(app, navigator, stringResource(R.string.sport), Modifier.padding(bottom = 6.dp)) {
             RoundButton(if (scene.hidden.isOn) Icons.eyeOff else Icons.eye, stringResource(if (scene.hidden.isOn) R.string.scores_show else R.string.scores_hide), turn)
             RoundButton(Icons.star, stringResource(R.string.sport_browse), { navigator.open(Page.SportBrowse) })
         }
