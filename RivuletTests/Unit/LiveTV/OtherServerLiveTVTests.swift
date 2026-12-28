@@ -40,22 +40,22 @@ final class OtherServerLiveTVTests: XCTestCase {
 
     func test_eachKindGetsItsSignedInServer() {
         let seen = run([extraPlex, jelly, emby], accounts: [.jellyfin: "jellyfin:a", .emby: "emby:a"])
-        XCTAssertEqual(seen, ["jellyfin": "jellyfin:a", "emby": "emby:a"])
+        XCTAssertEqual(seen, ["jellyfin": "jellyfin:a", "emby": "emby:a", "silo": "none"])
     }
 
     func test_aKindWithNoServerIsToldNone() {
         let seen = run([jelly], accounts: [.jellyfin: "jellyfin:a"])
-        XCTAssertEqual(seen, ["jellyfin": "jellyfin:a", "emby": "none"])
+        XCTAssertEqual(seen, ["jellyfin": "jellyfin:a", "emby": "none", "silo": "none"])
     }
 
     func test_aRegistryEntryLeftFromASignOutIsNotShown() {
         let seen = run([jelly, emby], accounts: [.emby: "emby:a"])
-        XCTAssertEqual(seen, ["jellyfin": "none", "emby": "emby:a"])
+        XCTAssertEqual(seen, ["jellyfin": "none", "emby": "emby:a", "silo": "none"])
     }
 
     func test_aRestrictedProfileSeesNoOtherServerLiveTV() {
         let seen = run([jelly, emby], accounts: [.jellyfin: "jellyfin:a", .emby: "emby:a"], restricted: true)
-        XCTAssertEqual(seen, ["jellyfin": "none", "emby": "none"])
+        XCTAssertEqual(seen, ["jellyfin": "none", "emby": "none", "silo": "none"])
     }
 
     func test_shown_keepsExtraPlexAndTheSignedInAccounts() {

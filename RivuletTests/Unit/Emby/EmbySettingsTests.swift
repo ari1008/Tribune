@@ -233,7 +233,7 @@ final class EmbySettingsTests: XCTestCase {
         XCTAssertEqual(cardSubtitle(signedIn, title: "Emby"), "✓ Den Emby")
     }
 
-    func test_landing_fourCardsFitInsideTheMargins() {
+    func test_landing_fiveCardsFitInsideTheMargins() {
         let landing = SetupLandingViewController()
         landing.loadViewIfNeeded()
         landing.view.frame = CGRect(x: 0, y: 0, width: 1920, height: 1080)
@@ -242,7 +242,7 @@ final class EmbySettingsTests: XCTestCase {
             ((view as? UIButton).flatMap { $0.bounds.height == 300 ? [$0] : nil } ?? []) + view.subviews.flatMap(cards)
         }
         let frames = cards(landing.view).map { $0.convert($0.bounds, to: landing.view) }
-        XCTAssertEqual(frames.count, 4)
+        XCTAssertEqual(frames.count, 5)
         XCTAssertGreaterThanOrEqual(frames.map(\.minX).min() ?? 0, 80)
         XCTAssertLessThanOrEqual(frames.map(\.maxX).max() ?? 0, 1920 - 80)
     }

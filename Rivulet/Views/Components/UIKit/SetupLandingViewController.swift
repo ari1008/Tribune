@@ -253,7 +253,7 @@ final class SetupLandingViewController: UIViewController {
     }
 
     private static let cardRadius: CGFloat = 32
-    // Four cards span 1656 pt, inside the 1760 pt between the 80 pt margins.
+    // Five cards span the 1760 pt between the 80 pt margins.
     private static let cardWidth: CGFloat = 320
     private static let cardSpacing: CGFloat = 40
 
