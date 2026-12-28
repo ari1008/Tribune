@@ -284,8 +284,11 @@ final class LiveChannelPageViewController: UIViewController {
     // MARK: Focus
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
-        list.isHidden || list.list.isEmpty ? [chips] : [list]
+        aimsAtChips || list.isHidden || list.list.isEmpty ? [chips] : [list]
     }
+
+    /// For the one focus update that Menu asks for.
+    private var aimsAtChips = false
 
     private func moveFocusToTop() {
         list.aimAtTop()
@@ -295,11 +298,14 @@ final class LiveChannelPageViewController: UIViewController {
 }
 
 extension LiveChannelPageViewController: MenuBackHandling, SidebarTabReselecting {
-    /// From further down to the first line; from there it declines, so the sidebar opens.
+    /// From the programme to its line, from a line to the chips; from there it declines, and the shell goes to the bar.
     func handleMenuBack() -> Bool {
         guard isViewLoaded, let focused = UIFocusSystem.focusSystem(for: view)?.focusedItem as? UIView,
-              focused.isDescendant(of: view), focused.isDescendant(of: pane) || !list.isAtTop else { return false }
-        moveFocusToTop()
+              focused.isDescendant(of: pane) || focused.isDescendant(of: list) else { return false }
+        aimsAtChips = focused.isDescendant(of: list)
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
+        aimsAtChips = false
         return true
     }
 

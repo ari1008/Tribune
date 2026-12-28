@@ -78,8 +78,6 @@ final class LiveChannelListView: UIView {
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] { [grid] }
 
-    var isAtTop: Bool { TileLongPress.focusedCell(in: grid).map { $0 == IndexPath(item: 0, section: 0) } ?? true }
-
     /// The caller then asks for a focus update.
     func aimAtTop() {
         last = nil
