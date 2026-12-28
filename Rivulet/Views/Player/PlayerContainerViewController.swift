@@ -190,6 +190,7 @@ class PlayerContainerViewController: UIViewController {
 
             let railView = PlayerRailView()
             let bar = PlayerProgressBarView()
+            bar.tint = AppColors.progress
             let initialChromeAlpha: CGFloat = vm.showControls ? 1 : 0
             chromeScrim.alpha = initialChromeAlpha
             railView.alpha = initialChromeAlpha

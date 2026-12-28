@@ -472,7 +472,7 @@ final class PauseScreenView: UIView {
         miniTrack.backgroundColor = UIColor(white: 1, alpha: 0.26)
         miniTrack.layer.cornerRadius = Metrics.miniBar.height / 2
         miniTrack.clipsToBounds = true
-        miniFill.backgroundColor = .white
+        miniFill.backgroundColor = AppColors.progress
         miniFill.layer.cornerRadius = Metrics.miniBar.height / 2
         miniTrack.addSubview(miniFill)
         timeLabel.font = .monospacedDigitSystemFont(ofSize: 26, weight: .medium)
