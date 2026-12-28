@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.player
 
+import androidx.compose.runtime.mutableFloatStateOf
 import android.content.Context
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
@@ -172,6 +173,12 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     /** Without [atMs], starts where it was left. */
     abstract fun open(title: Title, versionId: String?, atMs: Long?)
     abstract fun retry()
+    var speed by mutableFloatStateOf(1f); private set
+    fun play(at: Float) { speed = at; player.setPlaybackSpeed(at) }
+    /** The most the server may send, in kilobits a second; null for the file as it is. Empty where nothing can convert it. */
+    open val qualities: List<Int> get() = emptyList()
+    var limitKbps by mutableStateOf<Int?>(null); protected set
+    open fun limit(kbps: Int?) = Unit
     abstract fun chooseAudio(index: Int)
     abstract fun chooseSubtitle(index: Int?)
     /** Lets the title go, once its source knows where it was left. */

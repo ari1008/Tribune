@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.player
 
+import com.ari1008.tribune.data.MAX_BITRATE
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -87,7 +88,15 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
     override fun owner(title: Title) = server.owner
     override suspend fun fileHash(title: Title) = MovieHash.of(app.http) { server.file(title.id, versionId) }
 
-    override fun retry() { load(positionMs, convert = opening?.converted ?: false) }
+    override fun retry() { load(positionMs, convert = opening?.converted ?: (limitKbps != null)) }
+
+    /** Those that make it lighter. */
+    override val qualities: List<Int> get() = opening?.source?.bitrate.let { own -> QUALITIES_KBPS.filter { own == null || it * 1000L < own } }
+    override fun limit(kbps: Int?) {
+        if (kbps == limitKbps) return
+        limitKbps = kbps
+        load(player.currentPosition, convert = kbps != null || pictureFailed)
+    }
 
     /** Asks the server how to read the title and starts at [startMs]. */
     private fun load(startMs: Long, convert: Boolean, first: Boolean = false) {
@@ -120,7 +129,7 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
     private suspend fun ask(title: Title, convert: Boolean): Opening {
         val info = server.playback(title.id) { user ->
             PlaybackInfoRequest(
-                user, sourceId, audioStreamIndex = audioIndex, subtitleStreamIndex = if (convert) subtitleIndex ?: -1 else null,
+                user, sourceId, limitKbps?.let { it * 1000L } ?: MAX_BITRATE, audioStreamIndex = audioIndex, subtitleStreamIndex = if (convert) subtitleIndex ?: -1 else null,
                 enableDirectPlay = !convert, deviceProfile = profile,
                 // Copying a picture this device just failed to play would fail again.
                 allowVideoStreamCopy = if (convert && pictureFailed) false else null,
@@ -254,6 +263,7 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
 
     private companion object {
         const val SIDE_FILE = "tribune-side-file"
+        val QUALITIES_KBPS = listOf(20_000, 10_000, 4_000, 2_000, 720)
     }
 }
 
