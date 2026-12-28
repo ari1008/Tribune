@@ -22,6 +22,8 @@ interface TitleSource {
     suspend fun episodes(seriesId: String, seasonId: String? = null): List<Title>
     suspend fun nextUp(seriesId: String): Title?
     suspend fun similar(id: String): List<Title>
+    /** Trailers, deleted scenes and the like. */
+    suspend fun extras(id: String): List<Title> = emptyList()
     suspend fun setPlayed(id: String, played: Boolean)
     suspend fun setFavorite(id: String, favorite: Boolean)
 

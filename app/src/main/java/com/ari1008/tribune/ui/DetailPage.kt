@@ -3,6 +3,26 @@
 
 package com.ari1008.tribune.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
+import com.ari1008.tribune.data.Version
+import com.ari1008.tribune.downloads.DownloadRules
+import com.ari1008.tribune.home.isWhole
+import com.ari1008.tribune.live.SheetFrame
+import com.ari1008.tribune.live.SheetLine
+import com.ari1008.tribune.subtitles.Languages
+import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -20,7 +40,6 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -79,17 +98,20 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
     val nextUp = if (seriesId != null) rememberLoaded(source, "next:$seriesId") { listOfNotNull(source.nextUp(seriesId)) }.value?.firstOrNull() else null
     var season by rememberSaveable(title.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(seasons, nextUp) {
-        if (season == null) season = (seasons.firstOrNull { it.id == nextUp?.seasonId } ?: seasons.firstOrNull { nextUp != null && it.seasonNumber == nextUp.seasonNumber })?.id ?: seasons.firstOrNull()?.id
+        if (season == null) season = (seasons.firstOrNull { it.id == nextUp?.seasonId } ?: seasons.firstOrNull { nextUp != null && it.seasonNumber == nextUp.seasonNumber } ?: seasons.firstOrNull { !it.played })?.id ?: seasons.firstOrNull()?.id
     }
     val seasonId = season
-    val episodes = if (seriesId != null && seasonId != null) rememberLoaded(source, "episodes:$seasonId") { source.episodes(seriesId, seasonId) }.value.orEmpty() else emptyList()
+    val loaded = if (seriesId != null && seasonId != null) rememberLoaded(source, "episodes:$seasonId") { source.episodes(seriesId, seasonId) } else null
+    val episodes = loaded?.value.orEmpty()
     LaunchedEffect(title) { app.catalog.replace(title) }
+    LaunchedEffect(Unit) { app.myList.load() }
     val keys by app.keys.keys.collectAsStateWithLifecycle()
     val seerr by app.requests.account.collectAsStateWithLifecycle()
     val ratings by produceState(emptyList<Rating>(), title.id, keys, seerr) {
-        if (title.kind == Kind.MOVIE || title.kind == Kind.SERIES) value = runCatching { source.identity(title) }.getOrNull()?.let { app.ratings.of(title.kind == Kind.MOVIE, it.ids) }.orEmpty()
+        if (title.isWhole) value = runCatching { source.identity(title) }.getOrNull()?.let { app.ratings.of(title.kind == Kind.MOVIE, it.ids) }.orEmpty()
     }
     val similar = rememberLoaded(source, "similar:${title.id}") { if (title.kind == Kind.EPISODE) emptyList() else source.similar(title.id) }.value.orEmpty()
+    val extras = rememberLoaded(source, "extras:${title.id}") { if (title.isWhole) source.extras(title.id) else emptyList() }.value.orEmpty()
     val server = source as? MediaServer
     // Every server that has it, this one among them, in the order they are preferred.
     val places = rememberLoaded(source, "copies:${title.id}") {
@@ -99,42 +121,37 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
     val list = rememberLazyListState()
     // An episode this page's server lacks says which one plays it.
     val elsewhere = { episode: Title -> server?.takeIf { it.parts.size > 1 }?.let { all -> all.of(episode.id).takeIf { it !== all.of(title.id) }?.let(all::label) } }
+    val target = if (title.kind == Kind.SERIES) nextUp ?: episodes.firstOrNull() else title
+    val isEmpty = seriesId != null && target == null && loaded?.value != null
+    val main = @Composable { MainButtons(app, title, target, isEmpty, episodes, version, navigator) }
 
     Box(Modifier.fillMaxSize()) {
         PageScroll { LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 32.dp)) {
-            item("top") { Top(app, source, detail, nextUp ?: episodes.firstOrNull(), version, navigator) }
-            if (ratings.isNotEmpty()) item("ratings") { RatingsRow(ratings) }
-            if (detail.versions.size > 1) item("versions") {
-                Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                    SectionTitle(stringResource(R.string.versions))
-                    ChipRow(detail.versions, detail.versions.firstOrNull { it.id == version } ?: detail.versions.first(), { v -> listOfNotNull(v.quality, "HDR".takeIf { v.hdr }, v.name.ifEmpty { null }).joinToString(" · ") }, { it.id }) { version = it.id }
-                }
+            item("top") { Top(detail, version, main) }
+            title.overview?.let { text -> item("overview") { Overview(text) } }
+            item("actions") { QuickActions(app, source, title, target, navigator) }
+            if (detail.versions.isNotEmpty() || places.isNotEmpty()) item("source") {
+                SourceLine(places, title, detail.versions, version, { version = it }) { navigator.replace(Page.Detail(it)) }
             }
-            if (places.size == 1) item("place") { Text(stringResource(R.string.only_on, places[0].server), Modifier.padding(horizontal = m.margin).padding(top = 12.dp), Palette.secondary, style = Type.small) }
-            if (places.size > 1) item("copies") {
-                Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                    SectionTitle(stringResource(R.string.play_from))
-                    // It takes the place of this page: Back must not go through each server's.
-                    ChipRow(places, places.firstOrNull { it.title.id == title.id }, { it.server }, { it.title.id }) { if (it.title.id != title.id) navigator.replace(Page.Detail(it.title.id)) }
-                }
+            if (seasons.isNotEmpty()) {
+                item("seasons") { SeasonsHeading(seasons, season) { season = it } }
+                if (episodes.isEmpty() && loaded?.value != null) item("none") { Text(stringResource(R.string.no_episodes), Modifier.padding(horizontal = m.margin, vertical = 8.dp), Palette.secondary) }
             }
-            if (seasons.isNotEmpty()) item("seasons") {
-                Column(Modifier.padding(top = 22.dp, bottom = 6.dp), Arrangement.spacedBy(10.dp)) {
-                    SectionTitle(stringResource(R.string.episodes))
-                    if (seasons.size > 1) ChipRow(seasons, seasons.firstOrNull { it.id == season }, { seasonName(it) }, { it.id }) { season = it.id }
-                    if (!m.isTv && episodes.isNotEmpty()) DownloadSeveral(app, source, title.id, episodes)
-                }
-            }
-            if (m.isPhone) items(episodes, key = { "episode:${it.id}" }) { EpisodeLine(app, it, elsewhere(it), navigator) { navigator.open(Page.Play(it.id)) } }
+            if (m.isPhone) items(episodes, key = { "episode:${it.id}" }) { EpisodeLine(app, it, elsewhere(it), it.id == nextUp?.id, navigator) { navigator.open(Page.Play(it.id)) } }
             else if (episodes.isNotEmpty()) item("episodes") { EpisodeRow(app, episodes, nextUp, elsewhere, navigator) }
-            if (detail.cast.isNotEmpty() || detail.directors.isNotEmpty()) item("names") {
-                Column(Modifier.padding(horizontal = m.margin, vertical = 18.dp).widthIn(max = 720.dp), Arrangement.spacedBy(6.dp)) {
-                    if (detail.directors.isNotEmpty()) Text(stringResource(R.string.directed_by, detail.directors.joinToString(", ")), color = Palette.secondary, style = Type.small)
-                    if (detail.cast.isNotEmpty()) Text(stringResource(R.string.played_by, detail.cast.take(12).joinToString(", ")), color = Palette.secondary, style = Type.small)
+            if (extras.isNotEmpty()) item("extras") { ExtrasRow(extras) { navigator.open(Page.Play(it.id, atMs = 0)) } }
+            if (similar.isNotEmpty()) item("similar") { TitleRow("similar", stringResource(R.string.similar), similar, wide = false) { navigator.open(Page.Detail(it.id)) } }
+            if (detail.people.isNotEmpty()) item("people") { People(detail.people) { navigator.open(Page.Person(it.id, it.name)) } }
+            else if (detail.cast.isNotEmpty() || detail.directors.isNotEmpty()) item("names") {
+                Column(Modifier.padding(top = m.rowGap), Arrangement.spacedBy(8.dp)) {
+                    SectionTitle(stringResource(R.string.cast))
+                    Column(Modifier.padding(horizontal = m.margin).widthIn(max = 720.dp), Arrangement.spacedBy(6.dp)) {
+                        if (detail.directors.isNotEmpty()) Text(stringResource(R.string.directed_by, detail.directors.joinToString(", ")), color = Palette.secondary, style = Type.detail)
+                        if (detail.cast.isNotEmpty()) Text(stringResource(R.string.played_by, detail.cast.take(12).joinToString(", ")), color = Palette.secondary, style = Type.detail)
+                    }
                 }
             }
-            if (detail.people.isNotEmpty()) item("people") { People(detail.people) { navigator.open(Page.Person(it.id, it.name)) } }
-            if (similar.isNotEmpty()) item("similar") { TitleRow("similar", stringResource(R.string.similar), similar, wide = false) { navigator.open(Page.Detail(it.id)) } }
+            item("facts") { Facts(detail, detail.versions.firstOrNull { it.id == version } ?: detail.versions.firstOrNull(), ratings) }
         } }
         if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.background.copy(alpha = 0.6f))
     }
@@ -160,73 +177,239 @@ private fun seasonName(season: Title): String = when (val number = season.season
 }
 
 @Composable
-private fun Top(app: TribuneApp, source: TitleSource, detail: TitleDetail, episode: Title?, version: String?, navigator: Navigator) {
+private fun Top(detail: TitleDetail, version: String?, buttons: @Composable () -> Unit) {
     val m = LocalMetrics.current
     val title = detail.title
     val screen = LocalConfiguration.current
-    val height = when (m.form) { Form.PHONE -> 340.dp; Form.TABLET -> (screen.screenHeightDp * 0.6f).coerceIn(420f, 640f).dp; Form.TV -> 400.dp }
+    val height = when (m.form) { Form.PHONE -> (screen.screenHeightDp * 0.46f).coerceIn(300f, 440f).dp; Form.TABLET -> (screen.screenHeightDp * 0.5f).coerceIn(380f, 620f).dp; Form.TV -> 340.dp }
     Column {
         Box(Modifier.fillMaxWidth().height(height)) {
             Artwork(title.backdrop ?: title.poster, screen.screenWidthDp.dp, "", Modifier.fillMaxSize().then(if (m.isPhone) Modifier else Modifier.shadeStart()).shadeBottom())
-            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = m.margin).widthIn(max = if (m.isTv) 640.dp else 520.dp), Arrangement.spacedBy(8.dp)) {
-                if (title.kind == Kind.EPISODE) Text(title.seriesName.orEmpty(), color = Palette.secondary, style = Type.label)
-                if (title.kind == Kind.EPISODE) Text(episodeName(title), style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                else if (m.isPhone) Text(title.name, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis) else TitleName(title)
+            Column(Modifier.align(Alignment.BottomStart).padding(horizontal = m.margin).widthIn(max = if (m.isTv) 620.dp else 560.dp), Arrangement.spacedBy(if (m.isTv) 6.dp else 8.dp)) {
+                if (title.kind == Kind.EPISODE) {
+                    Text(title.seriesName.orEmpty(), color = Palette.secondary, style = Type.label)
+                    Text(episodeName(title), style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                } else if (m.isPhone) Text(title.name, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis) else TitleName(title)
                 val quality = detail.versions.firstOrNull { it.id == version }?.quality ?: detail.versions.firstOrNull()?.quality
-                Text(listOfNotNull(if (title.kind == Kind.EPISODE) episodeCode(title) else null, facts(title, quality)).joinToString(" · "), color = Palette.secondary, style = Type.label)
-                if (!m.isPhone) {
-                    title.overview?.let { Text(it, maxLines = if (m.isTv) 3 else 5, overflow = TextOverflow.Ellipsis) }
-                    FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) { Actions(app, source, title, episode, version, navigator, Modifier) }
-                }
+                val locale = screen.locales[0]
+                Text(
+                    listOfNotNull(if (title.kind == Kind.EPISODE) episodeCode(title) else null, facts(title, quality).ifEmpty { null }, title.score?.takeIf { it > 0 }?.let { "★ " + String.format(locale, "%.1f", it) }).joinToString(" · "),
+                    color = Palette.secondary, style = Type.detail,
+                )
             }
         }
-        if (m.isPhone) Column(Modifier.padding(horizontal = m.margin, vertical = 14.dp), Arrangement.spacedBy(10.dp)) {
-            Actions(app, source, title, episode, version, navigator, Modifier.fillMaxWidth())
-            title.overview?.let { text ->
-                var whole by rememberSaveable { mutableStateOf(false) }
-                Pressable({ whole = !whole }, grows = false) { Text(text, maxLines = if (whole) Int.MAX_VALUE else 4, overflow = TextOverflow.Ellipsis) }
-            }
+        Row(Modifier.padding(horizontal = m.margin).padding(top = 14.dp)) { buttons() }
+    }
+}
+
+/** What the page is for, in white, then keeping it. Asking for it finds its place here too. */
+@Composable
+private fun MainButtons(app: TribuneApp, title: Title, target: Title?, isEmpty: Boolean, episodes: List<Title>, version: String?, navigator: Navigator) {
+    val m = LocalMetrics.current
+    val code = target?.takeIf { title.kind == Kind.SERIES }?.let { episodeCode(it) }
+    val started = (target?.positionMs ?: 0) > 0
+    val label = when {
+        isEmpty -> stringResource(R.string.no_episodes)
+        started && code != null -> stringResource(R.string.resume_episode, code)
+        started -> stringResource(R.string.resume) + " · " + stringResource(R.string.time_left, duration(target!!.remainingMs))
+        code != null -> stringResource(R.string.play_episode, code)
+        else -> stringResource(R.string.watch)
+    }
+    val play = @Composable { size: Modifier -> ActionButton(label, { target?.let { navigator.open(Page.Play(it.id, version)) } }, size.remembersFocus("play", first = true), Icons.play, main = true, enabled = target != null) }
+    val keep = @Composable { size: Modifier ->
+        if (!m.isTv) {
+            if (title.kind != Kind.SERIES) DownloadButton(app, title, version, navigator, size)
+            else if (episodes.isNotEmpty()) DownloadSeason(app, episodes, navigator, size)
+        }
+    }
+    if (m.isPhone) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { play(Modifier.fillMaxWidth()); keep(Modifier.fillMaxWidth()) }
+    else FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { play(Modifier); keep(Modifier) }
+}
+
+/** Three lines, and the rest for who asks. */
+@Composable
+private fun Overview(text: String) {
+    val m = LocalMetrics.current
+    var whole by rememberSaveable { mutableStateOf(false) }
+    var isCut by remember { mutableStateOf(false) }
+    Column(Modifier.padding(horizontal = m.margin).padding(top = 14.dp).widthIn(max = if (m.isTv) 620.dp else 720.dp)) {
+        Text(text, style = Type.body, maxLines = if (whole) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, onTextLayout = { if (!whole) isCut = it.hasVisualOverflow })
+        if (isCut) Pressable({ whole = !whole }, Modifier.remembersFocus("overview"), grows = false) { Text(stringResource(if (whole) R.string.less_short else R.string.more_short), Modifier.padding(vertical = 6.dp, horizontal = 2.dp), Palette.secondary, style = Type.label) }
+    }
+}
+
+/** An icon above its word, as many as fit side by side. */
+@Composable
+private fun QuickAction(text: String, icon: ImageVector, spot: Modifier, isOn: Boolean = false, onClick: () -> Unit) {
+    val m = LocalMetrics.current
+    Pressable(onClick, spot.semantics { selected = isOn }, RoundedCornerShape(12.dp), outlined = false) { focused ->
+        val white = focused && m.isTv
+        val ink = if (white) Palette.onWhite else Palette.text
+        Column(Modifier.background(if (white) Color.White else Color.Transparent).widthIn(min = if (m.isTv) 58.dp else 68.dp).padding(horizontal = 8.dp, vertical = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+            Icon(icon, null, Modifier.size(if (m.isTv) 18.dp else 24.dp), ink)
+            Text(text, color = ink, style = Type.note, maxLines = 1)
         }
     }
 }
 
 @Composable
-private fun Actions(app: TribuneApp, source: TitleSource, title: Title, episode: Title?, version: String?, navigator: Navigator, size: Modifier) {
-    // A series plays its next episode; anything else plays itself.
-    val target = if (title.kind == Kind.SERIES) episode else title
-    val code = target?.takeIf { title.kind == Kind.SERIES }?.let { episodeCode(it) }
-    val started = (target?.positionMs ?: 0) > 0
-    if (target != null) {
-        val label = when {
-            started && code != null -> stringResource(R.string.resume_episode, code)
-            started -> stringResource(R.string.resume)
-            code != null -> stringResource(R.string.play_episode, code)
-            else -> stringResource(R.string.play)
-        }
-        ActionButton(label, { navigator.open(Page.Play(target.id, version)) }, size.remembersFocus("play", first = true), Icons.play, main = true)
-        if (started) ActionButton(stringResource(R.string.from_start), { navigator.open(Page.Play(target.id, version, atMs = 0)) }, size.remembersFocus("start"), Icons.replay)
-    }
+private fun QuickActions(app: TribuneApp, source: TitleSource, title: Title, target: Title?, navigator: Navigator) {
+    val m = LocalMetrics.current
     val scope = rememberCoroutineScope()
     // Shown at once, put back if the server refuses.
     var played by remember(title.id, title.played) { mutableStateOf(title.played) }
     var favorite by remember(title.id, title.favorite) { mutableStateOf(title.favorite) }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        ActionButton(stringResource(if (favorite) R.string.in_my_list else R.string.my_list), {
-            favorite = !favorite
-            scope.launch { runCatching { source.setFavorite(title.id, favorite) }.onFailure { favorite = title.favorite } }
-        }, Modifier.remembersFocus("favorite"), if (favorite) Icons.star else Icons.starOutline)
-        ActionButton(stringResource(if (played) R.string.watched else R.string.mark_watched), {
+    val wished by app.myList.titles.collectAsStateWithLifecycle()
+    val isWished = remember(wished, title) { app.myList.has(title) }
+    var isOpen by remember { mutableStateOf(false) }
+    FlowRow(Modifier.padding(horizontal = m.margin - 8.dp).padding(top = 10.dp), Arrangement.spacedBy(4.dp)) {
+        if (wished != null && title.isWhole && !title.ids.isEmpty) QuickAction(stringResource(R.string.my_list), if (isWished) Icons.check else Icons.plus, Modifier.remembersFocus("list"), isWished) { scope.launch { runCatching { app.myList.set(title, !isWished) } } }
+        QuickAction(stringResource(R.string.mark_watched), if (played) Icons.checkFilled else Icons.checkCircle, Modifier.remembersFocus("played"), played) {
             played = !played
             scope.launch { runCatching { source.setPlayed(title.id, played) }.onFailure { played = title.played } }
-        }, Modifier.remembersFocus("played"), Icons.check.takeIf { played })
+        }
+        QuickAction(stringResource(R.string.favorite), if (favorite) Icons.heart else Icons.heartOutline, Modifier.remembersFocus("favorite"), favorite) {
+            favorite = !favorite
+            scope.launch { runCatching { source.setFavorite(title.id, favorite) }.onFailure { favorite = title.favorite } }
+        }
+        if (title.isWhole) RateAction(app, title)
+        if (title.kind == Kind.SERIES) QuickAction(stringResource(R.string.shuffle), Icons.shuffle, Modifier.remembersFocus("shuffle")) {
+            scope.launch { runCatching { source.episodes(title.id, null) }.onSuccess { all -> app.shuffle.start(all)?.let { navigator.open(Page.Play(it.id, atMs = 0, isMixed = true)) } } }
+        }
+        if (hasMore(m, title, target)) QuickAction(stringResource(R.string.more), Icons.more, Modifier.remembersFocus("more")) { isOpen = true }
     }
-    if (title.kind == Kind.MOVIE || title.kind == Kind.SERIES) RateButton(app, title)
-    if (!LocalMetrics.current.isTv && title.kind != Kind.SERIES) DownloadButton(app, title, version, navigator)
+    if (isOpen) MoreSheet(app, source, title, target, navigator) { isOpen = false }
+}
+
+private fun hasMore(m: Metrics, title: Title, target: Title?) = (target?.positionMs ?: 0) > 0 || title.kind == Kind.EPISODE && title.seriesId != null || title.kind == Kind.SERIES && !m.isTv
+
+@Composable
+private fun MoreSheet(app: TribuneApp, source: TitleSource, title: Title, target: Title?, navigator: Navigator, onClose: () -> Unit) {
+    val keep = rememberDownload(app)
+    val scope = rememberCoroutineScope()
+    SheetFrame(title.headline, null, onClose) { first ->
+        var isFirst = true
+        @Composable fun line(text: String, icon: ImageVector, act: () -> Unit) { val spot = if (isFirst) Modifier.focusRequester(first) else Modifier; isFirst = false; SheetLine(text, icon, spot) { onClose(); act() } }
+        if (target != null && target.positionMs > 0) line(stringResource(R.string.from_start), Icons.replay) { navigator.open(Page.Play(target.id, atMs = 0)) }
+        if (title.kind == Kind.EPISODE) title.seriesId?.let { series -> line(stringResource(R.string.see_series), Icons.info) { navigator.open(Page.Detail(series)) } }
+        if (title.kind == Kind.SERIES && !LocalMetrics.current.isTv) for (count in listOf(3, 5, 10)) line(stringResource(R.string.download_next, count), Icons.download) {
+            // Not this window's: it closes at once.
+            app.background.launch(Dispatchers.Main) { runCatching { source.episodes(title.id, null) }.onSuccess { keep(DownloadRules.next(it, count), null) } }
+        }
+    }
+}
+
+/** "Lire depuis Plex, 4K" and what else there is: the other servers and the other files. */
+@Composable
+private fun SourceLine(places: List<TitleCopy>, title: Title, versions: List<Version>, version: String?, onVersion: (String) -> Unit, onPlace: (String) -> Unit) {
+    val m = LocalMetrics.current
+    val chosen = versions.firstOrNull { it.id == version } ?: versions.firstOrNull()
+    val here = places.firstOrNull { it.title.id == title.id }?.server
+    val quality = listOfNotNull(chosen?.quality, "HDR".takeIf { chosen?.hdr == true }).joinToString(" ").ifEmpty { null }
+    val choices = (places.size - 1).coerceAtLeast(0) + (versions.size - 1).coerceAtLeast(0)
+    val what = listOfNotNull(here, quality).joinToString(", ")
+    if (what.isEmpty() && choices == 0) return
+    var isOpen by remember { mutableStateOf(false) }
+    val line = @Composable { focused: Boolean ->
+        val white = focused && m.isTv
+        Row(Modifier.fillMaxWidth().background(if (white) Color.White else Palette.surface).padding(horizontal = 16.dp, vertical = if (m.isTv) 9.dp else 14.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+            val ink = if (white) Palette.onWhite else Palette.text
+            val soft = if (white) Palette.onWhite.copy(alpha = 0.7f) else Palette.secondary
+            Text(buildAnnotatedString { withStyle(SpanStyle(soft)) { append(stringResource(R.string.play_from)); append(" ") }; withStyle(SpanStyle(ink, fontWeight = FontWeight.SemiBold)) { append(what) } }, Modifier.weight(1f), style = Type.detail, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (choices > 0) {
+                Text(pluralStringResource(R.plurals.versions_count, choices + 1, choices + 1), color = soft, style = Type.detail, maxLines = 1)
+                Icon(Icons.down, null, Modifier.size(20.dp), soft)
+            }
+        }
+    }
+    val room = Modifier.padding(horizontal = m.margin).padding(top = 14.dp).widthIn(max = 620.dp)
+    if (choices == 0) Box(room.clip(RoundedCornerShape(12.dp))) { line(false) }
+    else Pressable({ isOpen = true }, room.fillMaxWidth().remembersFocus("source"), RoundedCornerShape(12.dp), grows = false, outlined = false) { line(it) }
+    if (isOpen) SheetFrame(stringResource(R.string.play_from), null, { isOpen = false }) { first ->
+        var spot: Modifier = Modifier.focusRequester(first)
+        if (versions.size > 1) for (one in versions) {
+            SheetLine(listOfNotNull(here, one.quality, "HDR".takeIf { one.hdr }, one.name.ifEmpty { null }).joinToString(" · "), null, spot, one == chosen) { isOpen = false; onVersion(one.id) }
+            spot = Modifier
+        }
+        // It takes the place of this page: Back must not go through each server's.
+        for (place in places) if (versions.size < 2 || place.title.id != title.id) {
+            SheetLine(place.server, null, spot, place.title.id == title.id) { isOpen = false; if (place.title.id != title.id) onPlace(place.title.id) }
+            spot = Modifier
+        }
+    }
+}
+
+@Composable
+private fun SeasonsHeading(seasons: List<Title>, chosen: String?, onPick: (String) -> Unit) {
+    val m = LocalMetrics.current
+    var isOpen by remember { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(horizontal = m.margin).padding(top = m.rowGap - 6.dp, bottom = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+        Text(stringResource(R.string.episodes), style = Type.section)
+        val season = seasons.firstOrNull { it.id == chosen } ?: return@Row
+        if (seasons.size > 1) Chip(seasonName(season), false, { isOpen = true }, Modifier.remembersFocus("season"), Icons.down)
+        else Text(seasonName(season), color = Palette.secondary, style = Type.label)
+    }
+    if (isOpen) SheetFrame(stringResource(R.string.season), null, { isOpen = false }) { first ->
+        val at = seasons.indexOfFirst { it.id == chosen }.coerceAtLeast(0)
+        seasons.forEachIndexed { i, one -> SheetLine(seasonName(one), null, if (i == at) Modifier.focusRequester(first) else Modifier, i == at) { isOpen = false; onPick(one.id) } }
+    }
+}
+
+@Composable
+private fun ExtrasRow(extras: List<Title>, onPlay: (Title) -> Unit) {
+    val m = LocalMetrics.current
+    Column(Modifier.padding(top = m.rowGap)) {
+        SectionTitle(stringResource(R.string.extras))
+        Shelf { items(extras, key = { it.id }) { one ->
+            Column(Modifier.width(m.wideCard)) {
+                Pressable({ onPlay(one) }, Modifier.fillMaxWidth().aspectRatio(16f / 9f).remembersFocus("extra:${one.id}"), label = one.name) {
+                    Artwork(one.still ?: one.poster, m.wideCard, "", Modifier.fillMaxSize())
+                    Icon(Icons.play, null, Modifier.align(Alignment.Center).background(Color.Black.copy(alpha = 0.5f), CircleShape).padding(8.dp).size(if (m.isTv) 18.dp else 24.dp), Color.White)
+                }
+                Spacer(Modifier.height(8.dp))
+                Text(one.name, style = Type.card, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (one.runtimeMs > 0) Text(duration(one.runtimeMs), color = Palette.secondary, style = Type.note)
+            }
+        } }
+    }
+}
+
+/** What else is known of it, and what others think of it. */
+@Composable
+private fun Facts(detail: TitleDetail, version: Version?, ratings: List<Rating>) {
+    val m = LocalMetrics.current
+    val title = detail.title
+    val released = title.stamps.released?.let { day -> runCatching { java.time.LocalDate.parse(day).format(java.time.format.DateTimeFormatter.ofLocalizedDate(java.time.format.FormatStyle.LONG)) }.getOrNull() }
+    fun languages(codes: List<String>) = codes.map { Languages.display(it) }.distinct().let { all -> (all.take(6) + listOfNotNull("+${all.size - 6}".takeIf { all.size > 6 })).joinToString(", ") }.ifEmpty { null }
+    val lines = listOfNotNull(
+        detail.studios.take(3).joinToString(", ").ifEmpty { null }?.let { R.string.fact_studio to it },
+        title.genres.joinToString(", ").ifEmpty { null }?.let { R.string.fact_genre to it },
+        title.ageRating?.let { R.string.fact_age to it },
+        released?.let { R.string.fact_released to it },
+        title.runtimeMs.takeIf { it > 0 && title.kind != Kind.SERIES }?.let { R.string.fact_length to duration(it) },
+        version?.shape?.let { R.string.fact_shape to it },
+        version?.let { languages(it.sounds) }?.let { R.string.fact_sound to it },
+        version?.let { languages(it.texts) }?.let { R.string.fact_texts to it },
+    )
+    if (lines.isEmpty() && ratings.isEmpty()) return
+    Column(Modifier.padding(top = m.rowGap), Arrangement.spacedBy(12.dp)) {
+        SectionTitle(stringResource(R.string.information))
+        if (ratings.isNotEmpty()) RatingsRow(ratings)
+        for (row in lines.chunked(if (m.isPhone) 2 else 3)) Row(Modifier.padding(horizontal = m.margin), Arrangement.spacedBy(16.dp)) {
+            for ((name, value) in row) Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(2.dp)) {
+                Text(stringResource(name), color = Palette.secondary, style = Type.note)
+                Text(value, style = Type.detail)
+            }
+            repeat((if (m.isPhone) 2 else 3) - row.size) { Spacer(Modifier.weight(1f)) }
+        }
+        // The remote stops here, or the last lines would stay out of sight.
+        if (m.isTv) Box(Modifier.size(1.dp).focusable())
+    }
 }
 
 /** The person's own stars, for the accounts they connected. */
 @Composable
-private fun RateButton(app: TribuneApp, title: Title) {
+private fun RateAction(app: TribuneApp, title: Title) {
     val hub = app.tracking
     val state by hub.state.collectAsStateWithLifecycle()
     var isOpen by remember { mutableStateOf(false) }
@@ -234,13 +417,12 @@ private fun RateButton(app: TribuneApp, title: Title) {
     val known = tracked ?: return
     val opinion = state.opinion(known)
     if (opinion.isEmpty && state.clients.isEmpty()) return
-    val stars = opinion.score?.let { (it + 1) / 2 }
-    ActionButton(if (stars == null) stringResource(R.string.rating_rate) else stringResource(R.string.rating_mine, stars), { isOpen = true }, Modifier.remembersFocus("rate"), if (opinion.liked) Icons.heart else if (stars != null) Icons.star else Icons.starOutline)
+    QuickAction(stringResource(R.string.rate), if (opinion.isEmpty) Icons.starOutline else Icons.star, Modifier.remembersFocus("rate"), !opinion.isEmpty) { isOpen = true }
     if (isOpen) RatingSheet(hub, known) { isOpen = false }
 }
 
 @Composable
-private fun EpisodeLine(app: TribuneApp, episode: Title, server: String?, navigator: Navigator, onPlay: () -> Unit) {
+private fun EpisodeLine(app: TribuneApp, episode: Title, server: String?, isNext: Boolean, navigator: Navigator, onPlay: () -> Unit) {
     Pressable(onPlay, Modifier.fillMaxWidth().padding(horizontal = LocalMetrics.current.margin, vertical = 6.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -249,7 +431,8 @@ private fun EpisodeLine(app: TribuneApp, episode: Title, server: String?, naviga
                     if (episode.progress > 0) ProgressLine(episode.progress, Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape))
                 }
                 Column(Modifier.weight(1f)) {
-                    Text(numbered(episode), style = Type.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (isNext) Text(stringResource(R.string.up_next), color = Palette.secondary, style = Type.note)
+                    Text(numbered(episode), style = Type.programme, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(episodeState(episode, server), color = Palette.secondary, style = Type.small)
                 }
                 DownloadIcon(app, episode, navigator)
@@ -288,11 +471,14 @@ private fun EpisodeRow(app: TribuneApp, episodes: List<Title>, nextUp: Title?, s
                 Spacer(Modifier.height(8.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text(numbered(episode), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        // The others keep the line empty, so that names stay level.
+                        Text(if (episode.id == nextUp?.id) stringResource(R.string.up_next) else "", color = Palette.secondary, style = Type.note, maxLines = 1)
+                        Text(numbered(episode), style = Type.programme, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(episodeState(episode, server(episode)), color = Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (!m.isTv) DownloadIcon(app, episode, navigator)
                 }
+                episode.overview?.let { Text(it, Modifier.padding(top = 4.dp), Palette.secondary, style = Type.note, maxLines = 3, overflow = TextOverflow.Ellipsis) }
             }
         }
     }
@@ -301,7 +487,7 @@ private fun EpisodeRow(app: TribuneApp, episodes: List<Title>, nextUp: Title?, s
 @Composable
 private fun People(people: List<Person>, onOpen: (Person) -> Unit) {
     val m = LocalMetrics.current
-    Column(Modifier.padding(top = 22.dp)) {
+    Column(Modifier.padding(top = m.rowGap)) {
         SectionTitle(stringResource(R.string.cast))
         Shelf {
             items(people, key = { it.id }) { person ->

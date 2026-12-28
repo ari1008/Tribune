@@ -69,7 +69,7 @@ class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFi
         close()
         begin(title)
         load(atMs ?: title.positionMs)
-        scope.launch { next = runCatching { films.after(title) }.getOrNull() }
+        scope.launch { next = runCatching { app.shuffle.next(title, films) }.getOrNull() }
     }
 
     override fun owner(title: Title) = films.owner

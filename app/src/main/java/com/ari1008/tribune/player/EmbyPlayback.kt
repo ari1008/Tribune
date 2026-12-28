@@ -75,7 +75,7 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
         load(atMs ?: title.positionMs, convert = false, first = true)
         // Neither holds the picture back.
         scope.launch { skips = runCatching { server.skips(title.id) }.getOrDefault(emptyList()) }
-        scope.launch { next = runCatching { all.after(title) }.getOrNull() }
+        scope.launch { next = runCatching { app.shuffle.next(title, all) }.getOrNull() }
     }
     // Another server may have what follows.
     override fun playNext() {

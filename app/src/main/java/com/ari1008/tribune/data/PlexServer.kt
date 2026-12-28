@@ -180,6 +180,8 @@ class PlexServer(
     override suspend fun similar(id: String): List<Title> = get("library/metadata/$id/related", "count" to "20").let { box -> box.hubs.flatMap { it.items }.ifEmpty { box.items } }
         .filter { it.type == "movie" || it.type == "show" }.titles().distinctBy { it.id }.take(20)
 
+    override suspend fun extras(id: String): List<Title> = try { get("library/metadata/$id/extras").items.titles() } catch (_: ServerError.NotFound) { emptyList() }
+
     override suspend fun setPlayed(id: String, played: Boolean) { send("GET", if (played) ":/scrobble" else ":/unscrobble", "key" to id, LIBRARY); changed() }
     override suspend fun setFavorite(id: String, favorite: Boolean) { send("PUT", ":/rate", "key" to id, LIBRARY, "rating" to if (favorite) "10" else "-1"); changed() }
 

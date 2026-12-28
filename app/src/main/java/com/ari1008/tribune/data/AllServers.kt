@@ -291,6 +291,7 @@ class AllServers(
     }
 
     override suspend fun similar(id: String) = once(answer(id, { it.similar(id) }) { server, copy -> server.similar(copy.id) })
+    override suspend fun extras(id: String) = of(id).extras(id)
     override suspend fun saga(id: String) = once(of(id).saga(id))
     override suspend fun withPerson(id: String) = once(of(id).withPerson(id))
 

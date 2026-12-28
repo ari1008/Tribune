@@ -104,6 +104,8 @@ class ChildSafeServer(private val inner: MediaServer, private val age: Int, /** 
     override suspend fun matching(title: Title) = kept(inner.matching(title))
     override suspend fun favorites() = kept(inner.favorites())
     override suspend fun withPerson(id: String) = kept(inner.withPerson(id))
+    /** Nothing says the age a trailer is for. */
+    override suspend fun extras(id: String) = emptyList<Title>()
     override suspend fun similar(id: String) = kept(inner.similar(id))
 
     // One title

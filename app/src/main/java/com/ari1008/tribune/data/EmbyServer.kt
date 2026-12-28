@@ -168,6 +168,13 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
     override suspend fun similar(id: String): List<Title> =
         client.get<ItemsResult>("Items/$id/Similar", "UserId" to account.userId, "Limit" to "20", FIELDS).items.map(map::title)
 
+    override suspend fun extras(id: String): List<Title> = coroutineScope {
+        val asked = listOf("LocalTrailers", "SpecialFeatures").map { what ->
+            async { try { if (isJellyfin) client.get<List<EmbyItem>>("Items/$id/$what", "UserId" to account.userId) else client.get<List<EmbyItem>>("$userItems/$id/$what") } catch (_: ServerError.NotFound) { emptyList() } }
+        }
+        asked.awaitAll().flatten().map(map::title).distinctBy { it.id }
+    }
+
     override suspend fun setPlayed(id: String, played: Boolean) {
         client.send(if (played) "POST" else "DELETE", if (isJellyfin) "UserPlayedItems/$id" else "${user}PlayedItems/$id")
         changed()

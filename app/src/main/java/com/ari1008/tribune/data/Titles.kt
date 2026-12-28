@@ -71,7 +71,13 @@ data class Stamps(val added: Long = 0, val seen: Long = 0, /** A day, "2021-09-1
 data class Person(val id: String, val name: String, val role: String?, val picture: Picture?)
 
 /** One version of a title: some servers keep the same film in 4K and in HD. */
-data class Version(val id: String, val name: String, val height: Int?, val hdr: Boolean) {
+data class Version(
+    val id: String, val name: String, val height: Int?, val hdr: Boolean, val width: Int? = null, val lines: Int? = null,
+    /** The languages it speaks and is written in, as the server names them. */ val sounds: List<String> = emptyList(), val texts: List<String> = emptyList(),
+) {
+    /** "2.39:1", of the picture itself. */
+    val shape: String? get() = if (width == null || lines == null || width <= 0 || lines <= 0) null else String.format(java.util.Locale.ROOT, "%.2f:1", width.toDouble() / lines)
+
     val quality: String? get() = when {
         height == null -> null
         height > 1100 -> "4K"
@@ -84,6 +90,7 @@ data class TitleDetail(
     val title: Title, val people: List<Person>, val versions: List<Version>,
     /** Names alone, when the source has nothing else of these people. */
     val cast: List<String> = emptyList(), val directors: List<String> = emptyList(),
+    val studios: List<String> = emptyList(),
 )
 @Serializable data class SkipRange(val startMs: Long, val endMs: Long, val isCredits: Boolean)
 
@@ -148,9 +155,12 @@ class TitleMapper(private val client: EmbyClient) {
             val video = source.mediaStreams.firstOrNull { it.type == "Video" }
             // A wide film is 1920x800: the width says more than the height.
             val height = video?.let { maxOf(it.height ?: 0, (it.width ?: 0) * 9 / 16) }?.takeIf { it > 0 }
-            Version(source.id ?: return@mapNotNull null, source.name.orEmpty(), height, (video?.extendedVideoType ?: video?.videoRangeType).orEmpty().lowercase() !in setOf("", "none", "sdr", "unknown"))
+            Version(source.id ?: return@mapNotNull null, source.name.orEmpty(), height, (video?.extendedVideoType ?: video?.videoRangeType).orEmpty().lowercase() !in setOf("", "none", "sdr", "unknown"),
+                video?.width, video?.height, languages(source, "Audio"), languages(source, "Subtitle"))
         },
+        studios = item.studios.orEmpty().mapNotNull { it.name?.ifBlank { null } },
     )
+    private fun languages(source: EmbySource, type: String) = source.mediaStreams.filter { it.type == type }.mapNotNull { it.language?.lowercase()?.takeIf { code -> code !in setOf("", "und", "unknown") } }.distinct()
 
     /** Jellyfin tells both ends of each. A recap is skipped like an intro. */
     fun skips(segments: Segments): List<SkipRange> = segments.items.filter { it.type in setOf("Intro", "Recap", "Outro") && it.endTicks > it.startTicks }

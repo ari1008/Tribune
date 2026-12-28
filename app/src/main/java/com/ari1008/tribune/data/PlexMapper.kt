@@ -73,8 +73,10 @@ object PlexMapper {
         item.media.mapNotNull { media ->
             val video = media.parts.firstOrNull()?.streams?.firstOrNull { it.streamType == 1 }
             val height = maxOf(media.height ?: 0, (media.width ?: 0) * 9 / 16).takeIf { it > 0 }
-            Version(media.id ?: return@mapNotNull null, name(media), height, video?.range != null)
+            fun languages(type: Int) = media.parts.firstOrNull()?.streams.orEmpty().filter { it.streamType == type }.mapNotNull { (it.languageTag ?: it.languageCode)?.lowercase()?.substringBefore('-')?.takeIf { code -> code !in setOf("", "und") } }.distinct()
+            Version(media.id ?: return@mapNotNull null, name(media), height, video?.range != null, media.width, media.height, languages(2), languages(3))
         },
+        studios = listOfNotNull(item.studio?.ifBlank { null }),
     )
     private fun name(media: PlexMedia) = media.title?.ifBlank { null } ?: media.parts.firstOrNull()?.file?.substringAfterLast('/')?.substringAfterLast('\\').orEmpty()
 

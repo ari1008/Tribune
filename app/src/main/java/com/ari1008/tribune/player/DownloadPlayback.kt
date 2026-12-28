@@ -37,9 +37,9 @@ class DownloadPlayback(context: Context, app: TribuneApp, private val owner: Str
         download = ready
         if (ready == null) { error = ServerError.NotFound(); isWaiting = false; return }
         skips = ready.skips
-        next = app.downloads.next(ready)?.title
+        next = if (app.shuffle.isMixed(title.id)) null else app.downloads.next(ready)?.title
         // The one that follows may only be on the server.
-        if (next == null) scope.launch { next = app.server.value?.let { server -> runCatching { app.source(server, title.id).after(title) }.getOrNull() } }
+        if (next == null) scope.launch { next = app.server.value?.let { server -> runCatching { app.shuffle.next(title, app.source(server, title.id)) }.getOrNull() } }
         beside.also(ready.subtitles.map { BesideFile(it.file, app.downloads.side(it), it.name, it.language) })
         load(atMs ?: title.positionMs)
     }

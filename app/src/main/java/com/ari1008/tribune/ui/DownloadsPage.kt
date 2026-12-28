@@ -83,7 +83,7 @@ private fun grouped(all: List<Download>): List<Group> {
 }
 
 @Composable
-fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
+fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator, embedded: Boolean = false) {
     LaunchedEffect(Unit) { app.live.open() }
     val m = LocalMetrics.current
     val context = LocalContext.current
@@ -99,8 +99,7 @@ fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     var removingAll by remember { mutableStateOf(false) }
     fun size(all: List<Download>) = Formatter.formatShortFileSize(context, all.sumOf { it.received })
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-        PageHeader(stringResource(R.string.downloads), navigator::back)
+    PageFrame(stringResource(R.string.downloads), navigator, embedded) {
         LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(m.margin, 8.dp, m.margin, 32.dp)) {
             if (mine.isEmpty()) item("none") { Text(stringResource(R.string.downloads_none), Modifier.padding(vertical = 20.dp), Palette.secondary) }
             for (group in grouped(mine)) {
@@ -259,7 +258,7 @@ private fun rememberDownloadOf(app: TribuneApp, title: Title): Download? {
 }
 
 @Composable
-fun DownloadButton(app: TribuneApp, title: Title, version: String?, navigator: Navigator) {
+fun DownloadButton(app: TribuneApp, title: Title, version: String?, navigator: Navigator, modifier: Modifier = Modifier) {
     val add = rememberDownload(app)
     val download = rememberDownloadOf(app, title)
     val text = when {
@@ -270,7 +269,7 @@ fun DownloadButton(app: TribuneApp, title: Title, version: String?, navigator: N
         download.state == DownloadState.FAILED -> stringResource(R.string.download_failed)
         else -> status(download)
     }
-    ActionButton(text, { if (download == null) add(listOf(title), version) else navigator.open(Page.Downloads) }, Modifier.remembersFocus("download"), if (download?.state == DownloadState.DONE) Icons.downloaded else Icons.download)
+    ActionButton(text, { if (download == null) add(listOf(title), version) else navigator.open(Page.Downloads) }, modifier.remembersFocus("download"), if (download?.state == DownloadState.DONE) Icons.downloaded else Icons.download)
 }
 
 @Composable
@@ -290,16 +289,18 @@ fun DownloadIcon(app: TribuneApp, title: Title, navigator: Navigator) {
     }
 }
 
-/** The next episodes to watch, or the season on the page. */
+/** The season on the page: what of it is kept already is not asked for again. */
 @Composable
-fun DownloadSeveral(app: TribuneApp, source: TitleSource, seriesId: String, season: List<Title>) {
+fun DownloadSeason(app: TribuneApp, season: List<Title>, navigator: Navigator, modifier: Modifier = Modifier) {
     val add = rememberDownload(app)
-    val scope = rememberCoroutineScope()
-    fun next(count: Int) { scope.launch { runCatching { source.episodes(seriesId, null) }.onSuccess { add(DownloadRules.next(it, count), null) } } }
-    Shelf(gap = 8.dp, vertical = 0.dp) {
-        item { Chip(stringResource(R.string.download_season), false, { add(season, null) }, icon = Icons.download) }
-        items(listOf(3, 5, 10)) { count -> Chip(stringResource(R.string.download_next, count), false, { next(count) }, icon = Icons.download) }
-    }
+    val all by app.downloads.all.collectAsStateWithLifecycle()
+    val server by app.server.collectAsStateWithLifecycle()
+    val kept = remember(all, season, server) { season.filter { one -> val owner = app.downloads.owner(server, one.id); all.any { it.title.id == one.id && it.owner == owner } } }
+    val isWhole = kept.size == season.size
+    ActionButton(
+        when { kept.isEmpty() -> stringResource(R.string.download_season); isWhole -> stringResource(R.string.downloaded_season); else -> stringResource(R.string.download_rest, season.size - kept.size) },
+        { if (isWhole) navigator.open(Page.Downloads) else add(season - kept.toSet(), null) }, modifier.remembersFocus("download"), if (isWhole) Icons.downloaded else Icons.download,
+    )
 }
 
 /** The server does not answer: what is kept on the device can still be watched. */

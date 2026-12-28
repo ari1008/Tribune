@@ -68,6 +68,7 @@ class TaggedServer(val inner: MediaServer, val tag: ServerTag) : MediaServer by 
     override suspend fun episodes(seriesId: String, seasonId: String?) = inner.episodes(tag.off(seriesId), seasonId?.let(tag::off)).on()
     override suspend fun nextUp(seriesId: String) = inner.nextUp(tag.off(seriesId))?.on()
     override suspend fun similar(id: String) = inner.similar(tag.off(id)).on()
+    override suspend fun extras(id: String) = inner.extras(tag.off(id)).on()
     override suspend fun setPlayed(id: String, played: Boolean) = inner.setPlayed(tag.off(id), played)
     override suspend fun setFavorite(id: String, favorite: Boolean) = inner.setFavorite(tag.off(id), favorite)
     override suspend fun identity(title: Title, version: String?) = inner.identity(title.off(), version)
