@@ -248,10 +248,10 @@ struct IOSAccountView: View {
                     Label("Add Another \(another.kind.displayName) Server", systemImage: "plus")
                 }
             }
-            if EmbySession.accounts.count > 1 {
-                Picker(selection: Binding(get: { EmbySession.preferredServer ?? EmbySession.account?.providerID },
-                                          set: { OtherServerKind.preferEmbyServer($0) })) {
-                    ForEach(EmbySession.accounts, id: \.providerID) { Text(verbatim: $0.serverName).tag(Optional($0.providerID)) }
+            let choices = PreferredServer.choices()
+            if let current = PreferredServer.current(among: choices) {
+                Picker(selection: Binding(get: { current.id }, set: { PreferredServer.choose($0) })) {
+                    ForEach(choices) { Text(verbatim: $0.name).tag($0.id) }
                 } label: {
                     Label("Play First From", systemImage: "play.square.stack")
                 }

@@ -560,7 +560,7 @@ enum SettingsDescriptorStore {
             icon: "plus",
             description: "Use a second \(embyName) server too. A title both have shows once."
         ),
-        "embyPreferred": SettingDescriptor(
+        "preferredServer": SettingDescriptor(
             icon: "play.square.stack",
             description: "When several servers have a title, play it from this one first."
         ),

@@ -37,7 +37,7 @@ extension SettingsContent {
         }
     }
 
-    /// Settings > Servers: a row per signed-in Emby server, then what is asked once there is one.
+    /// Settings > Servers: a row per signed-in Emby server, then the form that adds another.
     static var embyServerRows: [SettingsRowItem] {
         let accounts = EmbySession.accounts
         func row(_ id: String, _ title: String.LocalizationValue, _ opened: OpenedEmby, value: @escaping () -> String) -> SettingsRowItem {
@@ -50,15 +50,19 @@ extension SettingsContent {
         guard !accounts.isEmpty else { return [first] }
         return [first] + accounts.dropFirst().map { account in
             row("embyServer_\(account.providerID)", "Emby Server", .server(account.providerID), value: { account.serverName })
-        } + [row("embyAddServer", "Add Another \(embyName) Server", .another, value: { "" })] + (accounts.count < 2 ? [] : [
-            SettingsRowItem(id: "embyPreferred", title: "Play First From", kind: .cycle(
-                value: { EmbySession.accountsInPreferredOrder.first?.serverName ?? "" },
-                next: {
-                    let ids = EmbySession.accounts.map(\.providerID)
-                    let current = EmbySession.accountsInPreferredOrder.first.flatMap { ids.firstIndex(of: $0.providerID) } ?? 0
-                    OtherServerKind.preferEmbyServer(ids[(current + 1) % ids.count])
-                }))
-        ])
+        } + [row("embyAddServer", "Add Another \(embyName) Server", .another, value: { "" })]
+    }
+
+    /// Settings > Servers, after them: whose copy of a title comes first, once there are several.
+    static var preferredServerRows: [SettingsRowItem] {
+        guard !PreferredServer.choices().isEmpty else { return [] }
+        return [SettingsRowItem(id: "preferredServer", title: "Play First From", kind: .cycle(
+            value: { PreferredServer.current(among: PreferredServer.choices())?.name ?? "" },
+            next: {
+                let choices = PreferredServer.choices()
+                guard let current = PreferredServer.current(among: choices).flatMap(choices.firstIndex(of:)) else { return }
+                PreferredServer.choose(choices[(current + 1) % choices.count].id)
+            }))]
     }
 
     static var emby: [SettingsRowItem] {

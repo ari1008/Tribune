@@ -98,10 +98,10 @@ struct MacAccountView: View {
             if let another = OtherServerKind.another {
                 Button("Add Another \(another.kind.displayName) Server") { signInServer = another }
             }
-            if EmbySession.accounts.count > 1 {
-                Picker("Play First From", selection: Binding(get: { EmbySession.preferredServer ?? EmbySession.account?.providerID },
-                                                             set: { OtherServerKind.preferEmbyServer($0) })) {
-                    ForEach(EmbySession.accounts, id: \.providerID) { Text(verbatim: $0.serverName).tag(Optional($0.providerID)) }
+            let choices = PreferredServer.choices()
+            if let current = PreferredServer.current(among: choices) {
+                Picker("Play First From", selection: Binding(get: { current.id }, set: { PreferredServer.choose($0) })) {
+                    ForEach(choices) { Text(verbatim: $0.name).tag($0.id) }
                 }
             }
         }

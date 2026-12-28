@@ -880,7 +880,8 @@ enum SettingsContent {
                 id: "siloServer", title: "\(MediaProviderKind.silo.displayName) Server",
                 kind: .navigationAction(.silo,
                                         value: { JellyfinSession.silo.account?.serverName ?? "" },
-                                        prepare: { addSourceDraft = AddSourceDraft() })),
+                                        prepare: { addSourceDraft = AddSourceDraft() }))
+        ] + preferredServerRows + [
             SettingsRowItem(
                 id: "seerrServer", title: "Requests",
                 kind: .navigationAction(.seerr,
