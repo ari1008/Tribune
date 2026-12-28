@@ -108,7 +108,7 @@ fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: (
     val owner = app.downloads.owner(server, page.id)
     // A version picked by hand is asked of the server, unless it is the one kept here.
     val kept = remember { app.downloads.ready(owner, page.id)?.takeIf { page.version.isNullOrEmpty() || page.version == it.sourceId } }
-    val playback = remember { if (RecordedId.isOne(page.id)) RecordingPlayback(context.applicationContext, app) else if (ReplayId.isOne(page.id)) ReplayPlayback(context.applicationContext, app) else if (kept != null) DownloadPlayback(context.applicationContext, app, kept.owner) else if (page.id.startsWith(PanelId.SOURCE)) PanelPlayback(context.applicationContext, app, app.films) else EmbyPlayback(context.applicationContext, app, server.of(page.id)) }
+    val playback = remember { if (RecordedId.isOne(page.id)) RecordingPlayback(context.applicationContext, app) else if (ReplayId.isOne(page.id)) ReplayPlayback(context.applicationContext, app) else if (kept != null) DownloadPlayback(context.applicationContext, app, kept.owner) else if (page.id.startsWith(PanelId.SOURCE)) PanelPlayback(context.applicationContext, app, app.films) else EmbyPlayback(context.applicationContext, app, server, server.of(page.id)) }
     var opened by remember { mutableStateOf(false) }
     var openError by remember { mutableStateOf<Throwable?>(null) }
     var tries by remember { mutableIntStateOf(0) }
@@ -121,7 +121,10 @@ fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: (
             // With no network, or a server that is slow to say so, what is known here is enough.
             else app.downloads.title(kept, withTimeoutOrNull(2_500) { runCatching { app.source(server, page.id).detail(page.id).title }.getOrNull() })
         }
-            .onSuccess { title -> opened = true; openError = null; playback.open(title, page.version, page.atMs) }
+            .onSuccess { title ->
+                // Another server has it: the episode a series goes on with, or the copy of a film whose server is off.
+                if (playback is EmbyPlayback && server.of(title.id).owner != server.of(page.id).owner) return@LaunchedEffect onOther(page.copy(id = title.id, version = null))
+                opened = true; openError = null; playback.open(title, page.version, page.atMs) }
             .onFailure { openError = it }
     }
     DisposableEffect(Unit) { onDispose { playback.release() } }

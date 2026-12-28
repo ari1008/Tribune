@@ -69,13 +69,15 @@ private const val CAST_BITRATE = 8_000_000L
 
 /** A film or an episode: its server converts it when the TV could not read it, and hears where it is. */
 class EmbyCastSource(
-    private val app: TribuneApp, private val server: MediaServer, val title: Title, val versionId: String?,
+    private val app: TribuneApp, private val all: MediaServer, val title: Title, val versionId: String?,
     private val startMs: Long, override var audioIndex: Int? = null, override var subtitleIndex: Int? = null,
     /** Without a choice made here, the server's own stands. */
     private var hasChosen: Boolean = false,
 ) : CastSource {
     private class Opening(val source: EmbySource, val session: String)
 
+    /** The one that has this title; what follows may be on another. */
+    private val server = all.of(title.id)
     private var opening: Opening? = null
     private var left: Opening? = null
     private var positionMs = startMs
@@ -143,7 +145,7 @@ class EmbyCastSource(
     }
 
     override suspend fun next(): CastSource? =
-        server.after(title)?.let { EmbyCastSource(app, server, it, null, 0) }
+        all.after(title)?.let { EmbyCastSource(app, all, it, null, 0) }
 
     private fun report(of: Opening) = PlaybackReport(title.id, of.source.id, of.session, positionMs * TICKS_PER_MS, isPaused, playMethod = "Transcode")
 }

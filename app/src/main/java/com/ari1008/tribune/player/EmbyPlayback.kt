@@ -55,7 +55,7 @@ private data class Opening(val url: String, val source: EmbySource, val session:
  * asks the server to convert when it cannot, or when reading it turned out to fail.
  */
 @OptIn(UnstableApi::class)
-class EmbyPlayback(context: Context, app: TribuneApp, private val server: MediaServer) :
+class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServer, private val server: MediaServer) :
     TitlePlayback(context, app, DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory { app.http.newCall(it) }))) {
     private val profile = deviceProfile(context)
     private var sounds: List<EmbyStream> = emptyList()
@@ -75,7 +75,12 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val server: MediaS
         load(atMs ?: title.positionMs, convert = false, first = true)
         // Neither holds the picture back.
         scope.launch { skips = runCatching { server.skips(title.id) }.getOrDefault(emptyList()) }
-        scope.launch { next = runCatching { server.after(title) }.getOrNull() }
+        scope.launch { next = runCatching { all.after(title) }.getOrNull() }
+    }
+    // Another server may have what follows.
+    override fun playNext() {
+        val following = next ?: return
+        if (all.of(following.id).owner == server.owner) super.playNext() else { close(); handOver = following }
     }
 
     override val versionId get() = opening?.source?.id ?: sourceId
