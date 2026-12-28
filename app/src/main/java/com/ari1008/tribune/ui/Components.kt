@@ -364,10 +364,10 @@ fun Waiting(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun Message(text: String, modifier: Modifier = Modifier, action: String? = null, onAction: () -> Unit = {}) {
+fun Message(text: String, modifier: Modifier = Modifier, action: String? = null, icon: ImageVector? = Icons.replay, onAction: () -> Unit = {}) {
     Column(modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Text(text, color = Palette.secondary, textAlign = TextAlign.Center)
-        if (action != null) ActionButton(action, onAction, icon = Icons.replay, main = true)
+        if (action != null) ActionButton(action, onAction, icon = icon, main = true)
     }
 }
 

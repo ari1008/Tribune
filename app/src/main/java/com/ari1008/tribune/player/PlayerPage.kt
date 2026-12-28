@@ -115,7 +115,7 @@ fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: (
     // A version picked by hand is asked of the server, unless it is the one kept here.
     val kept = remember { app.downloads.ready(owner, page.id)?.takeIf { page.version.isNullOrEmpty() || page.version == it.sourceId } }
     val playback = remember { if (RecordedId.isOne(page.id)) RecordingPlayback(context.applicationContext, app) else if (ReplayId.isOne(page.id)) ReplayPlayback(context.applicationContext, app) else if (kept != null) DownloadPlayback(context.applicationContext, app, kept.owner) else if (page.id.startsWith(PanelId.SOURCE)) PanelPlayback(context.applicationContext, app, app.films) else EmbyPlayback(context.applicationContext, app, server, server.of(page.id)) }
-    remember { if (!page.isMixed) app.shuffle.stop() }
+    DisposableEffect(Unit) { if (!page.isMixed) app.shuffle.stop(); onDispose { } }
     var opened by remember { mutableStateOf(false) }
     var openError by remember { mutableStateOf<Throwable?>(null) }
     var tries by remember { mutableIntStateOf(0) }

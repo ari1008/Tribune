@@ -202,7 +202,7 @@ private fun Carousel(app: TribuneApp, server: MediaServer, titles: List<Title>, 
         val pages = rememberPagerState { titles.size }
         HorizontalPager(pages, contentPadding = PaddingValues(horizontal = m.margin), pageSpacing = 10.dp, key = { titles[it].id }) { i ->
             val title = titles[i]
-            Pressable({ navigator.open(Page.Detail(title.id)) }, Modifier.fillMaxWidth().height(minOf(card * 1.25f, tall * 0.56f).coerceAtLeast(320f).dp), RoundedCornerShape(20.dp), label = title.headline) { Slide(app, server, title, navigator, Modifier) }
+            Pressable({ navigator.open(Page.Detail(title.id)) }, Modifier.fillMaxWidth().height(minOf(card * 1.25f, tall * 0.56f).coerceAtLeast(320f).dp), RoundedCornerShape(20.dp), label = title.headline) { Slide(app, server, title, navigator) }
         }
         return
     }
@@ -218,12 +218,7 @@ private fun Carousel(app: TribuneApp, server: MediaServer, titles: List<Title>, 
         Box(Modifier.fillMaxWidth().height(height)) {
             Crossfade(titles[shown], animationSpec = tween(if (m.isStill) 0 else 700), label = "featured") { HeroPicture(it) }
             // The buttons stay the same ones, so that the remote is never left without.
-            Slide(app, server, titles[shown], navigator, Modifier.onKeyEvent { event ->
-                // Beyond the last button is the next title, before the first the one before.
-                val by = when (event.key) { Key.DirectionRight -> 1; Key.DirectionLeft -> -1; else -> return@onKeyEvent false }
-                if (event.type == KeyEventType.KeyDown && titles.size > 1) place = (place + by + titles.size) % titles.size
-                titles.size > 1
-            })
+            Slide(app, server, titles[shown], navigator) { by -> place = (place + by + titles.size) % titles.size }
             Dots(titles.size, shown, Modifier.align(Alignment.BottomCenter))
         }
     } else {
@@ -232,7 +227,7 @@ private fun Carousel(app: TribuneApp, server: MediaServer, titles: List<Title>, 
         val isHeld by pages.interactionSource.collectIsDraggedAsState()
         LaunchedEffect(pages.settledPage, isHeld) { place = pages.settledPage % titles.size; if (!isHeld && titles.size > 1) { delay(TURN_MS); if (m.isStill) pages.scrollToPage(pages.settledPage + 1) else pages.animateScrollToPage(pages.settledPage + 1) } }
         Box(Modifier.fillMaxWidth().height(height)) {
-            HorizontalPager(pages) { i -> val title = titles[i % titles.size]; Box(Modifier.fillMaxSize()) { HeroPicture(title); Slide(app, server, title, navigator, Modifier) } }
+            HorizontalPager(pages) { i -> val title = titles[i % titles.size]; Box(Modifier.fillMaxSize()) { HeroPicture(title); Slide(app, server, title, navigator) } }
             Dots(titles.size, pages.currentPage % titles.size, Modifier.align(Alignment.BottomCenter))
         }
     }
@@ -253,8 +248,10 @@ private fun Dots(count: Int, chosen: Int, modifier: Modifier) {
 
 /** What stands on a picture at the top: the name, a line of facts and the buttons. */
 @Composable
-private fun BoxScope.Slide(app: TribuneApp, server: MediaServer, title: Title, navigator: Navigator, keys: Modifier) {
+private fun BoxScope.Slide(app: TribuneApp, server: MediaServer, title: Title, navigator: Navigator, onTurn: (Int) -> Unit = {}) {
     val m = LocalMetrics.current
+    // Beyond the last button is the next title, before the first the one before.
+    fun turns(key: Key, by: Int) = Modifier.onKeyEvent { event -> (m.isTv && event.key == key).also { if (it && event.type == KeyEventType.KeyDown) onTurn(by) } }
     if (m.isPhone) Artwork(title.backdrop ?: title.poster, 480.dp, "", Modifier.fillMaxSize().shadeBottom(Color.Black, from = 0.3f))
     val kind = when (title.kind) { Kind.MOVIE -> stringResource(R.string.kind_film); Kind.SERIES, Kind.EPISODE -> stringResource(R.string.kind_series); else -> null }
     Column(
@@ -263,12 +260,12 @@ private fun BoxScope.Slide(app: TribuneApp, server: MediaServer, title: Title, n
     ) {
         TitleName(title)
         Text(heroFacts(title, kind), style = Type.detail, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Row((if (m.isPhone) Modifier.fillMaxWidth() else Modifier).then(keys), Arrangement.spacedBy(10.dp)) {
+        Row(if (m.isPhone) Modifier.fillMaxWidth() else Modifier, Arrangement.spacedBy(10.dp)) {
             val size = if (m.isPhone) Modifier.weight(1f) else Modifier
-            ActionButton(stringResource(if (title.positionMs > 0) R.string.resume else R.string.watch), { navigator.open(Page.Play(title.id)) }, size.remembersFocus("featured:play", first = true), Icons.play, main = true)
+            ActionButton(stringResource(if (title.positionMs > 0) R.string.resume else R.string.watch), { navigator.open(Page.Play(title.id)) }, size.then(turns(Key.DirectionLeft, -1)).remembersFocus("featured:play", first = true), Icons.play, main = true)
             ListButton(app, server, title, size.remembersFocus("featured:favorite"))
             // On a phone the whole card opens the page.
-            if (!m.isPhone) ActionButton(stringResource(R.string.details), { navigator.open(Page.Detail(title.id)) }, size.remembersFocus("featured:details"), Icons.info)
+            if (!m.isPhone) ActionButton(stringResource(R.string.details), { navigator.open(Page.Detail(title.id)) }, size.then(turns(Key.DirectionRight, 1)).remembersFocus("featured:details"), Icons.info)
         }
     }
 }

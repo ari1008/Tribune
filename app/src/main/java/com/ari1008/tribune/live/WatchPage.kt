@@ -222,7 +222,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
             }
         }
         // Over the buttons below, which leave it the middle.
-        if (playback.failed && !picking && !small.isOpen) Message(stringResource(R.string.live_failed), Modifier.padding(bottom = 60.dp), stringResource(R.string.retry), playback::retry)
+        if (playback.failed && !picking && !small.isOpen) Message(stringResource(R.string.live_failed), Modifier.padding(bottom = 60.dp), stringResource(R.string.retry), onAction = playback::retry)
         if (qualities) SheetFrame(stringResource(R.string.live_quality), picked.title, { qualities = false }) { first ->
             copies.forEachIndexed { i, copy ->
                 val isHere = copy.id == channel.id

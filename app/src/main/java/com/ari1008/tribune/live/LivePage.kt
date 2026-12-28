@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.live
 
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.FocusRequester
 import com.ari1008.tribune.ui.MainHeader
@@ -261,7 +262,7 @@ private fun LiveContent(app: TribuneApp, live: LiveTv, state: LiveState, navigat
         Notice(state)
         when {
             m.isPhone && shown == MY_CHANNELS -> LiveHome(app, live, state, navigator, { held = it }, { group = it })
-            channels.isEmpty() -> if (shown == MY_CHANNELS) Message(stringResource(R.string.no_favorites), action = stringResource(R.string.live_every)) { group = EVERY_CHANNEL }
+            channels.isEmpty() -> if (shown == MY_CHANNELS) Message(stringResource(R.string.no_favorites_hint), action = stringResource(R.string.live_every), icon = null) { group = EVERY_CHANNEL }
                 else if (shown == ON_NOW && live.onNow.isEmpty() && state.reading != null) Waiting() else Message(stringResource(R.string.live_no_channel))
             m.isPhone -> ChannelList(live, state, channels, shown, null, Modifier.fillMaxSize(), {}, { held = it }, watch)
             else -> {
@@ -436,10 +437,12 @@ private fun Preview(app: TribuneApp, live: LiveTv, state: LiveState, channel: Ch
     val starred = channel.id in state.favorites
     LazyColumn(modifier.navigationBarsPadding(), rememberLazyListState(), PaddingValues(start = 20.dp, end = m.margin, top = 10.dp, bottom = 20.dp)) {
         item("now") {
-            Box(Modifier.fillMaxWidth().aspectRatio(if (m.isTv) 2.6f else 16f / 9f).clip(RoundedCornerShape(16.dp)).background(Palette.surface)) {
+            // The buttons below stay in sight on a tablet held sideways.
+            val tall = LocalConfiguration.current.screenHeightDp.dp * 0.42f
+            BoxWithConstraints { Box(Modifier.fillMaxWidth().height(if (m.isTv) maxWidth / 2.6f else minOf(maxWidth * 9 / 16, tall)).clip(RoundedCornerShape(16.dp)).background(Palette.surface)) {
                 if (on?.picture != null) WebPicture(on.picture, Modifier.fillMaxSize()) else Logo(channel, on?.progress(now), 84.dp, Modifier.align(Alignment.Center))
                 LiveBadge(Modifier.align(Alignment.TopStart).padding(12.dp))
-            }
+            } }
         }
         item("words") {
             Column(Modifier.padding(top = if (m.isTv) 10.dp else 16.dp), Arrangement.spacedBy(if (m.isTv) 6.dp else 10.dp)) {

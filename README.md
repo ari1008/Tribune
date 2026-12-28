@@ -3,6 +3,8 @@
 Une seule application pour les smartphones, les tablettes et Android TV, à partir d'Android 7.
 
 - **Films et séries** depuis ton serveur Emby (4.8.11 ou plus récent), Jellyfin, Plex ou Silo : accueil, bibliothèques, recherche, fiches, lecture avec reprise, choix du son et des sous-titres.
+- **La même interface** que sur iPhone, iPad et Apple TV : mêmes onglets, mêmes boutons, mêmes mots. L'ordre des rangées de l'accueil se choisit, et chaque plateforme de streaming a sa tuile, avec le logo donné par TMDB si tu as mis ta clé.
+- **Vitesse et qualité** se changent pendant un film.
 - **Connexion** par l'adresse du serveur, Emby Connect, Quick Connect (Jellyfin et Silo) ou un code sur plex.tv, avec le choix de la personne et du serveur.
 - **Plusieurs serveurs en une seule bibliothèque**, de n'importe quelle sorte : chaque film et chaque série une seule fois, avec le nom des serveurs qui l'ont et le choix de celui qui le lit. Les titres sont réunis par leur numéro TMDB, IMDb ou TVDB, jamais par leur nom. Une série dont les saisons sont réparties entre deux serveurs se regarde à la suite. Rien n'est copié d'un serveur à l'autre, et la reprise va au serveur qui lit. Un serveur éteint ou lent n'empêche pas de voir les autres.
 - **Lien de demande par serveur** : un serveur dont le propriétaire prend les demandes sur Discord ou une page web a son bouton, et sur une télé un code à scanner.
