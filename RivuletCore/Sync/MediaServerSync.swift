@@ -39,18 +39,20 @@ extension SyncedAccountKind {
         SyncedAccountKind(
             kind: "emby", updatesInPlace: false,
             export: {
-                // The user the server was signed in with, wherever a switch has put them.
-                guard let vault = EmbySession.vaultCredential else { return [] }
-                return [AccountExport(id: vault.account.providerID, kind: "emby", identity: nil,
-                                      body: SyncBodies.encode(MediaServerSyncBody(account: vault.account, token: vault.token)))]
+                // One entry per server: the user it was signed in with, wherever a switch has put them. An older version
+                // with a server of its own refuses the others' and leaves them in the vault.
+                EmbySession.accounts.compactMap { EmbySession.vaultCredential(on: $0.providerID) }.map { vault in
+                    AccountExport(id: vault.account.providerID, kind: "emby", identity: nil,
+                                  body: SyncBodies.encode(MediaServerSyncBody(account: vault.account, token: vault.token)))
+                }
             },
             adopt: { entry in
                 guard let body = SyncBodies.decode(MediaServerSyncBody<EmbySession.Account>.self, entry.body) else { return .refused }
                 return await EmbySession.adopt(account: body.account, token: body.token)
             },
             remove: { entry in
-                guard EmbySession.account?.providerID == entry.id else { return }
-                await EmbySession.signOut(scope: .syncedRemoval)
+                guard EmbySession.account(on: entry.id) != nil else { return }
+                await EmbySession.signOut(on: entry.id, scope: .syncedRemoval)
             })
     }
 }

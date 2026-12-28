@@ -19,6 +19,9 @@ struct IOSServerSignInView: View {
     /// Bumped after a sign-in or sign-out, so the page re-reads the stored account.
     @State private var revision = 0
     @State private var confirmingSignOut = false
+    @State private var requestLink = ""
+    @State private var linkFailure = false
+    @Environment(\.dismiss) private var dismiss
 
     private var name: String { server.kind.displayName }
 
@@ -31,6 +34,7 @@ struct IOSServerSignInView: View {
                     LabeledContent("Server", value: account.name)
                 }
                 usersSection
+                if server.allowsSeveral { requestLinkSection(account.providerID) }
                 Section {
                     Button("Sign Out", role: .destructive) { confirmingSignOut = true }
                         .confirmationDialog("Sign out of \(name)?", isPresented: $confirmingSignOut, titleVisibility: .visible) {
@@ -63,6 +67,11 @@ struct IOSServerSignInView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(verbatim: switchFailure ?? "")
+        }
+        .alert("That isn't a link.", isPresented: $linkFailure) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("Paste the whole address, for example https://discord.gg/ and what follows.")
         }
         .alert(quickConnectCode ?? "", isPresented: Binding(get: { quickConnectCode != nil },
                                                              set: { if !$0 { quickConnectCode = nil } })) {
@@ -116,11 +125,34 @@ struct IOSServerSignInView: View {
         }
     }
 
+    private func requestLinkSection(_ id: String) -> some View {
+        Section {
+            IOSFormField("Link", text: $requestLink, prompt: "None", kind: .url)
+                .onSubmit { saveRequestLink(id) }
+                .onAppear { requestLink = RequestLinks.shared.link(for: id)?.absoluteString ?? "" }
+                .onDisappear { RequestLinks.shared.set(requestLink, for: id) }
+        } header: {
+            Text("Requests")
+        } footer: {
+            Text("If this server's owner takes requests on Discord or on a web page, paste the link here. A button then opens it from Requests, with the title ready to paste.")
+        }
+    }
+
+    private func saveRequestLink(_ id: String) {
+        if !RequestLinks.shared.set(requestLink, for: id) { linkFailure = true }
+    }
+
+    /// A page of one server among several has nothing left to show once its server came or went.
+    private func accountChanged() {
+        revision += 1
+        if server.allowsSeveral { dismiss() }
+    }
+
     @ViewBuilder private var signInSections: some View {
         if let onlineAccount = server.onlineAccount {
             Section {
                 NavigationLink("Sign in with \(onlineAccount.name)") {
-                    IOSOnlineAccountSignInView(account: onlineAccount) { revision += 1 }
+                    IOSOnlineAccountSignInView(account: onlineAccount) { accountChanged() }
                 }
             } footer: {
                 Text("Use your \(onlineAccount.name) email and password. Your servers are found for you.")
@@ -164,7 +196,7 @@ struct IOSServerSignInView: View {
     private func signOut(_ scope: SignOutScope?) {
         Task {
             await server.signOut(scope)
-            revision += 1
+            accountChanged()
         }
     }
 
@@ -182,7 +214,7 @@ struct IOSServerSignInView: View {
             do {
                 try await server.signIn(url, user, password)
                 password = ""
-                revision += 1
+                accountChanged()
             } catch {
                 failure = server.failureMessage(error)
             }

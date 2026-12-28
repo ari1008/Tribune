@@ -37,7 +37,7 @@ final class EmbyLiveTVTests: XCTestCase {
             UserDefaults.standard.removeObject(forKey: hiddenKey)
         }
         UserDefaults.standard.set(savedSources, forKey: sourcesKey)
-        EmbyLiveTVProvider.hiddenSource = nil
+        EmbyLiveTVProvider.hiddenSources = []
         LiveTVDataStore.shared.setServerSource(nil, of: .emby)
         XCTAssertEqual(server.headerProblems, [])
         try await super.tearDown()
@@ -105,10 +105,10 @@ final class EmbyLiveTVTests: XCTestCase {
 
     func test_sync_emptyChannels_installsNothing_andAsksWithTheUser() async {
         server.respond("/LiveTv/Channels", body: emptyEnvelope)
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
 
         XCTAssertFalse(LiveTVDataStore.shared.hasSource(id: sourceID), "no ghost source on a free server")
-        XCTAssertNil(EmbyLiveTVProvider.hiddenSource)
+        XCTAssertTrue(EmbyLiveTVProvider.hiddenSources.isEmpty)
         XCTAssertEqual(server.requests.map { $0.url!.path }, ["/LiveTv/Channels"], "LiveTv/Info is not the gate")
         let asked = query(server.requests[0].url!)
         XCTAssertEqual(asked["UserId"], "u1")
@@ -117,81 +117,81 @@ final class EmbyLiveTVTests: XCTestCase {
 
     func test_sync_withChannels_installsTheSource() async {
         server.respond("/LiveTv/Channels", body: channels_unverified)
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
 
         XCTAssertTrue(LiveTVDataStore.shared.hasSource(id: sourceID))
         XCTAssertEqual(LiveTVDataStore.shared.sources.first { $0.id == sourceID }?.sourceType, .emby)
-        XCTAssertNil(EmbyLiveTVProvider.hiddenSource)
+        XCTAssertTrue(EmbyLiveTVProvider.hiddenSources.isEmpty)
     }
 
     func test_sync_aLaterEmptyAnswerRemovesTheSource() async {
         server.respond("/LiveTv/Channels", replies: [
             .init(body: channels_unverified), .init(body: emptyEnvelope)])
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
         XCTAssertTrue(LiveTVDataStore.shared.hasSource(id: sourceID))
 
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
         XCTAssertFalse(LiveTVDataStore.shared.hasSource(id: sourceID), "the licence lapsed or the tuner went")
     }
 
     func test_sync_aFailedCheckChangesNothing() async {
         server.respond("/LiveTv/Channels", replies: [
             .init(body: channels_unverified), .init(status: 500, body: "boom", contentType: "text/plain")])
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
         XCTAssertTrue(LiveTVDataStore.shared.hasSource(id: sourceID))
     }
 
     func test_sync_aUserSwitch_dropsTheLastUsersSourceEvenWhenTheCheckFails() async {
         server.respond("/LiveTv/Channels", replies: [
             .init(body: channels_unverified), .init(status: 500, body: "boom", contentType: "text/plain")])
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
         XCTAssertTrue(LiveTVDataStore.shared.hasSource(id: sourceID))
 
         let kid = EmbyProvider(serverID: "srv", displayName: "Den", userID: "u2", policy: EmbySession.Policy(),
                                client: EmbyClient(baseURL: base, token: "kid", transport: server.transport))
-        await EmbyLiveTVProvider.sync(kid)?.value
+        await EmbyLiveTVProvider.sync([kid])?.value
 
         XCTAssertFalse(LiveTVDataStore.shared.hasSource(id: sourceID), "u1's channels and token do not carry to u2")
     }
 
     func test_sync_signedOut_removesTheSourceAndTheHiddenEntry() async {
         server.respond("/LiveTv/Channels", body: channels_unverified)
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
         XCTAssertTrue(LiveTVDataStore.shared.hasSource(id: sourceID))
 
-        XCTAssertNil(EmbyLiveTVProvider.sync(nil), "nothing to wait for")
+        XCTAssertNil(EmbyLiveTVProvider.sync([]), "nothing to wait for")
         XCTAssertFalse(LiveTVDataStore.shared.hasSource(id: sourceID))
-        XCTAssertNil(EmbyLiveTVProvider.hiddenSource)
+        XCTAssertTrue(EmbyLiveTVProvider.hiddenSources.isEmpty)
     }
 
     /// The seam's sign-out and restricted-profile path (`ServerDataStore.reload`) calls this with nil.
     func test_seam_syncLiveTV_installsAndRemoves() async throws {
         server.respond("/LiveTv/Channels", body: channels_unverified)
         let entry = try XCTUnwrap(OtherServerKind.entry(for: .emby))
-        entry.syncLiveTV(embyProvider())
+        entry.syncLiveTV([embyProvider()])
         for _ in 0..<100 where !LiveTVDataStore.shared.hasSource(id: sourceID) {
             try await Task.sleep(for: .milliseconds(20))
         }
         XCTAssertTrue(LiveTVDataStore.shared.hasSource(id: sourceID))
 
-        entry.syncLiveTV(nil)
+        entry.syncLiveTV([])
         XCTAssertFalse(LiveTVDataStore.shared.hasSource(id: sourceID))
     }
 
     func test_hidden_keepsTheSourceOutButListedAsOff_andShowingBringsItBack() async {
         server.respond("/LiveTv/Channels", body: channels_unverified)
         UserDefaults.standard.set(true, forKey: hiddenKey)
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
         XCTAssertFalse(LiveTVDataStore.shared.hasSource(id: sourceID))
-        XCTAssertEqual(EmbyLiveTVProvider.hiddenSource?.id, sourceID)
-        XCTAssertEqual(EmbyLiveTVProvider.hiddenSource?.sourceType, .emby)
-        XCTAssertEqual(EmbyLiveTVProvider.hiddenSource?.displayName, "Den Live TV")
+        XCTAssertEqual(EmbyLiveTVProvider.hiddenSources.first?.id, sourceID)
+        XCTAssertEqual(EmbyLiveTVProvider.hiddenSources.first?.sourceType, .emby)
+        XCTAssertEqual(EmbyLiveTVProvider.hiddenSources.first?.displayName, "Den Live TV")
 
         UserDefaults.standard.set(false, forKey: hiddenKey)
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
         XCTAssertTrue(LiveTVDataStore.shared.hasSource(id: sourceID))
-        XCTAssertNil(EmbyLiveTVProvider.hiddenSource)
+        XCTAssertTrue(EmbyLiveTVProvider.hiddenSources.isEmpty)
     }
 
     func test_hiddenKey_isItsOwn() {
@@ -201,7 +201,7 @@ final class EmbyLiveTVTests: XCTestCase {
 
     func test_serverSource_isNeverSaved() async throws {
         server.respond("/LiveTv/Channels", body: channels_unverified)
-        await EmbyLiveTVProvider.sync(embyProvider())?.value
+        await EmbyLiveTVProvider.sync([embyProvider()])?.value
         XCTAssertTrue(LiveTVDataStore.shared.hasSource(id: sourceID))
         await LiveTVDataStore.shared.removeSource(id: "unrelated")  // any removal rewrites the saved list
         let data = try XCTUnwrap(UserDefaults.standard.data(forKey: sourcesKey))
@@ -211,8 +211,8 @@ final class EmbyLiveTVTests: XCTestCase {
 
     func test_sync_signOutDuringTheProbe_installsNothing() async {
         server.respond("/LiveTv/Channels", body: channels_unverified)
-        let probe = EmbyLiveTVProvider.sync(embyProvider())
-        EmbyLiveTVProvider.sync(nil)
+        let probe = EmbyLiveTVProvider.sync([embyProvider()])
+        EmbyLiveTVProvider.sync([])
         await probe?.value
         XCTAssertFalse(LiveTVDataStore.shared.hasSource(id: sourceID))
     }

@@ -103,6 +103,12 @@ final class ViewerStore: ObservableObject {
     func setChildAge(_ age: Int?, of id: String) {
         guard isManager, id != Viewer.firstID, age == nil || first?.code != nil else { return }
         change(id) { $0.childAge = age }
+        // With several servers a child sees those they were given: at first, the one that was here first.
+        guard let child = viewers.first(where: { $0.id == id }), child.isChild else { return }
+        for kind in Set(servers.servers.map(\.kind)) {
+            let ofKind = servers.servers.filter { $0.kind == kind }
+            if ofKind.count > 1, let server = ofKind.first, ofKind.allSatisfy({ servers.user(of: child, on: $0) == nil }) { share(server, with: child) }
+        }
     }
 
     func setSeesLiveTV(_ sees: Bool, of id: String) {
@@ -110,23 +116,47 @@ final class ViewerStore: ObservableObject {
         change(id) { $0.watchesLiveTV = sees }
     }
 
-    /// Gives a person their own user on a server; nil shares the first person's.
-    func setServerUser(_ userID: String?, on kind: MediaProviderKind, of id: String) {
+    /// Gives a person their own user on a server; nil shares the first person's, or keeps the server from a child
+    /// when its kind has several. `serverID` names one of these.
+    func setServerUser(_ userID: String?, on kind: MediaProviderKind, server serverID: String? = nil, of id: String) {
+        guard let server = servers.server(kind, id: serverID) else { return }
         // From now on the user in place says who is here, so the first person keeps the one they have.
-        if isManager, let current = servers.activeUser(kind) {
-            change(Viewer.firstID) { $0.serverUsers = ($0.serverUsers ?? [:]).merging([kind.rawValue: current]) { $1 } }
+        if isManager, let current = servers.activeUser(on: server) {
+            change(Viewer.firstID) { $0.serverUsers = servers.serverUsers(of: $0, with: current, on: server) }
         }
-        change(id) {
-            var users = $0.serverUsers ?? [:]
-            users[kind.rawValue] = userID
-            $0.serverUsers = users.isEmpty ? nil : users
-        }
+        change(id) { $0.serverUsers = servers.serverUsers(of: $0, with: userID, on: server) }
+    }
+
+    /// The user `viewer` has on a server; nil when they share the first person's, or when the server is kept from them.
+    func serverUser(of viewer: Viewer, on kind: MediaProviderKind, server serverID: String? = nil) -> String? {
+        servers.server(kind, id: serverID).flatMap { servers.user(of: viewer, on: $0) }
     }
 
     /// The person here picked another user in a server's own page: that user is theirs from now on.
-    func serverUserChosen(_ userID: String, on kind: MediaProviderKind) {
-        guard active?.serverUsers?[kind.rawValue] != nil else { return }
-        change(activeID) { $0.serverUsers?[kind.rawValue] = userID }
+    func serverUserChosen(_ userID: String, on kind: MediaProviderKind, server serverID: String? = nil) {
+        guard let server = servers.server(kind, id: serverID), let active, servers.user(of: active, on: server) != nil else { return }
+        change(activeID) { $0.serverUsers = servers.serverUsers(of: $0, with: userID, on: server) }
+    }
+
+    // MARK: Several servers of a kind
+
+    /// The servers the child here was not given.
+    var withheldServers: Set<String> { active.map(servers.withheld) ?? [] }
+
+    /// A server was signed in beside the `known` ones. The children had these without being asked: now that each server
+    /// is given by name, they keep them, and not the new one.
+    func serverAdded(_ id: String, beside known: [String]) {
+        for child in viewers where child.isChild {
+            for server in servers.servers where server.id.map(known.contains) ?? false && servers.user(of: child, on: server) == nil {
+                share(server, with: child)
+            }
+        }
+    }
+
+    /// Gives `viewer` the first person's user on `server`, by name.
+    private func share(_ server: ViewerServers.Server, with viewer: Viewer) {
+        guard server.id != nil, let user = first.flatMap({ servers.user(of: $0, on: server) }) ?? servers.activeUser(on: server) else { return }
+        change(viewer.id) { $0.serverUsers = servers.serverUsers(of: $0, with: user, on: server) }
     }
 
     private func change(_ id: String, _ edit: (inout Viewer) -> Void) {
@@ -205,7 +235,8 @@ final class ViewerStore: ObservableObject {
         viewers = Self.load(defaults)
         if active == nil {
             use(Viewer.firstID)
-        } else if active?.childAge != before?.childAge || active?.watchesLiveTV != before?.watchesLiveTV {
+        } else if active?.childAge != before?.childAge || active?.watchesLiveTV != before?.watchesLiveTV
+                    || childAge != nil && active?.serverUsers != before?.serverUsers {
             switched(active?.suffix)
         }
     }

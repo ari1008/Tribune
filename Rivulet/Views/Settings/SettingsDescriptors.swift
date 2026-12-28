@@ -35,6 +35,7 @@ enum SettingsDescriptorStore {
         // so they cannot have their own entry. Fall back on the row KIND, which
         // is what the panel wants to explain anyway.
         if id.hasPrefix("homeRow_") { return descriptors["homeRowItem"] }
+        if id.hasPrefix("embyServer_") { return descriptors["embyServerInfo"] }
         if id.hasPrefix("embyConnectServer_") { return descriptors["embyConnectServer"] }
         if id.hasPrefix("embyUser_") || id.hasPrefix("jellyfinUser_") || id.hasPrefix("siloUser_") { return descriptors["serverUserRow"] }
         if id.hasPrefix("embyRemove_") || id.hasPrefix("jellyfinRemove_") || id.hasPrefix("siloRemove_") { return descriptors["serverUserRemoveRow"] }
@@ -554,6 +555,22 @@ enum SettingsDescriptorStore {
         "tmdbRemove": SettingDescriptor(
             icon: "trash",
             description: "Remove your key from this Apple TV."
+        ),
+        "embyAddServer": SettingDescriptor(
+            icon: "plus",
+            description: "Use a second \(embyName) server too. A title both have shows once."
+        ),
+        "embyPreferred": SettingDescriptor(
+            icon: "play.square.stack",
+            description: "When several servers have a title, play it from this one first."
+        ),
+        "embyRequestLink": SettingDescriptor(
+            icon: "bubble.left.and.text.bubble.right",
+            description: "Where this server's owner takes requests, such as Discord. Requests then shows a code to scan."
+        ),
+        "manageServer": SettingDescriptor(
+            icon: "server.rack",
+            description: "The server this page is about. Select to see the next one."
         ),
         "embyServerInfo": SettingDescriptor(
             icon: "server.rack",

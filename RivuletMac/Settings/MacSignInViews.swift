@@ -419,8 +419,14 @@ struct MacServerSignInSheet: View {
     private func signOut(_ scope: SignOutScope?) {
         Task {
             await server.signOut(scope)
-            revision += 1
+            accountChanged()
         }
+    }
+
+    /// The sheet of one server among several has nothing left to show once its server came or went.
+    private func accountChanged() {
+        revision += 1
+        if server.allowsSeveral { dismiss() }
     }
 
     private var serverURL: URL? { URL(string: sanitizeURL(address)) }
@@ -437,7 +443,7 @@ struct MacServerSignInSheet: View {
             do {
                 try await server.signIn(url, user, password)
                 password = ""
-                revision += 1
+                accountChanged()
             } catch {
                 failure = server.failureMessage(error)
             }

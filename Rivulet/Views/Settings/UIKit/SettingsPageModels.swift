@@ -874,12 +874,8 @@ enum SettingsContent {
                 id: "jellyfinServer", title: "Jellyfin Server",
                 kind: .navigationAction(.jellyfin,
                                         value: { JellyfinSession.jellyfin.account?.serverName ?? "" },
-                                        prepare: { addSourceDraft = AddSourceDraft() })),
-            SettingsRowItem(
-                id: "embyServer", title: "Emby Server",
-                kind: .navigationAction(.emby,
-                                        value: { EmbySession.account?.serverName ?? "" },
-                                        prepare: { addSourceDraft = AddSourceDraft() })),
+                                        prepare: { addSourceDraft = AddSourceDraft() }))
+        ] + embyServerRows + [
             SettingsRowItem(
                 id: "siloServer", title: "\(MediaProviderKind.silo.displayName) Server",
                 kind: .navigationAction(.silo,
@@ -1401,7 +1397,7 @@ enum SettingsContent {
             showWatchTogether: PlexAuthManager.shared.hasCredentials || ServerDataStore.shared.isSignedIn,
             playlistServers: PlaylistServer.current(PlaylistAvailability.shared.providerIDs),
             pages: SidebarPage.offered(hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty,
-                                       hasSeerr: SeerrSession.shared.isOffered,
+                                       hasSeerr: RequestLinks.isRequestingOffered,
                                        hasLibraries: !DeviceCatalog.shared.collectionLibraries.isEmpty))
         let byKey = Dictionary(rows.map { ($0.key, $0) }, uniquingKeysWith: { first, _ in first })
         return SidebarArrangement.arrange(rows.map(\.key), order: LibrarySettingsManager.shared.libraryOrder)
@@ -1590,7 +1586,7 @@ enum SettingsContent {
 
     private static var iptv: [SettingsRowItem] {
         let ds = LiveTVDataStore.shared
-        let hiddenSources = ds.hiddenPlexSources + [JellyfinLiveTVProvider.hiddenSource, EmbyLiveTVProvider.hiddenSource].compactMap { $0 }
+        let hiddenSources = ds.hiddenPlexSources + [JellyfinLiveTVProvider.hiddenSource].compactMap { $0 } + EmbyLiveTVProvider.hiddenSources
         let hidden = Set(hiddenSources.map(\.id))
         // The first person has the home's sources here, the others their own.
         var rows: [SettingsRowItem] = (ds.sources + hiddenSources).filter { ds.isManagedHere($0.id) }.sorted { $0.displayName < $1.displayName }.map { source in
@@ -1676,7 +1672,7 @@ enum SettingsContent {
         }
         let serverToggle: (row: SettingsRowItem, isHidden: Bool)? = switch source.sourceType {
         case .jellyfin: (jellyfinLiveTVToggle(id: "src_showInLiveTV"), JellyfinLiveTVProvider.hiddenSource != nil)
-        case .emby: (embyLiveTVToggle(id: "src_showInLiveTV"), EmbyLiveTVProvider.hiddenSource != nil)
+        case .emby: (embyLiveTVToggle(id: "src_showInLiveTV"), EmbyLiveTVProvider.hiddenSources.contains { $0.id == source.id })
         default: nil
         }
         if let serverToggle, serverToggle.isHidden { return [serverToggle.row] }

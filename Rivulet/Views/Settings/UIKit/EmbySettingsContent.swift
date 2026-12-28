@@ -19,15 +19,58 @@ extension SettingsContent {
 
     private static var embyName: String { MediaProviderKind.emby.displayName }
 
+    /// Which server the Emby pages are about.
+    enum OpenedEmby: Equatable {
+        /// The first one, or the form that signs in to it.
+        case first
+        case server(String)
+        /// The form that adds one more.
+        case another
+    }
+    static var openedEmby = OpenedEmby.first
+
+    private static var openedEmbyAccount: EmbySession.Account? {
+        switch openedEmby {
+        case .first: EmbySession.account
+        case .server(let id): EmbySession.account(on: id)
+        case .another: nil
+        }
+    }
+
+    /// Settings > Servers: a row per signed-in Emby server, then what is asked once there is one.
+    static var embyServerRows: [SettingsRowItem] {
+        let accounts = EmbySession.accounts
+        func row(_ id: String, _ title: String.LocalizationValue, _ opened: OpenedEmby, value: @escaping () -> String) -> SettingsRowItem {
+            SettingsRowItem(id: id, title: title, kind: .navigationAction(.emby, value: value, prepare: {
+                openedEmby = opened
+                addSourceDraft = AddSourceDraft()
+            }))
+        }
+        let first = row("embyServer", "Emby Server", .first, value: { EmbySession.account?.serverName ?? "" })
+        guard !accounts.isEmpty else { return [first] }
+        return [first] + accounts.dropFirst().map { account in
+            row("embyServer_\(account.providerID)", "Emby Server", .server(account.providerID), value: { account.serverName })
+        } + [row("embyAddServer", "Add Another \(embyName) Server", .another, value: { "" })] + (accounts.count < 2 ? [] : [
+            SettingsRowItem(id: "embyPreferred", title: "Play First From", kind: .cycle(
+                value: { EmbySession.accountsInPreferredOrder.first?.serverName ?? "" },
+                next: {
+                    let ids = EmbySession.accounts.map(\.providerID)
+                    let current = EmbySession.accountsInPreferredOrder.first.flatMap { ids.firstIndex(of: $0.providerID) } ?? 0
+                    OtherServerKind.preferEmbyServer(ids[(current + 1) % ids.count])
+                }))
+        ])
+    }
+
     static var emby: [SettingsRowItem] {
-        if let account = EmbySession.account {
-            let hasLiveTV = EmbyLiveTVProvider.hiddenSource != nil
-                || LiveTVDataStore.shared.sources.contains { $0.sourceType == .emby }
+        if let account = openedEmbyAccount {
+            let hasLiveTV = EmbyLiveTVProvider.hiddenSources.contains { $0.id == account.providerID }
+                || LiveTVDataStore.shared.sources.contains { $0.id == account.providerID }
             return [
                 SettingsRowItem(id: "embyServerInfo", title: "Server",
                                 kind: .info(value: { account.serverName }))
             ] + (hasLiveTV ? [embyLiveTVToggle(id: "embyLiveTV")] : []) + [
             ] + embyUserRows(active: account) + [
+                embyRequestLinkRow(account.providerID),
                 SettingsRowItem(id: "embyRefresh", title: "Refresh",
                                 kind: .action(destructive: false, handler: { vc in
                     let page = vc as? SettingsPageViewController
@@ -43,9 +86,11 @@ extension SettingsContent {
                                 kind: .action(destructive: true, handler: { vc in
                     func signOut(_ scope: SignOutScope?) {
                         Task { @MainActor in
-                            await EmbySession.signOut(scope: scope)
+                            await EmbySession.signOut(on: account.providerID, scope: scope)
                             addSourceDraft = AddSourceDraft()
-                            (vc as? SettingsPageViewController)?.reloadRows()
+                            let page = vc as? SettingsPageViewController
+                            // With others left there is no form to show in its place.
+                            if EmbySession.account == nil { openedEmby = .first; page?.reloadRows() } else { page?.onPop?() }
                         }
                     }
                     if CloudSync.shared.isSynced(accountID: account.providerID) {
@@ -71,18 +116,27 @@ extension SettingsContent {
         ]
     }
 
+    /// Where this server's owner takes requests, when it is not Seerr.
+    private static func embyRequestLinkRow(_ server: String) -> SettingsRowItem {
+        SettingsRowItem(id: "embyRequestLink", title: "Request Link", kind: .textEntry(
+            value: { RequestLinks.shared.link(for: server)?.absoluteString ?? "" }, placeholder: String(localized: "None"),
+            hint: String(localized: "The Discord invitation or web page where this server's owner takes requests, or nothing to remove it."),
+            suggestions: [], keyboardType: .URL) { RequestLinks.shared.set($0, for: server) })
+    }
+
     /// One row per signed-in user, the active one checked, when there is more than one;
     /// then Add User, and Remove User once there is someone to remove.
     private static func embyUserRows(active: EmbySession.Account) -> [SettingsRowItem] {
-        let users = EmbySession.users
+        let server = active.providerID
+        let users = EmbySession.users(on: server)
         let userRows: [SettingsRowItem] = users.count > 1
             ? users.sorted { $0.userName.localizedStandardCompare($1.userName) == .orderedAscending }.map { user in
                 SettingsRowItem(id: "embyUser_\(user.userID)", verbatim: user.userName, kind: .selectable(
-                    isSelected: { EmbySession.account?.userID == user.userID },
+                    isSelected: { EmbySession.account(on: server)?.userID == user.userID },
                     value: { nil },
                     handler: { vc in
                         Task { @MainActor in
-                            let result = await EmbySession.switchUser(to: user.userID)
+                            let result = await EmbySession.switchUser(to: user.userID, on: server)
                             let page = vc as? SettingsPageViewController
                             if let message = result.message(userName: user.userName) {
                                 fail(nil, page: page, title: ServerUserSwitchResult.failureTitle, message: message)
@@ -96,7 +150,7 @@ extension SettingsContent {
         return userRows + [
             SettingsRowItem(id: "embyAddUser", title: "Add User",
                             kind: .navigationAction(.embyAddUser, value: nil, prepare: { addSourceDraft = AddSourceDraft() }))
-        ] + (EmbySession.savedUsers.isEmpty ? [] : [
+        ] + (EmbySession.savedUsers(on: server).isEmpty ? [] : [
             SettingsRowItem(id: "embyRemoveUser", title: "Remove User", kind: .navigation(.embyRemoveUser))
         ])
     }
@@ -113,7 +167,7 @@ extension SettingsContent {
 
     /// Settings > Emby Server > Add User: another user of the same server, signed in beside the active one.
     static var embyAddUser: [SettingsRowItem] {
-        guard EmbySession.account != nil, let draft = addSourceDraft else { return [] }
+        guard openedEmbyAccount != nil, let draft = addSourceDraft else { return [] }
         return Array(embySteps(draft).dropFirst()).map(\.row) + [
             showPasswordRow(draft),
             SettingsRowItem(id: "embySignIn",
@@ -126,20 +180,21 @@ extension SettingsContent {
 
     /// Settings > Emby Server > Remove User: the users added beside the first one.
     static var embyRemoveUser: [SettingsRowItem] {
-        EmbySession.savedUsers.map { user in
+        guard let server = openedEmbyAccount?.providerID else { return [] }
+        return EmbySession.savedUsers(on: server).map { user in
             SettingsRowItem(id: "embyRemove_\(user.userID)", verbatim: user.userName,
                             kind: .action(destructive: true, handler: { vc in
                 Task { @MainActor in
-                    await EmbySession.removeUser(user.userID)
+                    await EmbySession.removeUser(user.userID, on: server)
                     let page = vc as? SettingsPageViewController
-                    if EmbySession.savedUsers.isEmpty { page?.onPop?() } else { reloadAfterServerLoad(page) }
+                    if EmbySession.savedUsers(on: server).isEmpty { page?.onPop?() } else { reloadAfterServerLoad(page) }
                 }
             }))
         }
     }
 
     private static func addEmbyUser(_ draft: AddSourceDraft, on vc: UIViewController) {
-        guard draft.status != .checking else { return }
+        guard draft.status != .checking, let server = openedEmbyAccount?.providerID else { return }
         let page = vc as? SettingsPageViewController
         let username = draft.username.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !username.isEmpty else {
@@ -151,7 +206,7 @@ extension SettingsContent {
         page?.reloadRows()
         Task { @MainActor in
             do {
-                try await EmbySession.addUser(username: username, password: draft.password)
+                try await EmbySession.addUser(username: username, password: draft.password, on: server)
                 finish(page, draft: draft)
             } catch {
                 fail(draft, page: page, title: String(localized: "Couldn't Sign In"), message: EmbySession.failureMessage(for: error))

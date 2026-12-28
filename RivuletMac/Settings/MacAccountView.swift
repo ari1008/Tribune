@@ -90,9 +90,18 @@ struct MacAccountView: View {
     private var serversSection: some View {
         Section("Servers") {
             let _ = serverRevision
-            ForEach(OtherServerKind.all, id: \.kind) { server in
+            ForEach(OtherServerKind.all) { server in
                 LabeledContent("\(server.kind.displayName) Server") {
                     Button(server.account()?.name ?? String(localized: "Sign In…")) { signInServer = server }
+                }
+            }
+            if let another = OtherServerKind.another {
+                Button("Add Another \(another.kind.displayName) Server") { signInServer = another }
+            }
+            if EmbySession.accounts.count > 1 {
+                Picker("Play First From", selection: Binding(get: { EmbySession.preferredServer ?? EmbySession.account?.providerID },
+                                                             set: { OtherServerKind.preferEmbyServer($0) })) {
+                    ForEach(EmbySession.accounts, id: \.providerID) { Text(verbatim: $0.serverName).tag(Optional($0.providerID)) }
                 }
             }
         }
@@ -114,10 +123,6 @@ struct MacAccountView: View {
             .padding(.vertical, 8)
         }
     }
-}
-
-extension OtherServerKind: Identifiable {
-    var id: String { kind.displayName }
 }
 
 /// Every server on the account; the ones checked show their content. A click turns one on or off.

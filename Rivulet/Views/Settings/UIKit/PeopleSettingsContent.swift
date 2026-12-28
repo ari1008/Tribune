@@ -67,13 +67,16 @@ extension SettingsContent {
                 get: { current()?.seesLiveTV ?? true }, set: { store.setSeesLiveTV($0, of: id) })),
         ]
         rows += OtherServerKind.all.filter { $0.account() != nil }.map { server in
-            let mine = { current()?.serverUsers?[server.kind.rawValue] }
-            return SettingsRowItem(id: "personUser_\(server.kind.rawValue)", title: "\(server.kind.displayName) User", kind: .cycle(
-                value: { server.users().first { $0.id == mine() }?.name ?? String(localized: "Same as \(store.first?.name ?? "")") },
+            let name = OtherServerKind.isOneOfSeveral(server) ? server.account()?.name ?? "" : server.kind.displayName
+            let mine = { current().flatMap { ServerUserChoice.current(on: server, for: $0, in: store) } }
+            let choices = { current().map { ServerUserChoice.all(on: server, for: $0, in: store) } ?? [] }
+            return SettingsRowItem(id: "personUser_\(server.id)", title: "\(name) User", kind: .cycle(
+                value: { choices().first { $0.userID == mine() }?.title ?? "" },
                 next: {
-                    let choices = [nil] + server.users().filter { !$0.isActive }.map { Optional($0.id) }
+                    let choices = choices().map(\.userID)
+                    guard !choices.isEmpty else { return }
                     let next = (choices.firstIndex(of: mine()) ?? -1) + 1
-                    store.setServerUser(choices[next % choices.count], on: server.kind, of: id)
+                    store.setServerUser(choices[next % choices.count], on: server.kind, server: server.serverID, of: id)
                 }))
         }
         rows.append(SettingsRowItem(id: "deletePerson", title: "Delete This Person", kind: .action(destructive: true) { vc in

@@ -134,7 +134,7 @@ final class ViewerStoreTests: XCTestCase {
         var password = "secret"
         init(_ users: [String]) { self.users = users; active = users[0] }
 
-        var servers: ViewerServers {
+        @MainActor var servers: ViewerServers {
             ViewerServers(servers: [.init(
                 kind: .emby,
                 users: { self.users.map { OtherServerKind.ServerUser(id: $0, name: $0, isActive: $0 == self.active) } },

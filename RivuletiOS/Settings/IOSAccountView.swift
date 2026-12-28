@@ -230,7 +230,7 @@ struct IOSAccountView: View {
     private var serversSection: some View {
         Section("Servers") {
             let _ = serverRevision
-            ForEach(OtherServerKind.all, id: \.kind) { server in
+            ForEach(OtherServerKind.all) { server in
                 NavigationLink {
                     IOSServerSignInView(server: server)
                 } label: {
@@ -239,6 +239,21 @@ struct IOSAccountView: View {
                     } label: {
                         Label("\(server.kind.displayName) Server", systemImage: "server.rack")
                     }
+                }
+            }
+            if let another = OtherServerKind.another {
+                NavigationLink {
+                    IOSServerSignInView(server: another)
+                } label: {
+                    Label("Add Another \(another.kind.displayName) Server", systemImage: "plus")
+                }
+            }
+            if EmbySession.accounts.count > 1 {
+                Picker(selection: Binding(get: { EmbySession.preferredServer ?? EmbySession.account?.providerID },
+                                          set: { OtherServerKind.preferEmbyServer($0) })) {
+                    ForEach(EmbySession.accounts, id: \.providerID) { Text(verbatim: $0.serverName).tag(Optional($0.providerID)) }
+                } label: {
+                    Label("Play First From", systemImage: "play.square.stack")
                 }
             }
         }

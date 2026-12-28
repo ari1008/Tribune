@@ -5,7 +5,7 @@
 //  EmbyLiveTVProvider.swift
 //  Rivulet
 //
-//  The signed-in Emby server's Live TV as a Live TV source. It comes and goes
+//  A signed-in Emby server's Live TV as a Live TV source. It comes and goes
 //  with the sign-in (`sync`), never through an add-source step, and is never
 //  saved. NOT MEASURED against a licensed server: Live TV needs Emby Premiere,
 //  and the free test server answers every read with an empty 200, so only the
@@ -35,70 +35,76 @@ actor EmbyLiveTVProvider: LiveTVProvider {
 
     // MARK: - Automatic source
 
-    /// Set when the user hid the server's Live TV.
+    /// Set when the user hid the servers' Live TV: one choice for every Emby server.
     static let hiddenKey = "liveTVHideEmby"
-    /// The server's Live TV while hidden, so Settings can list it as Off.
-    @MainActor static var hiddenSource: LiveTVDataStore.LiveTVSourceInfo?
+    /// Each server's Live TV while hidden, so Settings can list it as Off.
+    @MainActor static var hiddenSources: [LiveTVDataStore.LiveTVSourceInfo] = []
     /// Each sync supersedes the last, so a probe still in flight at sign-out cannot install a source.
     @MainActor private static var syncTask: Task<Void, Never>?
-    /// The user the installed source belongs to: a user switch keeps the source id, not the channels or token.
-    @MainActor private static var sourceUserID: String?
+    /// The user each installed source belongs to: a user switch keeps the source id, not the channels or token.
+    @MainActor private static var sourceUserIDs: [String: String] = [:]
 
-    /// Shows or hides the signed-in server's Live TV; the task ends once the source is found again.
+    /// Shows or hides the signed-in servers' Live TV; the task ends once their sources are found again.
     @MainActor
     static func setHidden(_ hide: Bool) -> Task<Void, Never>? {
         UserDefaults.standard.set(hide, forKey: hiddenKey)
-        let id = EmbySession.account?.providerID
-        return sync(MediaProviderRegistry.shared.signedInSecondaryProviders.first { $0.id == id } as? EmbyProvider)
+        return sync(MediaProviderRegistry.shared.signedInSecondaryProviders.compactMap { $0 as? EmbyProvider })
     }
 
-    /// Adds the server's Live TV only when it lists a channel: a free server answers every read
+    /// Adds a server's Live TV only when it lists a channel: a free server answers every read
     /// with an empty 200, and `LiveTv/Info.IsEnabled` is true without a licence. A failed check changes nothing.
     @MainActor @discardableResult
-    static func sync(_ provider: EmbyProvider?) -> Task<Void, Never>? {
+    static func sync(_ providers: [EmbyProvider]) -> Task<Void, Never>? {
         let store = LiveTVDataStore.shared
         syncTask?.cancel()
-        guard let provider else {
-            hiddenSource = nil
-            sourceUserID = nil
-            store.setServerSource(nil, of: .emby)
-            return nil
-        }
-        if sourceUserID != provider.userID {
-            sourceUserID = nil
-            store.setServerSource(nil, of: .emby)
+        let ids = Set(providers.map(\.id))
+        hiddenSources.removeAll { !ids.contains($0.id) }
+        sourceUserIDs = sourceUserIDs.filter { ids.contains($0.key) }
+        store.keepServerSources(ids, of: .emby)
+        guard !providers.isEmpty else { return nil }
+        for provider in providers where sourceUserIDs[provider.id] != provider.userID {
+            sourceUserIDs[provider.id] = nil
+            store.setServerSource(nil, of: .emby, id: provider.id)
         }
         let task = Task { @MainActor in
-            let probe: EmbyLiveQuery<EmbyLiveChannel>
-            do {
-                probe = try await provider.client.get("LiveTv/Channels", [
-                    URLQueryItem(name: "UserId", value: provider.userID),
-                    URLQueryItem(name: "Limit", value: "1")
-                ])
-            } catch {
-                return
-            }
-            guard !Task.isCancelled else { return }
-            guard !(probe.items ?? []).isEmpty else {
-                hiddenSource = nil
-                store.setServerSource(nil, of: .emby)
-                return
-            }
-            guard !UserDefaults.standard.bool(forKey: hiddenKey) else {
-                hiddenSource = LiveTVDataStore.LiveTVSourceInfo(
-                    id: provider.id, sourceType: .emby, displayName: String(localized: "\(provider.displayName) Live TV"),
-                    channelCount: 0, isConnected: false, lastSync: nil)
-                store.setServerSource(nil, of: .emby)
-                return
-            }
-            hiddenSource = nil
-            if !store.hasSource(id: provider.id) {
-                store.setServerSource(EmbyLiveTVProvider(provider: provider), of: .emby)
-                sourceUserID = provider.userID
+            // Side by side: a server that is down must not hold the others' channels.
+            await withTaskGroup(of: Void.self) { group in
+                for provider in providers { group.addTask { await probe(provider) } }
             }
         }
         syncTask = task
         return task
+    }
+
+    @MainActor
+    private static func probe(_ provider: EmbyProvider) async {
+        let store = LiveTVDataStore.shared
+        let found: EmbyLiveQuery<EmbyLiveChannel>
+        do {
+            found = try await provider.client.get("LiveTv/Channels", [
+                URLQueryItem(name: "UserId", value: provider.userID),
+                URLQueryItem(name: "Limit", value: "1")
+            ])
+        } catch {
+            return
+        }
+        guard !Task.isCancelled else { return }
+        hiddenSources.removeAll { $0.id == provider.id }
+        guard !(found.items ?? []).isEmpty else {
+            store.setServerSource(nil, of: .emby, id: provider.id)
+            return
+        }
+        guard !UserDefaults.standard.bool(forKey: hiddenKey) else {
+            hiddenSources.append(LiveTVDataStore.LiveTVSourceInfo(
+                id: provider.id, sourceType: .emby, displayName: String(localized: "\(provider.displayName) Live TV"),
+                channelCount: 0, isConnected: false, lastSync: nil))
+            store.setServerSource(nil, of: .emby, id: provider.id)
+            return
+        }
+        if !store.hasSource(id: provider.id) {
+            store.setServerSource(EmbyLiveTVProvider(provider: provider), of: .emby, id: provider.id)
+            sourceUserIDs[provider.id] = provider.userID
+        }
     }
 
     // MARK: - Channels

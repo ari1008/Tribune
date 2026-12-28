@@ -5,15 +5,17 @@
 //  OtherServerKind.swift
 //  Rivulet
 //
-//  What each server kind beside the selected Plex one supplies to the
-//  registries and `ServerDataStore`: one account per kind. A new kind adds one
-//  entry to `all`, in `MediaProviderKind` order.
+//  What each server beside the selected Plex one supplies to the registries and
+//  `ServerDataStore`. A kind with one account has one entry; Emby has one per
+//  signed-in server. A new kind adds its entry to `all`, in `MediaProviderKind` order.
 //
 
 import Foundation
 
-struct OtherServerKind {
+struct OtherServerKind: Identifiable {
     let kind: MediaProviderKind
+    /// The signed-in server this entry stands for, where the kind can have several; nil in the entry that adds one.
+    var serverID: String?
     /// The signed-in account, read without building a provider (the sidebar's first render).
     let account: () -> (providerID: String, name: String)?
     /// The video provider rebuilt from the stored account; nil when signed out.
@@ -21,8 +23,8 @@ struct OtherServerKind {
     let storedMusicProvider: () -> (any MusicProvider)?
     /// Whether two music providers are one account, so its caches stay.
     let isSameMusicAccount: (any MusicProvider, any MusicProvider) -> Bool
-    /// Puts the server's Live TV in or out of Live TV, given the signed-in provider or nil.
-    let syncLiveTV: ((any MediaProvider)?) -> Void
+    /// Puts the kind's servers' Live TV in or out of Live TV, given the signed-in providers.
+    let syncLiveTV: ([any MediaProvider]) -> Void
     /// The signed-in user's name, for an account page.
     let userName: () -> String?
     /// Address, username, password. Registers the provider on success.
@@ -95,13 +97,33 @@ struct OtherServerKind {
         let isActive: Bool
     }
 
-    static let all: [OtherServerKind] = [.jellyfin, .emby, .silo]
+    /// Every signed-in server, and for a kind with none the entry that signs in to one.
+    static var all: [OtherServerKind] { [.jellyfin] + embyServers(EmbySession.accounts) + [.silo] }
+
+    /// `all` with the preferred Emby server before the others: the order Home and the libraries use.
+    static var inPreferredOrder: [OtherServerKind] { [.jellyfin] + embyServers(EmbySession.accountsInPreferredOrder) + [.silo] }
 
     static func entry(for kind: MediaProviderKind) -> OtherServerKind? {
         all.first { $0.kind == kind }
     }
 
-    static let jellyfin = jellyfinAPI(JellyfinSession.jellyfin, syncLiveTV: { JellyfinLiveTVProvider.sync($0 as? JellyfinProvider) })
+    /// Names the entry among the others in a list.
+    var id: String { serverID ?? kind.rawValue }
+
+    /// The entry that signs in to one more server, once the kind has one; nil where it takes only one.
+    static var another: OtherServerKind? { EmbySession.account == nil ? nil : emby(nil) }
+    /// Puts an Emby server before the others everywhere, now.
+    static func preferEmbyServer(_ id: String?) {
+        EmbySession.preferredServer = id
+        TitleCopies.Cache.shared.removeAll()
+        MediaProviderRegistry.shared.populateFromCurrentAuth()
+        EmbySession.onChanged?()
+    }
+
+    /// Whether this entry is one of the kinds that take several servers.
+    var allowsSeveral: Bool { kind == .emby }
+
+    static let jellyfin = jellyfinAPI(JellyfinSession.jellyfin, syncLiveTV: { JellyfinLiveTVProvider.sync($0.first as? JellyfinProvider) })
 
     /// No Live TV: Silo gives Jellyfin apps none. Its requests are signed in to along the way, with the same password.
     static let silo = jellyfinAPI(JellyfinSession.silo, syncLiveTV: { _ in }, afterSignIn: { address, user, password in
@@ -111,7 +133,7 @@ struct OtherServerKind {
     /// A server that answers Jellyfin's API. `afterSignIn` gets the address, name and password that were accepted.
     private static func jellyfinAPI(
         _ session: JellyfinSession,
-        syncLiveTV: @escaping ((any MediaProvider)?) -> Void,
+        syncLiveTV: @escaping ([any MediaProvider]) -> Void,
         afterSignIn: (@MainActor (URL, String, String) async -> Void)? = nil
     ) -> OtherServerKind {
         OtherServerKind(
@@ -141,33 +163,54 @@ struct OtherServerKind {
         )
     }
 
-    static let emby = OtherServerKind(
-        kind: .emby,
-        account: { EmbySession.account.map { ($0.providerID, $0.serverName) } },
-        storedProvider: { EmbySession.storedProvider() },
-        storedMusicProvider: { EmbySession.storedProvider().map(EmbyMusicProvider.init) },
-        isSameMusicAccount: { ($0 as? EmbyMusicProvider)?.client.token == ($1 as? EmbyMusicProvider)?.client.token },
-        syncLiveTV: { EmbyLiveTVProvider.sync($0 as? EmbyProvider) },
-        userName: { EmbySession.account?.userName },
-        signIn: { _ = try await EmbySession.signIn(serverURL: $0, username: $1, password: $2) },
-        quickConnect: nil,
-        onlineAccount: OnlineAccount(
-            name: "Emby Connect",
-            servers: { user, password in
-                try await EmbyConnect.servers(nameOrEmail: user, password: password).map { server in
-                    LinkedServer(id: server.systemID, name: server.name) { _ = try await EmbySession.signIn(connect: server) }
-                }
+    /// The first signed-in Emby server, or the entry that signs in to it.
+    static var emby: OtherServerKind { emby(EmbySession.account?.providerID) }
+
+    private static func embyServers(_ accounts: [EmbySession.Account]) -> [OtherServerKind] {
+        accounts.isEmpty ? [emby(nil)] : accounts.map { emby($0.providerID) }
+    }
+
+    /// One signed-in Emby server, or with nil the entry that adds one: it has no account, before and after.
+    static func emby(_ server: String?) -> OtherServerKind {
+        func account() -> EmbySession.Account? { server.flatMap { EmbySession.account(on: $0) } }
+        return OtherServerKind(
+            kind: .emby,
+            serverID: server,
+            account: { account().map { ($0.providerID, $0.serverName) } },
+            storedProvider: { account().flatMap { EmbySession.storedProvider(on: $0.providerID) } },
+            storedMusicProvider: { account().flatMap { EmbySession.storedProvider(on: $0.providerID) }.map(EmbyMusicProvider.init) },
+            isSameMusicAccount: { ($0 as? EmbyMusicProvider)?.client.token == ($1 as? EmbyMusicProvider)?.client.token },
+            syncLiveTV: { EmbyLiveTVProvider.sync($0.compactMap { $0 as? EmbyProvider }) },
+            userName: { account()?.userName },
+            signIn: { _ = try await EmbySession.signIn(serverURL: $0, username: $1, password: $2) },
+            quickConnect: nil,
+            onlineAccount: OnlineAccount(
+                name: "Emby Connect",
+                servers: { user, password in
+                    try await EmbyConnect.servers(nameOrEmail: user, password: password).map { server in
+                        LinkedServer(id: server.systemID, name: server.name) { _ = try await EmbySession.signIn(connect: server) }
+                    }
+                },
+                failureMessage: EmbyConnect.failureMessage
+            ),
+            signOut: { scope in
+                guard let server = account()?.providerID else { return }
+                await EmbySession.signOut(on: server, scope: scope)
             },
-            failureMessage: EmbyConnect.failureMessage
-        ),
-        signOut: { await EmbySession.signOut(scope: $0) },
-        failureMessage: EmbySession.failureMessage,
-        quickConnectFailureMessage: EmbySession.failureMessage,
-        users: { EmbySession.users.map { ServerUser(id: $0.userID, name: $0.userName, isActive: $0.userID == EmbySession.account?.userID) } },
-        addUser: { _ = try await EmbySession.addUser(username: $0, password: $1) },
-        addUserWithQuickConnect: nil,
-        switchUser: { await EmbySession.switchUser(to: $0) },
-        enterUser: { await EmbySession.switchUser(to: $0, evenOffline: true) },
-        removeUser: { await EmbySession.removeUser($0) }
-    )
+            failureMessage: EmbySession.failureMessage,
+            quickConnectFailureMessage: EmbySession.failureMessage,
+            users: {
+                guard let active = account() else { return [] }
+                return EmbySession.users(on: server).map { ServerUser(id: $0.userID, name: $0.userName, isActive: $0.userID == active.userID) }
+            },
+            addUser: { name, password in
+                guard let server = account()?.providerID else { throw MediaProviderError.unauthorized }
+                _ = try await EmbySession.addUser(username: name, password: password, on: server)
+            },
+            addUserWithQuickConnect: nil,
+            switchUser: { await EmbySession.switchUser(to: $0, on: server) },
+            enterUser: { await EmbySession.switchUser(to: $0, on: server, evenOffline: true) },
+            removeUser: { await EmbySession.removeUser($0, on: server) }
+        )
+    }
 }

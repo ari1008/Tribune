@@ -182,27 +182,32 @@ struct IOSViewerPage: View {
         let servers = OtherServerKind.all.filter { $0.account() != nil }
         if !viewer.isFirst, !servers.isEmpty {
             Section {
-                ForEach(servers, id: \.kind) { server in
-                    Picker(selection: Binding(get: { viewer.serverUsers?[server.kind.rawValue] },
-                                              set: { store.setServerUser($0, on: server.kind, of: id) })) {
-                        Text("Same as \(store.first?.name ?? "")").tag(String?.none)
-                        ForEach(server.users().filter { !$0.isActive }) { Text(verbatim: $0.name).tag(Optional($0.id)) }
+                ForEach(servers) { server in
+                    let choices = ServerUserChoice.all(on: server, for: viewer, in: store)
+                    let name = OtherServerKind.isOneOfSeveral(server) ? server.account()?.name ?? "" : server.kind.displayName
+                    Picker(selection: Binding(get: { ServerUserChoice.current(on: server, for: viewer, in: store) },
+                                              set: { store.setServerUser($0, on: server.kind, server: server.serverID, of: id) })) {
+                        ForEach(choices) { Text(verbatim: $0.title).tag($0.userID) }
                     } label: {
-                        Text(verbatim: server.kind.displayName)
+                        Text(verbatim: name)
                     }
-                    NavigationLink("Add a User of \(server.kind.displayName)") {
+                    NavigationLink("Add a User of \(name)") {
                         let known = Set(server.users().map(\.id))
                         IOSServerAddUserView(server: server) {
                             revision += 1
                             // Added from here: it is this person's.
-                            if let new = server.users().first(where: { !known.contains($0.id) }) { store.setServerUser(new.id, on: server.kind, of: id) }
+                            if let new = server.users().first(where: { !known.contains($0.id) }) { store.setServerUser(new.id, on: server.kind, server: server.serverID, of: id) }
                         }
                     }
                 }
             } header: {
                 Text("Server User")
             } footer: {
-                Text("With their own user, this person has their own Continue Watching, watched titles and favorites.")
+                if viewer.isChild, servers.contains(where: OtherServerKind.isOneOfSeveral) {
+                    Text("With several servers, a child sees only those you choose a user for. A movie one of them rates too old for the child stays hidden on all of them.")
+                } else {
+                    Text("With their own user, this person has their own Continue Watching, watched titles and favorites.")
+                }
             }
         }
     }

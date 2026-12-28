@@ -4,7 +4,8 @@
 import Foundation
 
 /// A server as a child sees it: the films and shows rated for their age, and nothing that changes the server.
-/// Every list goes through `kept`. A title with no known rating stays out, and so do playlists, music and photos.
+/// Every list goes through `kept`. A film or a show that any server rates too old stays out of all of them, so a server
+/// added beside another never shows what the first one kept away. A title with no known rating stays out, and so do playlists, music and photos.
 final class ChildSafeProvider: MediaProvider, @unchecked Sendable {
     let base: any MediaProvider
     let age: Int
@@ -14,9 +15,15 @@ final class ChildSafeProvider: MediaProvider, @unchecked Sendable {
     nonisolated let displayName: String
     var connectionState: ConnectionState { base.connectionState }
 
-    init(_ base: any MediaProvider, age: Int) {
+    /// The other servers of its kind, unfiltered: their ratings count here too.
+    private let others: () -> [any MediaProvider]
+    private let refused: RefusedTitles
+
+    init(_ base: any MediaProvider, age: Int, others: @escaping () -> [any MediaProvider] = { [] }, refused: RefusedTitles? = nil) {
         self.base = base
         self.age = age
+        self.others = others
+        self.refused = refused ?? .shared
         id = base.id
         kind = base.kind
         displayName = base.displayName
@@ -38,7 +45,9 @@ final class ChildSafeProvider: MediaProvider, @unchecked Sendable {
 
     func kept(_ items: [MediaItem]) async -> [MediaItem] {
         let suited = await BoundedFanOut.map(items) { item in (item.ref, await self.suits(item)) }
-        let refs = Set(suited.filter(\.1).map(\.0))
+        var refs = Set(suited.filter(\.1).map(\.0))
+        let elsewhere = await refusedElsewhere(items.filter { refs.contains($0.ref) })
+        refs.subtract(elsewhere)
         known.formUnion(refs)
         return items.filter { refs.contains($0.ref) }
     }
@@ -47,7 +56,10 @@ final class ChildSafeProvider: MediaProvider, @unchecked Sendable {
     private func suits(_ item: MediaItem) async -> Bool {
         guard item.isMusic != true else { return false }
         let own = AgeRating.age(of: item.contentRating)
-        if let own, own > age { return false }
+        if let own, own > age {
+            refused.add(item)
+            return false
+        }
         let show = switch item.kind {
         case .episode: item.grandparentRef
         case .season: item.parentRef
@@ -58,11 +70,39 @@ final class ChildSafeProvider: MediaProvider, @unchecked Sendable {
         return rating.map { $0 <= age } ?? false
     }
 
+    /// Films and shows already looked up on the other servers.
+    private var checked = Set<MediaItemRef>()
+
+    /// Those of `items` another server rates too old, their episodes with them. A server that does not answer is taken at
+    /// its last word, which is kept on the device.
+    private func refusedElsewhere(_ items: [MediaItem]) async -> Set<MediaItemRef> {
+        let servers = others()
+        guard !servers.isEmpty else { return [] }
+        let asked = items.filter { ($0.kind == .movie || $0.kind == .show) && !checked.contains($0.ref) }
+        let titles = asked.compactMap { item in
+            item.externalIDs.map { TitleMatch(kind: item.kind, externalIDs: $0.filter { ["tmdb", "imdb", "tvdb"].contains($0.key) }, plexGUID: nil) }
+        }.filter { !$0.externalIDs.isEmpty }
+        if !titles.isEmpty {
+            let answers = await BoundedFanOut.map(servers) { server in
+                await WatchTogetherSession.within(.seconds(10)) { try? await server.ownedItems(matching: titles, limit: titles.count) }
+            }
+            for item in answers.compactMap(\.self).flatMap(\.self) where (AgeRating.age(of: item.contentRating) ?? 0) > age { refused.add(item) }
+            if !answers.contains(where: { $0 == nil }) { checked.formUnion(asked.map(\.ref)) }
+        }
+        return Set(items.filter { item in
+            if refused.contains(item, tooOldFor: age) { return true }
+            guard let show = item.kind == .episode ? item.grandparentRef : item.kind == .season ? item.parentRef : nil,
+                  let ids = KnownTitles.shared[show]?.ids else { return false }
+            return refused.contains(keys: JoinedTitles.keys(kind: .show, ids: ids), tooOldFor: age)
+        }.map(\.ref))
+    }
+
     private func showRating(_ show: MediaItemRef) async -> String? {
         if let asked = ratings[show] { return await asked.value }
         let base = base
         let asking = Task { () -> String? in
             guard let detail = try? await base.fullDetail(for: show) else { return nil }
+            KnownTitles.shared.learn(show, kind: .show, ids: detail.externalIDs)
             return detail.item.contentRating ?? detail.contentRating
         }
         ratings[show] = asking
@@ -333,7 +373,42 @@ final class ChildSafeProvider: MediaProvider, @unchecked Sendable {
     }
 }
 
+/// The titles a server rated, by the ids servers share, with the oldest age any of them gave. Kept on the device: a server
+/// that is off must not open to a child what it kept away.
+final class RefusedTitles {
+    static let shared = RefusedTitles()
+    static let storageKey = "childRefusedTitles"
+    private static let limit = 30_000
+
+    private var ages: [String: Int]
+    private let defaults: UserDefaults
+    private var saving: Task<Void, Never>?
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        ages = defaults.dictionary(forKey: Self.storageKey) as? [String: Int] ?? [:]
+    }
+
+    func add(_ item: MediaItem) {
+        guard item.kind == .movie || item.kind == .show, let age = AgeRating.age(of: item.contentRating) else { return }
+        let news = JoinedTitles.keys(of: item).filter { ages[$0] ?? 0 < age }
+        guard !news.isEmpty else { return }
+        for key in news { ages[key] = age }
+        // A library read to its end adds hundreds in a row.
+        saving?.cancel()
+        saving = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1))
+            if !Task.isCancelled { self?.save() }
+        }
+    }
+
+    func save() { defaults.set(ages.count > Self.limit ? Dictionary(uniqueKeysWithValues: ages.prefix(Self.limit).map { ($0, $1) }) : ages, forKey: Self.storageKey) }
+
+    func contains(_ item: MediaItem, tooOldFor age: Int) -> Bool { contains(keys: JoinedTitles.keys(of: item), tooOldFor: age) }
+    func contains(keys: [String], tooOldFor age: Int) -> Bool { keys.contains { ages[$0] ?? 0 > age } }
+}
+
 extension MediaProvider {
     /// The server's own user id. `accountID` also tells a child's view of that user apart.
-    var serverUserID: String? { (self as? ChildSafeProvider)?.base.accountID ?? accountID }
+    var serverUserID: String? { (alone as? ChildSafeProvider)?.base.accountID ?? accountID }
 }

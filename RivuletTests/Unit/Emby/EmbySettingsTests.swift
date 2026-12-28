@@ -89,7 +89,7 @@ final class EmbySettingsTests: XCTestCase {
 
     func test_signedIn_showsServerUserRefreshSignOut() throws {
         try signInStub()
-        XCTAssertEqual(ids(.emby), ["embyServerInfo", "embyUserInfo", "embyAddUser", "embyRefresh", "embySignOut"])
+        XCTAssertEqual(ids(.emby), ["embyServerInfo", "embyUserInfo", "embyAddUser", "embyRequestLink", "embyRefresh", "embySignOut"])
         let values = SettingsContent.rows(for: .emby).compactMap(\.valueText)
         XCTAssertEqual(Array(values.prefix(2)), ["Den Emby", "bain"])
     }
@@ -97,14 +97,14 @@ final class EmbySettingsTests: XCTestCase {
     /// The row shows only while the server's Live TV is installed or hidden, and sits between Server and User.
     func test_signedIn_liveTVToggle_followsTheSource() throws {
         try signInStub()
-        EmbyLiveTVProvider.hiddenSource = nil
+        EmbyLiveTVProvider.hiddenSources = []
         XCTAssertFalse(ids(.emby).contains("embyLiveTV"))
 
-        EmbyLiveTVProvider.hiddenSource = LiveTVDataStore.LiveTVSourceInfo(
+        EmbyLiveTVProvider.hiddenSources = [LiveTVDataStore.LiveTVSourceInfo(
             id: "emby:settings-test", sourceType: .emby, displayName: "Den Emby Live TV",
-            channelCount: 0, isConnected: false, lastSync: nil)
-        defer { EmbyLiveTVProvider.hiddenSource = nil }
-        XCTAssertEqual(ids(.emby), ["embyServerInfo", "embyLiveTV", "embyUserInfo", "embyAddUser", "embyRefresh", "embySignOut"])
+            channelCount: 0, isConnected: false, lastSync: nil)]
+        defer { EmbyLiveTVProvider.hiddenSources = [] }
+        XCTAssertEqual(ids(.emby), ["embyServerInfo", "embyLiveTV", "embyUserInfo", "embyAddUser", "embyRequestLink", "embyRefresh", "embySignOut"])
         XCTAssertNotNil(SettingsDescriptorStore.descriptor(for: "embyLiveTV"))
     }
 
@@ -113,12 +113,12 @@ final class EmbySettingsTests: XCTestCase {
         let source = LiveTVDataStore.LiveTVSourceInfo(
             id: "emby:x", sourceType: .emby, displayName: "Den Emby Live TV",
             channelCount: 0, isConnected: false, lastSync: nil)
-        EmbyLiveTVProvider.hiddenSource = source
-        defer { EmbyLiveTVProvider.hiddenSource = nil; SettingsContent.pendingSourceDetail = nil }
+        EmbyLiveTVProvider.hiddenSources = [source]
+        defer { EmbyLiveTVProvider.hiddenSources = []; SettingsContent.pendingSourceDetail = nil }
         SettingsContent.pendingSourceDetail = source
         XCTAssertEqual(ids(.liveTVSourceDetail), ["src_showInLiveTV"])
 
-        EmbyLiveTVProvider.hiddenSource = nil
+        EmbyLiveTVProvider.hiddenSources = []
         XCTAssertEqual(ids(.liveTVSourceDetail).first, "src_showInLiveTV", "shown beside the status rows while on")
         XCTAssertGreaterThan(ids(.liveTVSourceDetail).count, 1)
         XCTAssertFalse(ids(.liveTVSourceDetail).contains("removeSource"), "a server's Live TV leaves with its sign-in")
@@ -128,8 +128,8 @@ final class EmbySettingsTests: XCTestCase {
         let source = LiveTVDataStore.LiveTVSourceInfo(
             id: "emby:x", sourceType: .emby, displayName: "Den Emby Live TV",
             channelCount: 0, isConnected: false, lastSync: nil)
-        EmbyLiveTVProvider.hiddenSource = source
-        defer { EmbyLiveTVProvider.hiddenSource = nil }
+        EmbyLiveTVProvider.hiddenSources = [source]
+        defer { EmbyLiveTVProvider.hiddenSources = [] }
         let row = SettingsContent.rows(for: .iptv).first { $0.id == "src_emby:x" }
         XCTAssertEqual(row?.valueText, "Off")
     }

@@ -57,8 +57,8 @@ nonisolated enum SyncCatalog {
         SportFollowStore.storageKey, ScoreGuard.enabledKey, ScoreGuard.revealedKey,
         // Who shares the app. What each has of their own is in `ViewerKeys.personal`.
         ViewerStore.storageKey,
-        // Servers the user turned off, by machine id
-        "plexDisabledServers",
+        // Servers the user turned off, by machine id, and the Emby server that plays first, by id
+        "plexDisabledServers", EmbySession.preferredKey,
         // Photos
         "photoSlideInterval", "photoSlideTransition", "photoSlidePlaysClips",
         // Music
@@ -77,11 +77,11 @@ nonisolated enum SyncCatalog {
     static let secretWords = ["token", "pin", "password", "secret", "url", "server", "address", "user", "email", "name"]
 
     /// Allowlisted names that hit a secret word and are reviewed to be harmless:
-    /// collection and playlist pins, "skip intro" (skIPINtro), machine ids of servers the user switched off,
+    /// collection and playlist pins, "skip intro" (skIPINtro), machine ids of servers the user switched off or prefers,
     /// and the library order across all servers.
     static let reviewedSecretWordKeys: Set<String> = [
         "homeCollectionPins", "homePlaylistPins", "heroPlaylistPins", "libraryCollectionPins", "showSkipIntro", "autoSkipIntro",
-        "liveTVHiddenPlexServers", "plexDisabledServers", "libraryOrderAllServers",
+        "liveTVHiddenPlexServers", "plexDisabledServers", "libraryOrderAllServers", EmbySession.preferredKey,
     ]
 
     static func isSynced(_ key: String) -> Bool {

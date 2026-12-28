@@ -5,11 +5,13 @@
 //  EmbySession.swift
 //  Rivulet
 //
-//  The signed-in Emby server: sign in, sign out, and the stored account the
-//  provider registry rebuilds from at launch. One server at a time, as for
-//  Jellyfin. The token lives in the Keychain under CredentialScope.server;
-//  everything else in UserDefaults. No Quick Connect.
-//  Emby Connect is in EmbyConnect.swift.
+//  The signed-in Emby servers: sign in, sign out, and the stored accounts the
+//  provider registry rebuilds from at launch. A server is named by its provider
+//  id; nil means the first one, which keeps the storage it had when there could
+//  be only one, so an older version of the app still finds it. The tokens live in
+//  the Keychain under CredentialScope.server; everything else in UserDefaults.
+//  No Quick Connect. Where the others are kept is in EmbySession+Servers.swift,
+//  Emby Connect in EmbyConnect.swift.
 //
 
 import Foundation
@@ -50,6 +52,7 @@ enum EmbySession {
         }
     }
 
+    /// The first server's account. The others are under `otherAccountsKey`.
     static let accountKey = "embyAccount"
 
     /// Set at launch (`RivuletApp.init`) to reload the Emby browse state. Runs after
@@ -60,15 +63,16 @@ enum EmbySession {
     /// login with 403, which would read as a lockout. No ceiling.
     nonisolated static let minimumVersion = (major: 4, minor: 8, patch: 11, build: 0)
 
+    /// The first server's active user.
     static var account: Account? {
         guard let data = UserDefaults.standard.data(forKey: accountKey) else { return nil }
         return try? JSONDecoder().decode(Account.self, from: data)
     }
 
-    /// The provider for the stored account, or nil when signed out or the
+    /// The provider for a stored account, or nil when signed out or the
     /// Keychain lost the token.
-    static func storedProvider() -> EmbyProvider? {
-        guard let account,
+    static func storedProvider(on server: String? = nil) -> EmbyProvider? {
+        guard let account = account(on: server),
               let token = CredentialRegistry.shared.token(for: .server(providerID: account.providerID))
         else { return nil }
         return EmbyProvider(
@@ -116,8 +120,11 @@ enum EmbySession {
     /// Not private: Emby Connect (`EmbyConnect.swift`) stores its account the same way.
     static func persist(_ account: Account, token: String) async throws {
         try await CredentialRegistry.shared.setToken(token, for: .server(providerID: account.providerID))
-        UserDefaults.standard.set(try JSONEncoder().encode(account), forKey: accountKey)
-        UserDefaults.standard.removeObject(forKey: vaultUserKey)
+        let known = accounts.map(\.providerID)
+        try store(account)
+        setVaultUser(nil, on: account.providerID)
+        if !known.contains(account.providerID) { ViewerStore.shared.serverAdded(account.providerID, beside: known) }
+        TitleCopies.Cache.shared.removeAll()
         MediaProviderRegistry.shared.populateFromCurrentAuth()
         MusicProviderRegistry.shared.populateFromCurrentAuth()
         onChanged?()
@@ -125,12 +132,12 @@ enum EmbySession {
     }
 
     /// Signs in with a token another device holds, after one authenticated call proves the server takes it.
-    /// Refused when this device already has a server or the server rejects the token.
+    /// Refused when this device already has this server or the server rejects the token.
     static func adopt(
         account: Account, token: String,
         transport: @escaping EmbyClient.Transport = { try await URLSession.shared.data(for: $0) }
     ) async -> AdoptOutcome {
-        guard self.account == nil else { return .refused }
+        guard self.account(on: account.providerID) == nil else { return .refused }
         let client = EmbyClient(baseURL: account.serverURL, token: token, transport: transport)
         do {
             let _: EmbyUser = try await client.get("Users/\(account.userID)")
@@ -174,20 +181,21 @@ enum EmbySession {
     /// server must not hold the row for the 60s request timeout. With iCloud Sync the token
     /// is shared, so only `.everywhere` revokes it; a caller that does not ask gets this device only.
     static func signOut(
+        on server: String? = nil,
         scope signOutScope: SignOutScope? = nil,
         isShared: @MainActor (String) -> Bool = { CloudSync.shared.wasShared(accountID: $0) },
         transport: @escaping EmbyClient.Transport = { try await URLSession.shared.data(for: $0) }
     ) async {
-        guard let account else { return }
+        guard let account = account(on: server) else { return }
         let signOutScope = signOutScope ?? .thisDevice
         let shared = isShared(account.providerID)
-        let vaultID = vaultUserID
+        let vaultID = vaultUserID(on: account.providerID)
         let scope = CredentialScope.server(providerID: account.providerID)
         let token = CredentialRegistry.shared.token(for: scope)
         await CredentialRegistry.shared.clearToken(for: scope)
-        await removeAllSavedUsers(scope: signOutScope, vaultUserID: vaultID, shared: shared, transport: transport)
-        UserDefaults.standard.removeObject(forKey: accountKey)
-        UserDefaults.standard.removeObject(forKey: vaultUserKey)
+        await removeAllSavedUsers(on: account.providerID, scope: signOutScope, vaultUserID: vaultID, shared: shared, transport: transport)
+        forget(account.providerID)
+        TitleCopies.Cache.shared.removeAll()
         MediaProviderRegistry.shared.populateFromCurrentAuth()
         MusicProviderRegistry.shared.populateFromCurrentAuth()
         onChanged?()

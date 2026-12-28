@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-// The active MediaProvider instances (the Plex servers and one server per other kind), keyed by id.
+// The active MediaProvider instances (the Plex servers and the other kinds' servers), keyed by id.
 
 import Foundation
 import Synchronization
@@ -20,23 +20,53 @@ final class MediaProviderRegistry {
     @ObservationIgnored var onSecondaryProvidersChanged: (([any MediaProvider]) -> Void)?
 
     func provider(for id: String) -> (any MediaProvider)? {
-        providers[id].flatMap(seen)
+        providers[id].flatMap(seen).map(joined)
     }
 
     func enabledProviders() -> [any MediaProvider] {
-        providers.values.compactMap(seen)
+        providers.values.compactMap(seen).map(joined)
+    }
+
+    /// The Emby servers shown as one library, in the preferred order; empty with one.
+    private(set) var joinedServers: [String] = []
+    @ObservationIgnored private var joinedProviders: [String: JoinedProvider] = [:]
+    @ObservationIgnored private let reach = ServerReach()
+
+    /// `provider` with the other Emby servers beside it, once there are several (`JoinedProvider`).
+    private func joined(_ provider: any MediaProvider) -> any MediaProvider {
+        guard joinedServers.contains(provider.id) else { return provider }
+        if let known = joinedProviders[provider.id], known.base as AnyObject === provider as AnyObject { return known }
+        let joined = JoinedProvider(provider, others: { [weak self] in
+            guard let self else { return [] }
+            return joinedServers.filter { $0 != provider.id }.compactMap { self.providers[$0].flatMap(self.seen) }
+        }, reach: reach)
+        joinedProviders[provider.id] = joined
+        return joined
+    }
+
+    private func joinServers() {
+        let emby = signedInSecondaryProviders.filter { $0.kind == .emby }.compactMap(seen).map(\.id)
+        let servers = emby.count > 1 ? emby : []
+        joinedProviders = [:]
+        if joinedServers != servers { joinedServers = servers }
     }
 
     /// The age of the child using the app. Replaced in tests.
     @ObservationIgnored var childAge: () -> Int? = { ViewerStore.shared.childAge }
     @ObservationIgnored private var childSafe: [String: ChildSafeProvider] = [:]
+    /// The servers nobody gave the child here (`ViewerStore.withheldServers`), read again at each populate.
+    @ObservationIgnored var childWithheldServers: () -> Set<String> = { ViewerStore.shared.withheldServers }
+    @ObservationIgnored private var withheldFromChild: Set<String> = []
 
     /// `provider` as the person here sees it: a child gets their films and shows, and none of an IPTV subscription's.
     private func seen(_ provider: any MediaProvider) -> (any MediaProvider)? {
         guard let age = childAge() else { return provider }
-        guard provider.kind != .iptv else { return nil }
+        guard provider.kind != .iptv, !withheldFromChild.contains(provider.id) else { return nil }
         if let known = childSafe[provider.id], known.age == age, known.base as AnyObject === provider as AnyObject { return known }
-        let safe = ChildSafeProvider(provider, age: age)
+        let safe = ChildSafeProvider(provider, age: age, others: { [weak self] in
+            guard let self, provider.kind == .emby else { return [] }
+            return providers.values.filter { $0.kind == .emby && $0.id != provider.id }
+        })
         childSafe[provider.id] = safe
         return safe
     }
@@ -84,14 +114,16 @@ final class MediaProviderRegistry {
 
     /// Every server Home and the sidebar show beside the selected Plex server:
     /// the extra Plex servers in their given order (by name), then each other
-    /// kind in `MediaProviderKind` order, a kind's servers sorted by id.
-    var secondaryProviders: [any MediaProvider] { signedInSecondaryProviders.compactMap(seen) }
+    /// kind in `MediaProviderKind` order, the preferred Emby server first, then in the order they were added.
+    var secondaryProviders: [any MediaProvider] { signedInSecondaryProviders.compactMap(seen).map(joined) }
 
     /// The same servers whoever is here, for what reads the server itself (its Live TV).
     var signedInSecondaryProviders: [any MediaProvider] {
-        extraPlexIDs.compactMap { providers[$0] }
+        let order = EmbySession.accountsInPreferredOrder.map(\.providerID)
+        func rank(_ provider: any MediaProvider) -> Int { order.firstIndex(of: provider.id) ?? order.count }
+        return extraPlexIDs.compactMap { providers[$0] }
             + MediaProviderKind.otherServerKinds.flatMap { kind in
-                providers.values.filter { $0.kind == kind }.sorted { $0.id < $1.id }
+                providers.values.filter { $0.kind == kind }.sorted { (rank($0), $0.id) < (rank($1), $1.id) }
             }
     }
 
@@ -160,11 +192,13 @@ final class MediaProviderRegistry {
         // Other servers' library settings belong to their own users (an extra
         // Plex server's to the profile), so they load with the sign-in.
         defer { onSecondaryProvidersChanged?(secondaryProviders) }
+        withheldFromChild = childAge() == nil ? [] : childWithheldServers()
         providers = providers.filter { [.plex, .iptv].contains($0.value.kind) && !extraPlexIDs.contains($0.key) }
         extraPlexIDs = []
         for other in OtherServerKind.all {
             if let stored = other.storedProvider() { register(stored) }
         }
+        joinServers()
         guard let serverURL = plexServerURL, let token = plexToken else {
             providers = providers.filter { $0.value.kind != .plex }
             currentPlexID = nil

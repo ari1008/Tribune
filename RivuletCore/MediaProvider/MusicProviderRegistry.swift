@@ -78,7 +78,7 @@ final class MusicProviderRegistry {
     /// (`OtherServerKind`). Called at app launch, after Plex auth changes (sign-in,
     /// sign-out, server switch), and after another server's sign-in or sign-out.
     func populateFromCurrentAuth() {
-        OtherServerKind.all.forEach(populateOtherServer)
+        MediaProviderKind.otherServerKinds.forEach(populateOtherServers)
         let auth = PlexAuthManager.shared
         guard
             let serverURL = auth.selectedServerURL,
@@ -109,17 +109,14 @@ final class MusicProviderRegistry {
     }
 
     /// Rebuilt from the stored account each time, as `MediaProviderRegistry` does.
-    private func populateOtherServer(_ other: OtherServerKind) {
-        let stored = other.storedMusicProvider()
-        let previous = providers.values.first { $0.kind == other.kind }
-        let same = switch (previous, stored) {
-        case (nil, nil): true
-        case let (previous?, stored?): previous.id == stored.id && other.isSameMusicAccount(previous, stored)
-        default: false
+    private func populateOtherServers(of kind: MediaProviderKind) {
+        let stored = OtherServerKind.all.filter { $0.kind == kind }.compactMap { other in other.storedMusicProvider().map { (other, $0) } }
+        let isSame = stored.count == providers.values.count { $0.kind == kind } && stored.allSatisfy { other, new in
+            providers[new.id].map { other.isSameMusicAccount($0, new) } ?? false
         }
-        if !same { generation += 1 }
-        providers = providers.filter { $0.value.kind != other.kind }
-        if let stored { register(stored) }
+        if !isSame { generation += 1 }
+        providers = providers.filter { $0.value.kind != kind }
+        stored.forEach { register($0.1) }
     }
 
     /// Process-stable hash. Avoid `String.hashValue` (per-process randomized).

@@ -67,7 +67,7 @@ struct MacLiveTVSettingsView: View {
 enum MacLiveSourceList {
     static func all(_ store: LiveTVDataStore) -> [LiveTVDataStore.LiveTVSourceInfo] {
         store.sources + store.hiddenPlexSources
-            + [JellyfinLiveTVProvider.hiddenSource, EmbyLiveTVProvider.hiddenSource].compactMap { $0 }
+            + [JellyfinLiveTVProvider.hiddenSource].compactMap { $0 } + EmbyLiveTVProvider.hiddenSources
     }
 
     static func isHidden(_ source: LiveTVDataStore.LiveTVSourceInfo, _ store: LiveTVDataStore) -> Bool {

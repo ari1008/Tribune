@@ -11,7 +11,8 @@ nonisolated struct Viewer: Codable, Hashable, Identifiable, Sendable {
     /// A small JPEG, light enough for iCloud's key-value store.
     var photo: Data?
     var code: ViewerCode?
-    /// Their user on each media server, by `MediaProviderKind`. Without one they share the first person's.
+    /// Their user on each media server, by `MediaProviderKind`, and by provider id for a kind with several servers
+    /// (`ViewerServers.user`). Without one they share the first person's.
     var serverUsers: [String: String]?
     /// A child's age: they see the films and shows rated for it, and no settings. Nil for everyone else.
     var childAge: Int?

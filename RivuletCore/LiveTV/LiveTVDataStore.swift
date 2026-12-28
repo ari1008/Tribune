@@ -729,12 +729,18 @@ class LiveTVDataStore: ObservableObject {
 
     /// Installs the source that follows a signed-in server (Plex DVR, another
     /// kind's Live TV) in place of any of `type`, or just removes them. Never saved.
-    func setServerSource(_ provider: (any LiveTVProvider)?, of type: LiveTVSourceType) {
-        let stale = Set(providers.filter { $0.value.sourceType == type }.keys)
+    /// With an `id`, only that server's source is replaced: a kind can have several servers.
+    func setServerSource(_ provider: (any LiveTVProvider)?, of type: LiveTVSourceType, id: String? = nil) {
+        let stale = Set(providers.filter { $0.value.sourceType == type && (id == nil || $0.key == id) }.keys)
         guard provider != nil || !stale.isEmpty else { return }
         dropSources(stale)
         if let provider { providers[provider.sourceId] = provider }
         reloadSources()
+    }
+
+    /// Removes the sources of `type` whose server is not one of `ids`.
+    func keepServerSources(_ ids: Set<String>, of type: LiveTVSourceType) {
+        for id in providers.filter({ $0.value.sourceType == type && !ids.contains($0.key) }).keys { setServerSource(nil, of: type, id: id) }
     }
 
     /// Removes a source here. Without a scope, other devices keep it and it stays out of this one.

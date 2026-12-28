@@ -37,10 +37,12 @@ enum ServerUserProfiles {
         let name: String
         let serverName: String
         let isActive: Bool
+        /// The server's provider id, where the kind can have several.
+        var serverID: String?
         /// The server's picture of the user; a 404 when the user has none.
         let imageURL: URL?
 
-        var id: String { "\(kind.rawValue):\(userID)" }
+        var id: String { "\(serverID ?? kind.rawValue):\(userID)" }
     }
 
     private static let jellyfinSessions = [JellyfinSession.jellyfin, JellyfinSession.silo]
@@ -54,18 +56,25 @@ enum ServerUserProfiles {
                         imageURL: imageURL(user.serverURL, path: "UserImage", query: [URLQueryItem(name: "userId", value: user.userID)]))
             }
         }
-        let emby = EmbySession.users.count > 1 ? EmbySession.users.map { user in
-            Profile(kind: .emby, userID: user.userID, name: user.userName, serverName: user.serverName,
-                    isActive: user.userID == EmbySession.account?.userID,
-                    imageURL: imageURL(user.serverURL, path: "Users/\(user.userID)/Images/Primary", query: []))
-        } : []
+        let emby = embyServersWithUsers.flatMap { server in
+            EmbySession.users(on: server.providerID).map { user in
+                Profile(kind: .emby, userID: user.userID, name: user.userName, serverName: user.serverName,
+                        isActive: user.userID == server.userID, serverID: server.providerID,
+                        imageURL: imageURL(user.serverURL, path: "Users/\(user.userID)/Images/Primary", query: []))
+            }
+        }
         return (jellyfin + emby).sorted {
             if $0.isActive != $1.isActive { return $0.isActive }
             return $0.name.localizedStandardCompare($1.name) == .orderedAscending
         }
     }
 
-    static var canSwitch: Bool { jellyfinSessions.contains { $0.users.count > 1 } || EmbySession.users.count > 1 }
+    /// The Emby servers with more than one signed-in user.
+    private static var embyServersWithUsers: [EmbySession.Account] {
+        EmbySession.accounts.filter { !EmbySession.savedUsers(on: $0.providerID).isEmpty }
+    }
+
+    static var canSwitch: Bool { jellyfinSessions.contains { $0.users.count > 1 } || !embyServersWithUsers.isEmpty }
 
     /// Makes `profile` its server's active user.
     @discardableResult
@@ -74,15 +83,18 @@ enum ServerUserProfiles {
         switch profile.kind {
         case .jellyfin: return await JellyfinSession.jellyfin.switchUser(to: profile.userID)
         case .silo: return await JellyfinSession.silo.switchUser(to: profile.userID)
-        case .emby: return await EmbySession.switchUser(to: profile.userID)
+        case .emby: return await EmbySession.switchUser(to: profile.userID, on: profile.serverID)
         default: return .failed
         }
     }
 
     /// The picture a person's own server user has; a 404 when there is none.
     static func pictureURL(of viewer: Viewer) -> URL? {
-        if let id = viewer.serverUsers?[MediaProviderKind.emby.rawValue], let user = EmbySession.users.first(where: { $0.userID == id }) {
-            return imageURL(user.serverURL, path: "Users/\(id)/Images/Primary", query: [])
+        for server in EmbySession.accounts.map(\.providerID) {
+            if let id = ViewerStore.shared.serverUser(of: viewer, on: .emby, server: server),
+               let user = EmbySession.users(on: server).first(where: { $0.userID == id }) {
+                return imageURL(user.serverURL, path: "Users/\(id)/Images/Primary", query: [])
+            }
         }
         for session in jellyfinSessions {
             if let id = viewer.serverUsers?[session.kind.rawValue], let user = session.users.first(where: { $0.userID == id }) {
