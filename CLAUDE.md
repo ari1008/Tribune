@@ -157,6 +157,8 @@ message, and a standing exception is listed below. A gap nobody wrote down is a 
 Standing exceptions:
 - Emby Connect sign-in is not in the Mac app yet: it signs in by address.
 - IPTV films and series are on iPhone and iPad only so far: tvOS and the Mac app have no page for them (`IPTVLibraries.start()` is never called there). They cannot be cast, and what was watched stays on the device.
+- The page of a joined library and its settings are on iPhone and iPad only so far: tvOS and the Mac app list each
+  server's libraries. The choices sync, so they are there once those pages exist.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
 - Holding the picture for 2x, swiping across it to change channel and renaming a channel are iOS only. The new
@@ -1047,8 +1049,8 @@ which never names a backend.
 
 - **One GUI for every server.** No Jellyfin-only or Emby-only surface. A Plex-only feature
   is simply absent on a Jellyfin or Emby item.
-- **Never merge across servers, except Continue Watching, search, Recently Added and title pages (next rule).** Each server's
-  libraries and Home rows show on their own, labelled by server. With more than
+- **Never merge across servers, except Continue Watching, search, Recently Added, title pages (next rule) and joined
+  libraries (see "Joined libraries").** Each server's Home rows show on their own, labelled by server. With more than
   one server signed in, Continue Watching is ONE row (`ContinueWatchingRow`,
   `ContinueWatchingMerge`): the same title on two servers is one card, matched
   on ids only (never title), episodes per show, the copy watched last shown.
@@ -1111,6 +1113,25 @@ which never names a backend.
     else to gate on and no error to raise.
   - The measured facts are in
     `Docs/superpowers/specs/2026-11-04-emby-measured-decisions.md`.
+
+### Joined libraries
+
+Libraries of several servers holding the same thing are shown as one (`LibraryGroups`, `RivuletCore/Library/`). In the
+app only: nothing is copied or changed on a server.
+
+- **A group is found, never stored.** `LibraryGroupStore.arranged` makes the groups from the libraries now listed, the
+  kind, what the name means (`LibraryNaming`, French and English) and what the person chose (`LibraryGroupChoices`,
+  synced and joined key by key). In doubt a library stays on its own; two kinds never share a group.
+- **What a person chose always wins over the automatic arrangement**, also when a server is away, new, or renames a
+  library. Choices are kept under the server's lasting id (`MediaProviderRegistry.lastingID`) and the library's id,
+  never under a name.
+- **A child or a restricted Plex profile** gets groups made of its own libraries only: no custom name, and no word of a
+  library or server it can't see.
+- **To show one**: `let model = browse.titles(of: group)`, then
+  `model.show(browse.titleList(group.libraries, sort:filter:shield:), catalog: browse.catalog, provider: browse.provider(for:))`.
+  `browse.joinedLibraries` are those of two or more, `browse.libraryGroups` adds the single ones, and
+  `browse.silentServers(of:missing:)` names the servers that don't answer.
+- `MergedFilter` holds a genre's name and turns it into each server's own id. Its three sorts are `MergedTitles.sorts`.
 
 ### Silo
 
