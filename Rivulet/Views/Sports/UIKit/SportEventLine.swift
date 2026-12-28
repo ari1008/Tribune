@@ -25,10 +25,12 @@ struct SportEventSection {
 
 extension SportEventSection {
     /// What may be told of an event. `event` is the one the viewer may see; a hidden result leaves the recap out too.
-    static func sections(for event: SportEvent, recap: EventRecap, broadcasts: [Broadcast], hidesScore: Bool) -> [Self] {
+    static func sections(for event: SportEvent, recap: EventRecap, broadcasts: [Broadcast], hidesScore: Bool,
+                         recording: MatchRecordingState? = nil) -> [Self] {
         let told = hidesScore ? EventRecap() : recap
         return [
             Self(title: String(localized: "Where to Watch"), lines: event.state == .finished ? [] : broadcasts.map(line)),
+            Self(title: String(localized: "Recording"), lines: recording.map { [SportEventLine(leading: $0.text)] } ?? []),
             Self(title: String(localized: "Key Moments"), lines: told.moments.map { line($0, in: event) }),
             Self(title: String(localized: "By Period"), lines: periods(of: event)),
             Self(title: String(localized: "Statistics"), lines: told.figures.map {

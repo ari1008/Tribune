@@ -108,6 +108,7 @@ struct RivuletApp: App {
             ServerDataStore.shared.reload()
         }
         Self.startCloudSync()
+        TVTeamRecordings.start()
         // Shown until the app is left, as on iPhone and iPad.
         AdultLock.shared.isActive = true
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
