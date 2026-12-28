@@ -577,6 +577,12 @@ final class PlexHomeViewController: UIViewController {
     /// A provider library's own rows (Continue Watching, Recently Added), the
     /// counterpart of `dataStore.libraryItemsByKey[key]` for Plex.
     private var providerLibraryRows: CachedHomeRail = []
+    /// An IPTV library's folders, by their row's id: each row reads on through its own.
+    private var subscriptionFolders: [String: MediaHub] = [:]
+    /// Hundreds of thousands of titles: its grid holds places for what was read and a little more, never one for each.
+    private var isSubscriptionLibrary: Bool { providerLibrary.map { MediaProviderKind(providerID: $0.providerID) == .iptv } ?? false }
+    /// Home's row of the subscriptions' latest films.
+    private lazy var iptvFilms = MergedTitlesModel()
     /// MediaItem hero for a provider library, and for a Home of other servers only.
     private var providerHeroItems: [MediaItem] = []
 
@@ -871,6 +877,7 @@ final class PlexHomeViewController: UIViewController {
         observeWatchlist()
         observeUserDefaults()
         observeAuth()
+        observeSubscriptions()
 
         // Prime the launch-pending flag BEFORE hero selection: on a cold
         // launch it keeps the hero slot out of the loading state until the
@@ -1069,6 +1076,8 @@ final class PlexHomeViewController: UIViewController {
     private var plexSearchMusic: [PlexMetadata] = []
     /// The other servers' hits for the current query; mixed into Plex's rows.
     private var otherServersSearchHits = SearchHits()
+    /// The IPTV subscriptions' films and series, always after the servers'.
+    private var iptvSearchHits = SearchHits()
     private var isSearchLoading = false
     private var searchError: String?
     private var lastSubmittedQuery = ""
@@ -1105,6 +1114,8 @@ final class PlexHomeViewController: UIViewController {
     }
 
     private func saveRecentSearchItem(_ item: MediaItem) {
+        // Kept, it would still show once the adult lock or the setting hides it.
+        guard MediaProviderKind(providerID: item.ref.providerID) != .iptv else { return }
         var items = recentSearchItems
         items.removeAll { $0.ref == item.ref }
         items.insert(item, at: 0)
@@ -1144,6 +1155,7 @@ final class PlexHomeViewController: UIViewController {
             plexSearchHits = SearchHits()
             plexSearchMusic = []
             otherServersSearchHits = SearchHits()
+            iptvSearchHits = SearchHits()
             lastSubmittedQuery = ""
             applySnapshot(animated: false)
             return
@@ -1166,7 +1178,7 @@ final class PlexHomeViewController: UIViewController {
         guard case .search = mode else { return }
         let trimmed = trimmedSearchQuery
         guard trimmed.count >= Self.searchMinQueryLength else { return }
-        if trimmed == lastSubmittedQuery && !(plexSearchHits.isEmpty && plexSearchMusic.isEmpty && otherServersSearchHits.isEmpty) { return }
+        if trimmed == lastSubmittedQuery && !(plexSearchHits.isEmpty && plexSearchMusic.isEmpty && otherServersSearchHits.isEmpty && iptvSearchHits.isEmpty) { return }
 
         searchTask?.cancel()
         searchToken += 1
@@ -1242,10 +1254,12 @@ final class PlexHomeViewController: UIViewController {
     }
 
     private func performSearch(query: String, token: Int) async {
-        guard authManager.selectedServerToken != nil || ServerDataStore.shared.isSignedIn else { return }
+        guard isSignedIn else { return }
 
         isSearchLoading = true
         searchError = nil
+        // On the device already: it waits for no server, and none waits for it.
+        async let subscriptions: Void = searchSubscriptions(query, token: token)
 
         // The device's own answer shows at once; the servers' adds episodes, collections, music and anything new.
         let device = DeviceCatalog.shared
@@ -1280,6 +1294,7 @@ final class PlexHomeViewController: UIViewController {
         }
         let (plexResult, othersResult) = await (plex.value, others.value)
         early.cancel()
+        await subscriptions
         guard token == searchToken else { return }
 
         let answer = try? plexResult.get()
@@ -1288,11 +1303,25 @@ final class PlexHomeViewController: UIViewController {
         otherServersSearchHits = othersInstant.merging(serverAnswer: (try? othersResult.get()) ?? SearchHits())
         isSearchLoading = false
         // Out of reach of the servers, the device's answer stands.
-        searchError = hasInstant ? nil : Self.searchErrorMessage(plex: plexResult.map { !$0.hits.isEmpty || !$0.music.isEmpty },
+        searchError = hasInstant || !iptvSearchHits.isEmpty ? nil : Self.searchErrorMessage(plex: plexResult.map { !$0.hits.isEmpty || !$0.music.isEmpty },
                                                                  otherServers: othersResult.map { !$0.isEmpty })
         lastSubmittedQuery = query
         applySnapshot(animated: false)
         reconfigureVisibleSearchCells()
+    }
+
+    private func searchSubscriptions(_ query: String, token: Int) async {
+        var found = SearchHits()
+        for provider in IPTVLibraries.shared.providers {
+            // By the registry, which gives a child none.
+            guard let provider = MediaProviderRegistry.shared.provider(for: provider.id),
+                  let hits = try? await provider.searchHits(query, inLibraries: nil) else { continue }
+            found.titles += hits.titles
+        }
+        guard token == searchToken else { return }
+        let changed = found.titles.map(\.ref) != iptvSearchHits.titles.map(\.ref)
+        iptvSearchHits = found
+        if changed { applySnapshot(animated: false) }
     }
 
     private static let searchGrace: Duration = .seconds(2)
@@ -1328,7 +1357,7 @@ final class PlexHomeViewController: UIViewController {
             all.shelves = plexSearchHits.shelves + all.shelves
         }
         let others = all.joined(servers: servers)
-        guard !plex.isEmpty || !others.isEmpty || !plexSearchMusic.isEmpty else { return [.searchState()] }
+        guard !plex.isEmpty || !others.isEmpty || !plexSearchMusic.isEmpty || !iptvSearchHits.isEmpty else { return [.searchState()] }
 
         func titles(_ hits: SearchHits, _ kinds: Set<MediaKind>) -> [MediaItem] {
             hits.titles.filter { kinds.contains($0.kind) }
@@ -1366,6 +1395,13 @@ final class PlexHomeViewController: UIViewController {
             let id = HomeSectionID.searchGroup("music")
             sections.append(.searchGrid(id: id, title: String(localized: "Music"), items: mapToMediaItems(plexSearchMusic)))
             searchGroupMetas[id] = plexSearchMusic
+        }
+        for (kind, title) in [(MediaKind.movie, String(localized: "Movies")), (.show, String(localized: "TV Shows"))] {
+            let items = titles(iptvSearchHits, [kind])
+            guard !items.isEmpty else { continue }
+            var section = HomeSectionData.searchGrid(id: .searchGroup("iptv:\(kind)"), title: title, items: items)
+            section.sourceBadge = MediaProviderKind.iptv.displayName
+            sections.append(section)
         }
         return sections
     }
@@ -1500,7 +1536,14 @@ final class PlexHomeViewController: UIViewController {
         async let collections = provider.collections(in: library)
         var heroChanged = false
         do {
-            providerLibraryRows = try await rows.map(ServerDataStore.row)
+            let hubs = try await rows
+            providerLibraryRows = hubs.map(ServerDataStore.row)
+            if isSubscriptionLibrary {
+                subscriptionFolders = Dictionary(zip(providerLibraryRows.map(\.id), hubs)) { first, _ in first }.filter { $0.value.pagingKey != nil }
+                for index in providerLibraryRows.indices {
+                    providerLibraryRows[index].hubKey = subscriptionFolders[providerLibraryRows[index].id]?.pagingKey
+                }
+            }
             let hero = Self.heroItems(from: providerLibraryRows)
             heroChanged = hero.map(\.ref.itemID) != providerHeroItems.map(\.ref.itemID)
             providerHeroItems = hero
@@ -1710,10 +1753,12 @@ final class PlexHomeViewController: UIViewController {
                 let result = try await fetchPage(start)
                 guard gen == self.gridGeneration else { return }
                 if page == 0 { self.pageZero = .loaded }
-                let total = result.totalSize ?? max(self.gridItems.count, start + result.items.count)
+                let listed = result.totalSize ?? max(self.gridItems.count, start + result.items.count)
+                let total = self.isSubscriptionLibrary
+                    ? Self.openGridCount(shown: self.gridItems.count, read: start + result.items.count, listed: listed) : listed
                 let countChanged = total != self.gridItems.count
-                if countChanged {
-                    self.totalGridCount = total
+                if countChanged || self.totalGridCount != listed {
+                    self.totalGridCount = listed
                     self.writeGridItems(Array(self.gridItems.prefix(total))
                         + Array(repeating: nil, count: max(0, total - self.gridItems.count)))
                 }
@@ -1770,6 +1815,11 @@ final class PlexHomeViewController: UIViewController {
         dataSource.apply(snap, animatingDifferences: false)
     }
 
+    /// The places of a grid too long to have one for each title: two pages past what was read.
+    nonisolated static func openGridCount(shown: Int, read: Int, listed: Int) -> Int {
+        min(listed, max(shown, read + 2 * 60))
+    }
+
     /// Slots a landed page may write: `start..<end`, with `end` clamped to the
     /// slot count and never below `start`. A reload can answer for a page that
     /// begins past a grid that has since shrunk, and `start..<end` with
@@ -1799,6 +1849,7 @@ final class PlexHomeViewController: UIViewController {
         alphabetBar.setLetters([])
         alphabetBar.isHidden = true
         guard case .library(let key, _) = mode,
+              !isSubscriptionLibrary,   // a letter leads to a place its grid does not hold yet
               !gridShowsCollections, !libraryFilter.isActive,   // letter counts ignore filters
               gridSort == .titleAsc || gridSort == .titleDesc else { return }
         let gen = gridGeneration
@@ -2751,8 +2802,10 @@ final class PlexHomeViewController: UIViewController {
             return MediaProviderRegistry.shared.provider(for: providerLibrary.providerID) != nil
         }
         switch mode {
-        case .home, .search:
+        case .home:
             return authManager.hasCredentials || ServerDataStore.shared.isSignedIn
+        case .search:
+            return authManager.hasCredentials || ServerDataStore.shared.isSignedIn || !IPTVLibraries.shared.libraries.isEmpty
         case .favorites:
             return PersonalHomeRows.offersFavorites
         case .collection(let item) where !item.ref.isPlex:
@@ -3859,6 +3912,53 @@ final class PlexHomeViewController: UIViewController {
         }
         if labelsFlipped { reconfigureVisibleHeaders() }
         updateHomeState()
+    }
+
+    /// The films and series of the IPTV subscriptions, as the adult lock and the setting leave them.
+    private func observeSubscriptions() {
+        switch mode {
+        case .home:
+            IPTVLibraries.shared.$libraries.combineLatest(AdultLock.shared.$shield).receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.readIPTVFilms() }.store(in: &dataStoreObservers)
+            iptvFilms.$titles.dropFirst().receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.setNeedsSnapshotApply() }.store(in: &dataStoreObservers)
+        case .search:
+            IPTVLibraries.shared.$libraries.map { _ in }.merge(with: AdultLock.shared.$shield.map { _ in }).dropFirst(2)
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] in
+                    guard let self else { return }
+                    iptvSearchHits = SearchHits()
+                    applySnapshot(animated: false)
+                    updateHomeState()
+                    let query = trimmedSearchQuery, token = searchToken
+                    if query.count >= Self.searchMinQueryLength { Task { await self.searchSubscriptions(query, token: token) } }
+                }.store(in: &dataStoreObservers)
+        case .library where isSubscriptionLibrary:
+            AdultLock.shared.$shield.dropFirst().removeDuplicates().receive(on: DispatchQueue.main)
+                .sink { [weak self] _ in self?.startSubscriptionLibraryAfresh() }.store(in: &dataStoreObservers)
+        default: break
+        }
+    }
+
+    private func readIPTVFilms() {
+        let libraries = IPTVLibraries.shared.libraries.filter { $0.kind == .movies }
+        if libraries.isEmpty { iptvFilms.forget() } else { AllTitles.shared.show(libraries, in: iptvFilms, sort: .addedAtDesc) }
+    }
+
+    /// Nothing the adult lock hides now may stay from before.
+    private func startSubscriptionLibraryAfresh() {
+        resetGrid()
+        providerLibraryRows = []
+        providerHeroItems = []
+        subscriptionFolders = [:]
+        paginationStates = [:]
+        filterOptions = LibraryFilterOptions()
+        pageZero = .loading
+        applySnapshot(animated: false)
+        updateHomeState()
+        loadGridPage(containing: 0)
+        loadFilterOptions()
+        Task { await refreshThisLibraryHubs() }
     }
 
     private func observeWatchlist() {
@@ -5079,6 +5179,13 @@ final class PlexHomeViewController: UIViewController {
                 sections.append(.recommendations(items: mapToMediaItems(recommendations)))
             }
             // else: no section when recommendations come back empty.
+        }
+
+        // Apart from the servers' rows, and after them all.
+        if !iptvFilms.titles.isEmpty {
+            sections.append(.hub(id: HomeSectionID(raw: "iptvFilms"), title: String(localized: "Movies from Your IPTV"),
+                                 items: Array(iptvFilms.titles.prefix(HomeFeed.railLimit)), isContinueWatching: false,
+                                 hubKey: nil, hubIdentifier: nil))
         }
 
         return sections
@@ -7964,22 +8071,30 @@ extension PlexHomeViewController: UICollectionViewDelegate {
             return
         }
 
-        guard let serverURL = authManager.selectedServerURL,
-              let token = authManager.selectedServerToken else { return }
+        let start = state.loadedItems.count, count = paginationPageSize
+        let next: () async throws -> (items: [MediaItem], totalSize: Int?)
+        if let folder = subscriptionFolders[sectionID.raw] {
+            guard let provider = MediaProviderRegistry.shared.provider(for: folder.providerID) else { return }
+            next = {
+                let page = try await provider.hubPage(folder, page: Page(offset: start, limit: count))
+                return (page.items, page.total)
+            }
+        } else {
+            guard let serverURL = authManager.selectedServerURL,
+                  let token = authManager.selectedServerToken else { return }
+            next = { [weak self] in
+                let result = try await PlexNetworkManager.shared.getHubItems(
+                    serverURL: serverURL, authToken: token, hubKey: hubKey, hubIdentifier: hubIdentifier, start: start, count: count)
+                return (self?.mapToMediaItems(result.items) ?? [], result.totalSize)
+            }
+        }
 
         state.isLoadingMore = true
         paginationStates[sectionID] = state
         applySnapshot(animated: false)  // show skeleton
 
         do {
-            let result = try await PlexNetworkManager.shared.getHubItems(
-                serverURL: serverURL,
-                authToken: token,
-                hubKey: hubKey,
-                hubIdentifier: hubIdentifier,
-                start: state.loadedItems.count,
-                count: paginationPageSize
-            )
+            let result = try await next()
 
             // Refetch state in case anything else (refresh, etc.) mutated
             // it while we awaited the network call.
@@ -7991,10 +8106,9 @@ extension PlexHomeViewController: UICollectionViewDelegate {
             if result.items.isEmpty {
                 freshState.hasReachedEnd = true
             } else {
-                // Map the page to MediaItem, then dedupe by ref.itemID (the ratingKey).
-                let mapped = mapToMediaItems(result.items)
+                // Dedupe by ref.itemID (the ratingKey).
                 let existingKeys = Set(freshState.loadedItems.map { $0.ref.itemID })
-                let newItems = mapped.filter { item in
+                let newItems = result.items.filter { item in
                     !item.ref.itemID.isEmpty && !existingKeys.contains(item.ref.itemID)
                 }
                 if newItems.isEmpty {

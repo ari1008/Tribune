@@ -150,6 +150,7 @@ enum ShellSidebarModel {
         profileAvatar: URL? = nil,
         canSwitchProfile: Bool = false,
         hasMediaServer: Bool = true,
+        iptvLibraries: [ShellSidebarItem] = [],
         playlistServers: [PlaylistServer] = [],
         pages: [SidebarPage] = [],
         nowPlaying: SidebarNowPlaying? = nil
@@ -169,10 +170,10 @@ enum ShellSidebarModel {
         }
         sections.append(ShellSidebarSection(title: nil, items: header))
 
-        // Search, Discover and the watchlist need a media server. Without one,
+        // Search asks the servers and the subscriptions' films. Discover and the watchlist need a media server. Without one,
         // Home is only the welcome screen, kept while there is no Live TV instead.
         var top: [ShellSidebarItem] = []
-        if hasMediaServer {
+        if hasMediaServer || !iptvLibraries.isEmpty {
             top.append(ShellSidebarItem(tab: .search, title: String(localized: "Search"), icon: "magnifyingglass"))
         }
         if !opensToLiveTV(hasMediaServer: hasMediaServer, liveTVSources: liveTVSources) {
@@ -221,6 +222,10 @@ enum ShellSidebarModel {
             }
             let title = section.server == nil ? nil : section.keys.first.flatMap { byKey[$0]?.serverName }
             sections.append(ShellSidebarSection(title: title, items: items))
+        }
+        // Apart from the servers', and never among the rows the viewer arranges.
+        if !iptvLibraries.isEmpty {
+            sections.append(ShellSidebarSection(title: MediaProviderKind.iptv.displayName, items: iptvLibraries))
         }
         bottom.append(ShellSidebarItem(tab: .settings, title: String(localized: "Settings"), icon: "gearshape.fill"))
         sections.append(ShellSidebarSection(title: nil, items: bottom))

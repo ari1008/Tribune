@@ -815,7 +815,7 @@ enum SettingsContent {
         [
             SettingsRowItem(id: "liveTVSources", title: "Live TV Sources", kind: .navigation(.iptv)),
             SettingsRowItem(id: "liveTVFavorites", title: "Favorites", kind: .navigation(.liveTVFavorites)),
-        ] + adultLockRows + liveTVLookRows + [
+        ] + iptvLibraryRows + adultLockRows + liveTVLookRows + [
             toggle("combineSources", "Combine Sources", key: "combineLiveTVSources", default: true),
             toggle("switchCopies", "Switch When a Channel Stops", key: ChannelFailover.enabledKey, default: true),
         ]

@@ -113,6 +113,10 @@ struct RivuletApp: App {
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
             MainActor.assumeIsolated { _ = AdultLock.shared.lockAgain() }
         }
+        // After the lock, which decides what is in their lists.
+        _ = LiveTVDataStore.shared
+        IPTVLibraries.shared.start()
+        SubscriptionLine.shared.giveUp = { RunningStreams.shared.stopAll() }
 
         #if !DEBUG
         // Sentry starts 3 s after launch: in init() its uploads beat the network

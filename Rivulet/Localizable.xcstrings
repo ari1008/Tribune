@@ -2459,6 +2459,16 @@
         }
       }
     },
+    "%lld movies, %lld shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld films, %lld séries"
+          }
+        }
+      }
+    },
     "%lld of %lld" : {
       "localizations" : {
         "de" : {
@@ -8719,6 +8729,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "投放"
+          }
+        }
+      }
+    },
+    "Categories" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Catégories"
           }
         }
       }
@@ -22662,6 +22682,16 @@
         }
       }
     },
+    "IPTV Movies & Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films et séries IPTV"
+          }
+        }
+      }
+    },
     "Isolate" : {
       "localizations" : {
         "de" : {
@@ -25613,6 +25643,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Films et séries à demander"
+          }
+        }
+      }
+    },
+    "Movies from Your IPTV" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films de votre IPTV"
           }
         }
       }
@@ -35099,6 +35139,16 @@
         }
       }
     },
+    "Refresh Movies & Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiser les films et séries"
+          }
+        }
+      }
+    },
     "Refreshing Channels…" : {
       "localizations" : {
         "de" : {
@@ -40985,6 +41035,16 @@
         }
       }
     },
+    "Shows the movies and TV shows your IPTV subscription offers in a category of their own, and in Search after your servers' results." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche les films et séries de votre abonnement IPTV dans une catégorie à part, et dans la recherche après les résultats de vos serveurs."
+          }
+        }
+      }
+    },
     "Shows the password as you type it and on its row." : {
       "localizations" : {
         "de" : {
@@ -43300,6 +43360,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "ИСТОЧНИК"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "来源"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "來源"
+          }
+        }
+      }
+    },
+    "Source" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quelle"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Πηγή"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Source"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Источник"
           }
         },
         "zh-Hans" : {

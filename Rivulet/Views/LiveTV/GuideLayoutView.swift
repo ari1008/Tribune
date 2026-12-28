@@ -205,7 +205,8 @@ struct GuideLayoutView: View {
         }
         .onReceive(tick) { t in now = t }
         // Backgrounding ends the corner channel too: its tune expires (#390).
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)) { _ in
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didEnterBackgroundNotification)
+            .merge(with: NotificationCenter.default.publisher(for: .runningStreamsStopped))) { _ in
             miniSession?.stop()
             miniSession = nil
         }
