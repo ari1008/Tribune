@@ -133,6 +133,7 @@ struct IOSAccountView: View {
             }
             NavigationLink("Licenses") { IOSLicensesView() }
             NavigationLink("Leave a Tip") { IOSTipJarView() }
+            NavigationLink("Why Is It Stuttering?") { IOSStutterTestView() }
             IOSSendDiagnosticsRow()
         }
 

@@ -342,6 +342,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         windowSeeker.cancelPending()
         keepalive.stop()
         watchTask?.cancel()
+        StallLog.shared.beginPlay()
         let channel = channel
         if !isTile, !(await store.mayStart(channel, ask: ask)) {
             if !Task.isCancelled { notice = LiveStartQuestion.declined }
