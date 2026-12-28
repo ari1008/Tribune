@@ -40,7 +40,8 @@ final class SportEventViewController: UIViewController {
         view.backgroundColor = AppColors.background
         setUpLeft()
         setUpTable()
-        Publishers.Merge3(page.objectWillChange, scores.objectWillChange, SportFollowStore.shared.objectWillChange)
+        Publishers.Merge4(page.objectWillChange, scores.objectWillChange, SportFollowStore.shared.objectWillChange,
+                          TeamRecordings.shared.objectWillChange)
             .debounce(for: .milliseconds(100), scheduler: DispatchQueue.main)
             .sink { [weak self] in self?.show() }
             .store(in: &subscriptions)
@@ -128,7 +129,8 @@ final class SportEventViewController: UIViewController {
         scoreboard.configure(event, hidesScore: hidesScore)
         showActions(SportEventMenu.actions(for: page.event, broadcasts: page.broadcasts ?? [], replays: page.replays,
                                            handlers: .init(playing: page.event, from: self)).flatMap(\.self))
-        sections = SportEventSection.sections(for: event, recap: page.recap, broadcasts: page.broadcasts ?? [], hidesScore: hidesScore)
+        sections = SportEventSection.sections(for: event, recap: page.recap, broadcasts: page.broadcasts ?? [], hidesScore: hidesScore,
+                                              recording: TeamRecordings.shared.states[page.event.id])
         table.reloadData()
         showMessage(hidesScore: hidesScore)
     }

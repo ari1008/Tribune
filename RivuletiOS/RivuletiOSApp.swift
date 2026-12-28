@@ -69,6 +69,7 @@ struct RivuletiOSApp: App {
         DownloadCenter.shared.start()
         IOSDownloadActivity.shared.start()
         IOSRecordingActivity.shared.start()
+        IOSMatchStartPrompt.start()
         IOSAlertCenter.shared.start()
         IOSLiveScores.shared.start()
         IOSProfileGate.shared.start()

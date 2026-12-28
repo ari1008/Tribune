@@ -58,11 +58,23 @@ final class BusyLineTests: XCTestCase {
         XCTAssertFalse(line.mayBeOurs(at: Date().addingTimeInterval(60)))
     }
 
-    private func line() async -> BusyLine? {
+    func test_aPlaylistFromAPanel_tellsItsStreamLimit() async {
+        serve(stream: 200, open: 0, limit: 1)
+        let playlist = URL(string: "http://panel.test/get.php?username=me&password=pass&type=m3u_plus")!
+        let source = IPTVProvider(m3uURL: playlist, epgURL: nil, sourceId: "test", displayName: "Essai", session: stubbed)
+        let limit = await source.streamLimit()
+        XCTAssertEqual(limit, 1)
+    }
+
+    private var stubbed: URLSession {
         let config = URLSessionConfiguration.ephemeral
         config.protocolClasses = [PanelStub.self]
-        return await BusyLine.refusing(stream, headers: [:], panel: stream, source: "Essai", holder: .anotherDevice,
-                                       settling: .zero, session: URLSession(configuration: config))
+        return URLSession(configuration: config)
+    }
+
+    private func line() async -> BusyLine? {
+        await BusyLine.refusing(stream, headers: [:], panel: stream, source: "Essai", holder: .anotherDevice,
+                                settling: .zero, session: stubbed)
     }
 
     private func serve(stream status: Int, open: Int?, limit: Int) {

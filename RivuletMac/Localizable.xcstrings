@@ -86,6 +86,16 @@
         }
       }
     },
+    "%@ Is About to Record" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ va être enregistré"
+          }
+        }
+      }
+    },
     "%@ is already playing on another device, and that is all it allows. Starting %@ may stop it there." : {
       "localizations" : {
         "fr" : {
@@ -4498,6 +4508,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "用於節目資訊的 XMLTV 連結。如果播放列表已附帶節目表，請留空。"
+          }
+        }
+      }
+    },
+    "Another device is using the subscription, which gives one stream at a time: recording can cut it there. Without an answer, the match is recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre appareil utilise l’abonnement, qui ne donne qu’un flux à la fois : l’enregistrement peut le couper. Sans réponse, le match est enregistré."
           }
         }
       }
@@ -12124,6 +12144,26 @@
         }
       }
     },
+    "Don’t Record" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas enregistrer"
+          }
+        }
+      }
+    },
+    "Don’t Record This Match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas enregistrer ce match"
+          }
+        }
+      }
+    },
     "Download" : {
       "localizations" : {
         "de" : {
@@ -18110,6 +18150,16 @@
         }
       }
     },
+    "Keep Watching" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer à regarder"
+          }
+        }
+      }
+    },
     "Keeps your settings, favorites, channel lists and teams the same on all your devices. Sign in to your servers and Live TV sources on each one." : {
       "localizations" : {
         "de" : {
@@ -21603,6 +21653,16 @@
         }
       }
     },
+    "Not in your guide yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore dans votre guide"
+          }
+        }
+      }
+    },
     "Not in Your Library" : {
       "localizations" : {
         "de" : {
@@ -22985,6 +23045,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "「原始」會依伺服器上的樣子儲存檔案。較小的尺寸會先由伺服器轉換，等於或高於檔案本身尺寸的選項則下載原始檔案。"
+          }
+        }
+      }
+    },
+    "Overlaps %@: the subscription can’t record both" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En même temps que %@ : l’abonnement ne peut pas enregistrer les deux"
           }
         }
       }
@@ -26415,6 +26485,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "錄影整部影集"
+          }
+        }
+      }
+    },
+    "Record the Match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer le match"
+          }
+        }
+      }
+    },
+    "Record This Match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer ce match"
+          }
+        }
+      }
+    },
+    "Record This One Instead" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer plutôt celui-ci"
           }
         }
       }
@@ -35701,6 +35801,16 @@
         }
       }
     },
+    "The subscription gives one stream at a time: recording closes what you are watching. Without an answer, the match is recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’abonnement ne donne qu’un flux à la fois : l’enregistrement ferme ce que vous regardez. Sans réponse, le match est enregistré."
+          }
+        }
+      }
+    },
     "The Wi-Fi is too slow for this video: %@, and it takes %@ to play well." : {
       "localizations" : {
         "fr" : {
@@ -35971,6 +36081,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此頻道目前沒有回應。"
+          }
+        }
+      }
+    },
+    "This device is recording %@, and the subscription gives one stream at a time. Watching %@ may stop it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil enregistre %1$@, et l’abonnement ne donne qu’un flux à la fois. Regarder %2$@ peut arrêter l’enregistrement."
           }
         }
       }
@@ -39981,6 +40101,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "寬螢幕"
+          }
+        }
+      }
+    },
+    "Will be downloaded from %@ once it’s over" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sera téléchargé depuis %@ une fois terminé"
+          }
+        }
+      }
+    },
+    "Will be recorded on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sera enregistré sur %@"
+          }
+        }
+      }
+    },
+    "Will be recorded on %@, if the app is open" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sera enregistré sur %@, si l’app est ouverte"
+          }
+        }
+      }
+    },
+    "Won’t be recorded" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne sera pas enregistré"
           }
         }
       }

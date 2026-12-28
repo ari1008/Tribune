@@ -91,6 +91,16 @@
         }
       }
     },
+    "%@ Is About to Record" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ va être enregistré"
+          }
+        }
+      }
+    },
     "%@ is already playing on another device, and that is all it allows. Starting %@ may stop it there." : {
       "localizations" : {
         "fr" : {
@@ -591,6 +601,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 電視直播"
+          }
+        }
+      }
+    },
+    "%@ Matches Will Be Recorded" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les matchs seront enregistrés : %@"
           }
         }
       }
@@ -6187,6 +6207,16 @@
         }
       }
     },
+    "An Apple TV can’t record by itself. Add Dispatcharr in Settings, or switch this on from your iPhone or iPad." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une Apple TV ne peut pas enregistrer seule. Ajoutez Dispatcharr dans les réglages, ou activez ceci depuis votre iPhone ou iPad."
+          }
+        }
+      }
+    },
     "An Ether-Remix server signs in here too, with its own address, once Jellyfin is turned on under Applications in its console." : {
       "localizations" : {
         "fr" : {
@@ -6283,6 +6313,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annoncé sur %@. Aucune de tes chaînes ne porte ce nom."
+          }
+        }
+      }
+    },
+    "Another device is using the subscription, which gives one stream at a time: recording can cut it there. Without an answer, the match is recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre appareil utilise l’abonnement, qui ne donne qu’un flux à la fois : l’enregistrement peut le couper. Sans réponse, le match est enregistré."
           }
         }
       }
@@ -15238,6 +15278,26 @@
         }
       }
     },
+    "Don’t Record" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas enregistrer"
+          }
+        }
+      }
+    },
+    "Don’t Record This Match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas enregistrer ce match"
+          }
+        }
+      }
+    },
     "Download failed, select to retry" : {
       "localizations" : {
         "de" : {
@@ -23376,6 +23436,16 @@
         }
       }
     },
+    "Keep Watching" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer à regarder"
+          }
+        }
+      }
+    },
     "Keeps the height channels of object-based soundtracks, lossless over HDMI. Some soundtracks need 7.1.4 or 9.1.6." : {
       "localizations" : {
         "de" : {
@@ -28241,6 +28311,16 @@
         }
       }
     },
+    "Not in your guide yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore dans votre guide"
+          }
+        }
+      }
+    },
     "Not in Your Library" : {
       "localizations" : {
         "de" : {
@@ -28351,6 +28431,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Non lancé, pour laisser continuer la lecture ou l’enregistrement en cours."
+          }
+        }
+      }
+    },
+    "Nothing Can Record Yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien ne peut enregistrer pour l’instant"
           }
         }
       }
@@ -29907,6 +29997,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他頻道"
+          }
+        }
+      }
+    },
+    "Overlaps %@: the subscription can’t record both" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En même temps que %@ : l’abonnement ne peut pas enregistrer les deux"
           }
         }
       }
@@ -34887,6 +34987,16 @@
         }
       }
     },
+    "Record All %@ Matches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer tous les matchs : %@"
+          }
+        }
+      }
+    },
     "Record Episode" : {
       "localizations" : {
         "de" : {
@@ -35023,6 +35133,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "錄影整部影集"
+          }
+        }
+      }
+    },
+    "Record the Match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer le match"
+          }
+        }
+      }
+    },
+    "Record This Match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer ce match"
+          }
+        }
+      }
+    },
+    "Record This One Instead" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer plutôt celui-ci"
           }
         }
       }
@@ -44732,6 +44872,16 @@
         }
       }
     },
+    "Stop Recording %@ Matches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne plus enregistrer les matchs : %@"
+          }
+        }
+      }
+    },
     "Stopped" : {
       "localizations" : {
         "de" : {
@@ -48573,6 +48723,16 @@
         }
       }
     },
+    "The subscription gives one stream at a time: recording closes what you are watching. Without an answer, the match is recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’abonnement ne donne qu’un flux à la fois : l’enregistrement ferme ce que vous regardez. Sans réponse, le match est enregistré."
+          }
+        }
+      }
+    },
     "The teams, favorites, lists and tracking accounts of %@ will be removed." : {
       "localizations" : {
         "fr" : {
@@ -48973,6 +49133,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此副本"
+          }
+        }
+      }
+    },
+    "This device is recording %@, and the subscription gives one stream at a time. Watching %@ may stop it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil enregistre %1$@, et l’abonnement ne donne qu’un flux à la fois. Regarder %2$@ peut arrêter l’enregistrement."
           }
         }
       }
@@ -55245,6 +55415,46 @@
         }
       }
     },
+    "Will be downloaded from %@ once it’s over" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sera téléchargé depuis %@ une fois terminé"
+          }
+        }
+      }
+    },
+    "Will be recorded on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sera enregistré sur %@"
+          }
+        }
+      }
+    },
+    "Will be recorded on %@, if the app is open" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sera enregistré sur %@, si l’app est ouverte"
+          }
+        }
+      }
+    },
+    "Won’t be recorded" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne sera pas enregistré"
+          }
+        }
+      }
+    },
     "Word or Phrase" : {
       "localizations" : {
         "de" : {
@@ -56933,6 +57143,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器目前拒絕新的串流。請稍候再試。"
+          }
+        }
+      }
+    },
+    "Your server records them, even when Rivulet is closed. New matches are looked for only while Rivulet is open: tvOS doesn’t let a closed app do it. When a subscription gives one stream at a time, nothing else of it can play while a match records." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre serveur les enregistre, même quand Rivulet est fermé. Les nouveaux matchs ne sont cherchés que quand Rivulet est ouvert : tvOS ne laisse pas une app fermée le faire. Quand un abonnement ne donne qu’un flux à la fois, rien d’autre ne peut être lu dessus pendant l’enregistrement d’un match."
           }
         }
       }

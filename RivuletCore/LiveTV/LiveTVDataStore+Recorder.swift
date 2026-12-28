@@ -62,6 +62,15 @@ extension LiveTVDataStore {
         return recording
     }
 
+    /// The recording this device is making that watching `channel` may stop.
+    private func recordingHereAtRisk(watching channel: UnifiedChannel) async -> DeviceRecording? {
+        let recorder = DeviceRecorder.shared
+        guard recorder.runningSources.contains(channel.sourceId),
+              let recording = recorder.recordings.first(where: { $0.status == .recording && !recordingsPutAtRisk.contains($0.id) }),
+              await streamLimit(ofSource: channel.sourceId) == 1 else { return nil }
+        return recording
+    }
+
     /// Whether other devices have every stream of `channel`'s subscription. What this one holds does not count:
     /// a channel it just left, a recording or a download.
     func isTakenElsewhere(_ channel: UnifiedChannel) async -> Bool {
@@ -75,6 +84,11 @@ extension LiveTVDataStore {
     /// Asks before `channel` puts a recording at risk, or cuts someone who is watching the same subscription elsewhere.
     /// False when the viewer would rather not.
     func mayStart(_ channel: UnifiedChannel, ask: (LiveStartQuestion) async -> Bool) async -> Bool {
+        if let recording = await recordingHereAtRisk(watching: channel) {
+            guard await ask(LiveStartQuestion(riskingRecordingHere: recording.title, watching: channel)) else { return false }
+            recordingsPutAtRisk.insert(recording.id)
+            return true
+        }
         guard let recording = await recordingAtRisk(watching: channel) else {
             guard await isTakenElsewhere(channel) else { return true }
             return await ask(LiveStartQuestion(cutting: BusyLine(source: name(ofSource: channel.sourceId), beforeStarting: channel.plainName)))

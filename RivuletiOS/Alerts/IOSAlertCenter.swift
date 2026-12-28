@@ -13,7 +13,8 @@ final class IOSAlertCenter: ObservableObject {
     static let shared = IOSAlertCenter()
     static let sportKey = "alertsSport", releasesKey = "alertsReleases"
     private static let taskIdentifier = "com.gstudios.rivulet.alerts.refresh"
-    private static let sportPrefix = "alert.sport.", releasePrefix = "alert.release.", newsPrefix = "alert.news."
+    private static let sportPrefix = "alert.sport.", releasePrefix = "alert.release.", newsPrefix = "alert.news.", recordingPrefix = "alert.recording."
+    private static let toldOverlapsKey = "alertsToldOverlaps"
 
     @Published private(set) var isAllowed = true
     @Published private(set) var sportAlerts: [PlannedAlert] = []
@@ -61,9 +62,30 @@ final class IOSAlertCenter: ObservableObject {
     private func update() async {
         let follows = SportFollowStore.shared
         if !follows.teams.isEmpty || !follows.competitions.isEmpty { await allow() }
+        await updateRecordings()
+        guard !Task.isCancelled else { return }
         await updateSport()
         guard !Task.isCancelled else { return }
         await updateReleases()
+    }
+
+    // MARK: Recorded teams
+
+    /// Sets the new matches to record, here so that a background run does it too, and tells of a choice to make.
+    private func updateRecordings() async {
+        guard !LiveTVDataStore.shared.epg.isEmpty else { return }
+        let recordings = TeamRecordings.shared
+        await recordings.refresh()
+        for event in recordings.overlapping where toldOverlaps.insert(event.id).inserted {
+            await add(PlannedAlert(id: event.id, date: Date(), title: String(localized: "Two Matches at the Same Time"),
+                                   body: "\(event.name). \(recordings.states[event.id]?.text ?? "")"), prefix: Self.recordingPrefix)
+        }
+    }
+
+    /// Kept, so that opening the app again doesn't tell it twice.
+    private var toldOverlaps: Set<String> {
+        get { Set(UserDefaults.standard.stringArray(forKey: Self.toldOverlapsKey) ?? []) }
+        set { UserDefaults.standard.set(Array(newValue.suffix(50)), forKey: Self.toldOverlapsKey) }
     }
 
     // MARK: Sport

@@ -8,6 +8,7 @@ struct IOSSportTeamView: View {
     let team: SportTeam
     @ObservedObject private var follows = SportFollowStore.shared
     @ObservedObject private var scores = ScoreGuard.shared
+    @ObservedObject private var recordings = TeamRecordings.shared
     @State private var events: [SportEvent]?
     @State private var broadcasts: [String: [Broadcast]] = [:]
     @State private var ranking: (table: StandingsTable, row: StandingsTable.Row)?
@@ -20,6 +21,7 @@ struct IOSSportTeamView: View {
             Section { header }
                 .listRowInsets(EdgeInsets())
                 .listRowBackground(Color.clear)
+            if follows.follows(team) || recordings.records(team) { IOSTeamRecordingSection(team: team) }
             if let next = coming.first {
                 Section("Next Match") { IOSSportEventRow(event: next, broadcasts: broadcasts[next.id] ?? [], showsDay: true) }
             }

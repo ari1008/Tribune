@@ -36,7 +36,8 @@ enum SportEventMenu {
 
     static func actions(for event: SportEvent, broadcasts: [Broadcast], replays: [ChannelReplay],
                         handlers: Handlers) -> [[TileMenuAction]] {
-        [watch(event, broadcasts, handlers.play), watchAgain(event, replays, handlers.playReplay), score(event), follow(event)]
+        [watch(event, broadcasts, handlers.play), watchAgain(event, replays, handlers.playReplay),
+         score(event), follow(event), TVTeamRecordings.actions(for: event)]
             .filter { !$0.isEmpty }
     }
 
@@ -50,8 +51,9 @@ enum SportEventMenu {
         case .live where broadcasts.isEmpty: event.noChannelText
         case .live, .finished, .postponed: nil
         }
+        let recording = TeamRecordings.shared.states[event.id]?.text
         return TileMenuHeader(title: event.name, detail: [event.competition?.name, start].compactMap(\.self).joined(separator: " · "),
-                              summary: summary)
+                              summary: [summary, recording].compactMap(\.self).joined(separator: "\n"))
     }
 
     private static func watch(_ event: SportEvent, _ broadcasts: [Broadcast],
