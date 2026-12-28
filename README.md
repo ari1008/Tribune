@@ -2,8 +2,8 @@
 
 Une seule application pour les smartphones, les tablettes et Android TV, à partir d'Android 7.
 
-- **Films et séries** depuis ton serveur Emby (4.8.11 ou plus récent), Jellyfin ou Plex : accueil, bibliothèques, recherche, fiches, lecture avec reprise, choix du son et des sous-titres.
-- **Connexion** par l'adresse du serveur, Emby Connect, Quick Connect (Jellyfin) ou un code sur plex.tv, avec le choix de la personne et du serveur.
+- **Films et séries** depuis ton serveur Emby (4.8.11 ou plus récent), Jellyfin, Plex ou Silo : accueil, bibliothèques, recherche, fiches, lecture avec reprise, choix du son et des sous-titres.
+- **Connexion** par l'adresse du serveur, Emby Connect, Quick Connect (Jellyfin et Silo) ou un code sur plex.tv, avec le choix de la personne et du serveur.
 - **Plusieurs serveurs ensemble**, de n'importe quelle sorte : accueil, recherche, favoris et collections réunis, chaque bibliothèque au nom de son serveur, et sur la fiche d'un film les autres serveurs qui l'ont. Un serveur éteint n'empêche pas de voir les autres.
 - **Musique** de ton serveur : artistes, albums, playlists, genres, file d'attente, paroles synchronisées, téléchargements, fondu entre les titres, et lecture qui continue écran éteint.
 - **Photos** de ton serveur : dossiers, souvenirs, favoris, plein écran avec zoom, diaporama, et une carte des lieux avec Plex et Jellyfin.
@@ -18,7 +18,7 @@ Une seule application pour les smartphones, les tablettes et Android TV, à part
 - **Sous-titres en ligne** (Subvault, SubDL, SubSource, OpenSubtitles.com) avec tes propres comptes, ou pris dans un fichier, et décalage réglable.
 - **Enregistrement** d'une chaîne, une fois ou chaque semaine : sur l'appareil, même écran éteint ou application fermée, ou sur ton propre [Dispatcharr](https://github.com/Dispatcharr/Dispatcharr), qui enregistre avec l'appareil éteint. On peut regarder la chaîne pendant qu'elle s'enregistre, avec une seule connexion ouverte.
 - **Collections, recherche instantanée et « Ce soir »** : sagas, recherche qui pardonne les fautes de frappe, idées selon le temps que tu as, notes de Rotten Tomatoes, IMDb et autres avec tes propres clés gratuites.
-- **Demandes** à ton Jellyseerr ou Overseerr, sans quitter l'application.
+- **Demandes** à ton Jellyseerr, ton Overseerr ou ton serveur Silo, sans quitter l'application.
 - **Trakt, Simkl et Letterboxd** : ce que tu regardes, tes étoiles et tes « j'aime ».
 - **Widgets** sur le téléphone et la tablette (à regarder, ajouts récents, tes équipes) et rangée « Continuer à regarder » sur l'accueil d'Android TV.
 - **Plusieurs personnes**, chacune avec ses équipes, ses chaînes favorites, ses listes, ses demandes et ses comptes de suivi, et si elle veut un code à quatre chiffres et son propre utilisateur sur le serveur. La première personne règle tout : les autres n'ont la télé en direct que si elle la leur donne, et peuvent ajouter leur propre abonnement.

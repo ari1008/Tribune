@@ -4,6 +4,7 @@
 package com.ari1008.tribune.requests
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,9 +39,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
@@ -99,7 +103,7 @@ private val Availability.look: Pair<Int, ImageVector>? get() = when (this) {
     Availability.BLOCKED -> R.string.request_blocked to Icons.close
 }
 
-/** What the person asked for on their Seerr, and lists of what they could ask for. */
+/** What the person asked for on their Seerr or Silo, and lists of what they could ask for. */
 @Composable
 fun RequestsPage(app: TribuneApp, first: String?, navigator: Navigator) {
     val m = LocalMetrics.current
@@ -217,6 +221,13 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
         scope.launch { try { work() } catch (e: ServiceError) { error = e } finally { busy = false } }
     }
     val waiting = feed.requested.filter { it.request.key == title.key && it.request.canCancel }
+    // The button just pressed gives way to another one, which has to take the remote.
+    val actions = remember { FocusRequester() }
+    var holds by remember { mutableStateOf(false) }
+    var asked by remember { mutableStateOf(false) }
+    if (m.isTv) LaunchedEffect(busy, title.canRequest, waiting.size) {
+        if (busy) asked = true else if (asked) { withFrameNanos {}; if (!holds) runCatching { actions.requestFocus() } }
+    }
     val facts = listOfNotNull(title.year, title.minutes?.let { duration(it * 60_000L) }, title.genres.take(2).joinToString(", ").ifEmpty { null }).joinToString(" · ")
 
     val words = @Composable {
@@ -226,7 +237,10 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, Modifier.size(18.dp), Palette.text); Text(stringResource(text), style = Type.label) }
         }
         if (!m.isPhone) title.overview?.let { Text(it, maxLines = if (m.isTv) 4 else 6, overflow = TextOverflow.Ellipsis) }
-        FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
+        FlowRow(
+            Modifier.padding(top = 6.dp).focusRequester(actions).onFocusChanged { holds = it.hasFocus }.focusGroup(),
+            Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp),
+        ) {
             val wide = if (m.isPhone) Modifier.fillMaxWidth() else Modifier
             if (copy != null) ActionButton(stringResource(R.string.request_watch, server.label(server.of(copy.id))), { navigator.open(Page.Detail(copy.id)) }, wide.remembersFocus("watch", first = true), Icons.play, main = true)
             if (title.canRequest) ActionButton(stringResource(if (busy) R.string.request_sending else if (title.key.isFilm) R.string.request_film else R.string.request_seasons), {
@@ -273,9 +287,11 @@ private fun SeasonSheet(title: SeerrTitle, onClose: () -> Unit, onAsk: (List<Int
 fun SeerrAccountPage(app: TribuneApp, navigator: Navigator) {
     val center = app.requests
     val account by center.account.collectAsStateWithLifecycle()
-    var method by rememberSaveable { mutableStateOf(RequestCenter.Method.MEDIA_SERVER) }
-    // Everyone at home asks the same server, each under their own name.
-    var address by rememberSaveable { mutableStateOf(app.requests(null).account.value?.address?.toString().orEmpty()) }
+    val home = remember { app.requests(null).account.value }
+    var method by rememberSaveable { mutableStateOf(if (home?.credential?.isSilo == true) RequestCenter.Method.SILO else RequestCenter.Method.MEDIA_SERVER) }
+    // Everyone at home asks the same server, each under their own name. A Silo's address is no use to a Seerr, nor the other way round.
+    fun known(by: RequestCenter.Method) = home?.takeIf { it.credential.isSilo == (by == RequestCenter.Method.SILO) }?.address?.toString().orEmpty()
+    var address by rememberSaveable { mutableStateOf(known(method)) }
     var name by rememberSaveable { mutableStateOf("") }
     var secret by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
@@ -290,7 +306,7 @@ fun SeerrAccountPage(app: TribuneApp, navigator: Navigator) {
             try { center.signIn(address, method, name, secret); navigator.replace(Page.Requests()) } catch (e: ServiceError) { error = e } finally { busy = false }
         }
     }
-    FormPage("Seerr", navigator) {
+    FormPage(stringResource(R.string.requests), navigator) {
         Text(stringResource(R.string.seerr_about), color = Palette.secondary)
         account?.let { signedIn ->
             Text(stringResource(R.string.seerr_connected, signedIn.serverName, signedIn.userName), style = Type.label)
@@ -298,14 +314,15 @@ fun SeerrAccountPage(app: TribuneApp, navigator: Navigator) {
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (one in RequestCenter.Method.entries) Chip(
-                stringResource(when (one) { RequestCenter.Method.MEDIA_SERVER -> R.string.seerr_by_server; RequestCenter.Method.SEERR -> R.string.seerr_by_account; RequestCenter.Method.KEY -> R.string.online_key }),
-                one == method, { method = one; error = null }, Modifier.remembersFocus(one.name, first = one == RequestCenter.Method.MEDIA_SERVER),
+                stringResource(when (one) { RequestCenter.Method.MEDIA_SERVER -> R.string.seerr_by_server; RequestCenter.Method.SEERR -> R.string.seerr_by_account; RequestCenter.Method.KEY -> R.string.online_key; RequestCenter.Method.SILO -> R.string.silo_account }),
+                one == method, { if (address == known(method)) address = known(one); method = one; error = null }, Modifier.remembersFocus(one.name, first = one == method),
             )
         }
         error?.let { Text(explain(it), color = Palette.progress) }
-        Field(address, { address = it }, stringResource(R.string.seerr_address), KeyboardType.Uri)
+        Field(address, { address = it }, stringResource(if (method == RequestCenter.Method.SILO) R.string.silo_address else R.string.seerr_address), KeyboardType.Uri)
         if (!isKey) Field(name, { name = it }, stringResource(if (method == RequestCenter.Method.SEERR) R.string.seerr_email else R.string.field_username), if (method == RequestCenter.Method.SEERR) KeyboardType.Email else KeyboardType.Text)
         Field(secret, { secret = it }, stringResource(if (isKey) R.string.online_key else R.string.field_password), KeyboardType.Password, last = true, onDone = ::connect)
+        if (method == RequestCenter.Method.SILO) Text(stringResource(R.string.silo_about), color = Palette.secondary, style = Type.small)
         if (!isKey) Text(stringResource(R.string.seerr_password_about), color = Palette.secondary, style = Type.small)
         ActionButton(stringResource(if (busy) R.string.online_connecting else R.string.online_connect), ::connect, Modifier.fillMaxWidth(), main = true, enabled = ready)
     }

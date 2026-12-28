@@ -8,6 +8,7 @@ import android.content.SharedPreferences
 import androidx.core.content.edit
 import com.ari1008.tribune.data.Vault
 import com.ari1008.tribune.people.PeopleStore
+import com.ari1008.tribune.requests.RequestCenter
 import com.ari1008.tribune.services.ServiceJson
 import com.ari1008.tribune.tracking.TrackingHub
 import java.io.File
@@ -54,7 +55,7 @@ data class Belongings(val settings: Map<String, Map<String, Value>> = emptyMap()
 
         fun gather(context: Context, vault: Vault, withSignIns: Boolean) = Belongings(
             SETTINGS.keys.associateWith { file -> context.settings(file).all.filterKeys { mayLeave(file, it) }.mapNotNull { (key, raw) -> Value.of(raw)?.let { key to it } }.toMap() },
-            if (withSignIns) vault.names().filter(::isSignIn).mapNotNull { name -> vault.read(name)?.let { name to it } }.toMap() else null,
+            if (withSignIns) vault.names().filter(::isSignIn).mapNotNull { name -> vault.read(name)?.takeUnless { RequestCenter.isOneDevice(name, it) }?.let { name to it } }.toMap() else null,
             context.filesDir.listFiles().orEmpty().filter { TRACKING.matches(it.name) }.mapNotNull { file -> runCatching { withoutAccounts(file.readText()) }.getOrNull()?.let { file.name to it } }.toMap(),
         )
 

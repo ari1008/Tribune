@@ -6,7 +6,9 @@ package com.ari1008.tribune.requests
 import com.ari1008.tribune.people.Viewer
 import com.ari1008.tribune.catalog.CatalogEntry
 import com.ari1008.tribune.catalog.SearchRank
+import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.Vault
 import com.ari1008.tribune.services.IdeaList
@@ -24,15 +26,15 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
+import okhttp3.HttpUrl.Companion.toHttpUrl
 
-/** The signed-in Seerr, kept encrypted. The password never is. */
+/** The signed-in Seerr or Silo, kept encrypted. The password never is. */
 @Serializable
 data class SeerrAccount(val address: String, val serverName: String, val userId: Int, val userName: String, val credential: SeerrCredential)
 
-/** The person's Seerr, and what the Requests page last showed, so that it opens on it. */
+/** The person's Seerr or Silo, and what the Requests page last showed, so that it opens on it. */
 class RequestCenter(private val vault: Vault, private val http: ServiceHttp, private val scope: CoroutineScope, private val mdbList: () -> MdbList?, /** Another device uses the same sign-in. */ private val isShared: () -> Boolean = { false }, /** Whose account; null for the first person. */ who: String? = null, private val now: () -> Long = System::currentTimeMillis) {
-    enum class Method { MEDIA_SERVER, SEERR, KEY }
-    class Requested(val request: SeerrRequest, val title: SeerrTitle)
+    enum class Method { MEDIA_SERVER, SEERR, KEY, SILO }
     data class Feed(
         val requested: List<Requested> = emptyList(), val rows: List<Pair<SeerrClient.Shelf, List<SeerrTitle>>> = emptyList(), val hasLoaded: Boolean = false,
         /** Why nothing could be shown; null once any part of the page loaded. */
@@ -53,11 +55,22 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
     val revision = _revision.asStateFlow()
     private val known = HashMap<TitleKey, SeerrTitle>()
 
-    val client: SeerrClient? get() = account.value?.let { SeerrClient(it.address, it.credential, http) }
+    private var open: Pair<SeerrAccount, RequestServer>? = null
+    /** The signed-in server. A Silo's stays the same one, since it holds its session. */
+    val client: RequestServer? get() = account.value?.let { account -> open?.takeIf { it.first === account }?.second ?: server(account).also { open = account to it } }
+    /** For what only a Seerr does: ratings, and answering requests. */
+    val seerr: SeerrClient? get() = client as? SeerrClient
+    private fun server(account: SeerrAccount, access: String? = null): RequestServer =
+        if (!account.credential.isSilo) SeerrClient(account.address, account.credential, http)
+        else SiloRequests(account.address.toHttpUrl(), account.credential, http, access) { new ->
+            // The account shown does not change, so no page loads again. Nothing is kept once signed out.
+            if (_account.value === account) vault.write(saved, ServiceJson.encodeToString(account.copy(credential = new)))
+        }
     private fun signedIn() = client ?: throw SeerrError(SeerrError.Reason.SIGNED_OUT)
 
     /** [name] is a user name, an email or nothing, and [secret] a password or the key, as [method] says. */
     suspend fun signIn(typed: String, method: Method, name: String, secret: String) {
+        if (method == Method.SILO) return signInToSilo(listOf(typed), name, secret)
         val (server, address) = SeerrClient(SeerrClient.address(typed) ?: throw SeerrError(SeerrError.Reason.NOT_SEERR), null, http).info()
         val client = SeerrClient(address, null, http)
         val (user, credential) = when (method) {
@@ -67,15 +80,33 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
                 val user = try { SeerrClient(address, key, http).me() } catch (e: SeerrError) { throw if (e.reason == SeerrError.Reason.SIGNED_OUT) SeerrError(SeerrError.Reason.WRONG_ACCOUNT) else e }
                 user to key
             }
+            Method.SILO -> return
         }
         keep(SeerrAccount(address, server, user.id, user.displayName ?: name.trim(), credential))
     }
+    private suspend fun signInToSilo(typed: List<String>, name: String, password: String, stays: () -> Boolean = { true }) {
+        val address = SiloRequests.find(typed.mapNotNull { SeerrClient.address(it)?.toHttpUrl() }, http)
+        val signedIn = SiloRequests.signIn(address, name.trim(), password, http)
+        val account = SeerrAccount(address.toString(), "Silo", 0, signedIn.userName, signedIn.credential)
+        val server = server(account, signedIn.access)
+        try { (server as SiloRequests).check() } catch (e: ServiceError) { runCatching { server.signOut() }; throw e }
+        if (stays()) { open = account to server; keep(account) } else runCatching { server.signOut() }
+    }
+    /**
+     * After signing in to a Silo for its films: the same account asks for more, so nobody signs in twice. Says nothing when it
+     * can't, as the page of the requests account is there for that, and never takes the place of a server already chosen.
+     */
+    fun follow(typed: String, server: Account, name: String, password: String) {
+        if (server.kind != ServerKind.SILO || account.value != null) return
+        scope.launch { try { signInToSilo(listOf(typed, server.serverUrl), name, password) { account.value == null } } catch (_: ServiceError) {} }
+    }
+
     fun signOut() {
         val leaving = client
         val isKey = account.value?.credential?.isKey == true
         keep(null)
-        // A key is the server's own: it stays valid.
-        if (!isKey && !isShared()) scope.launch { runCatching { leaving?.signOut() } }
+        // A key is the server's own: it stays valid. A Silo's sign-in is never shared.
+        if (!isKey && (leaving is SiloRequests || !isShared())) scope.launch { runCatching { leaving?.signOut() } }
     }
     private fun keep(account: SeerrAccount?) {
         vault.write(saved, account?.let { ServiceJson.encodeToString(it) })
@@ -87,8 +118,8 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
         val account = account.value ?: return@coroutineScope
         val client = signedIn()
         launch { loadIdeas() }
-        val lists = SeerrClient.Shelf.entries.map { shelf -> async { shelf to try { client.shelf(shelf) } catch (_: ServiceError) { emptyList() } } }
-        val mine = async { try { Result.success(requested(client, account.userId)) } catch (e: ServiceError) { Result.failure(e) } }
+        val lists = client.shelves.map { shelf -> async { shelf to try { client.shelf(shelf) } catch (_: ServiceError) { emptyList() } } }
+        val mine = async { try { Result.success(client.requested(account.userId)) } catch (e: ServiceError) { Result.failure(e) } }
         val rows = lists.awaitAll().filter { it.second.isNotEmpty() }
         rows.forEach { (_, titles) -> titles.forEach { known[it.key] = it } }
         val error = mine.await().exceptionOrNull() as? ServiceError
@@ -96,12 +127,6 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
         _feed.update { old ->
             Feed(mine.getCompleted().getOrDefault(old.requested), rows.ifEmpty { old.rows }, hasLoaded = true, error = error.takeIf { rows.isEmpty() || (it as? SeerrError)?.reason == SeerrError.Reason.SIGNED_OUT })
         }
-    }
-    /** Each request with its title, which Seerr only sends by number. One whose title can't be read is left out. */
-    private suspend fun requested(client: SeerrClient, user: Int): List<Requested> = coroutineScope {
-        val requests = client.requests(user)
-        val titles = requests.map { it.key }.distinct().map { key -> async { key to try { client.title(key) } catch (_: ServiceError) { null } } }.awaitAll().toMap()
-        requests.mapNotNull { request -> titles[request.key]?.let { Requested(request, it) } }
     }
     /** Kept for hours: a free MDBList key has a daily allowance. */
     private suspend fun loadIdeas() = coroutineScope {
@@ -123,13 +148,16 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
     private suspend fun changed(key: TitleKey) {
         known.remove(key); _revision.update { it + 1 }
         val account = account.value ?: return
-        try { val mine = requested(signedIn(), account.userId); _feed.update { it.copy(requested = mine) } } catch (_: ServiceError) {}
+        try { val mine = signedIn().requested(account.userId); _feed.update { it.copy(requested = mine) } } catch (_: ServiceError) {}
     }
 
     companion object {
         private const val SAVED = "seerr"
         private const val IDEAS_LAST = 6 * 3_600_000L
         private const val OWN_LISTS = 10
+
+        /** A Silo replaces its sign-in at each use, so two devices with the same one would put each other out. */
+        fun isOneDevice(name: String, saved: String) = name.startsWith(SAVED) && runCatching { ServiceJson.decodeFromString<SeerrAccount>(saved) }.getOrNull()?.credential?.isSilo == true
 
         /** The copy the person's server already has. Asked of the server's own titles: Seerr can say Available for another server. */
         fun copy(title: SeerrTitle, entries: List<CatalogEntry>): Title? {

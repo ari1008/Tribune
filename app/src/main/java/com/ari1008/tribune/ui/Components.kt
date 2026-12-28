@@ -307,6 +307,8 @@ fun explain(error: Throwable): String = when (error) {
     is ServerError.TooOld -> stringResource(if (error.kind == ServerKind.JELLYFIN) R.string.error_too_old_jellyfin else R.string.error_too_old, error.version)
     is ServerError.NoQuickConnect -> stringResource(R.string.error_no_quick_connect)
     is ServerError.CodeExpired -> stringResource(R.string.error_code_expired)
+    is ServerError.WrongSiloPassword -> stringResource(R.string.silo_password)
+    is ServerError.SiloOwnAddress -> stringResource(R.string.silo_own_address)
     is ServerError.WrongPassword -> stringResource(R.string.error_password)
     is ServerError.Refused -> error.reason.ifEmpty { stringResource(R.string.error_password) }
     is ServerError.SignedOut -> stringResource(R.string.error_signed_out)

@@ -72,7 +72,6 @@
     <string name="position">Position</string>
     <string name="error_unreachable">Le serveur ne répond pas. Vérifie l\'adresse et que le serveur est allumé.</string>
     <string name="error_certificate">Le certificat HTTPS de ce serveur n\'est pas reconnu. Essaie son adresse en http://.</string>
-    <string name="error_not_emby">Cette adresse n\'est pas celle d\'un serveur Emby ou Jellyfin. Vérifie le port.</string>
     <string name="error_too_old">Tribune demande Emby 4.8.11 ou plus récent. Ce serveur est en %1$s.</string>
     <string name="error_password">Emby a refusé ce nom et ce mot de passe.</string>
     <string name="error_signed_out">Le serveur n\'accepte plus cette connexion. Déconnecte-toi, puis reconnecte-toi.</string>
@@ -563,9 +562,7 @@
     </plurals>
     <string name="requests">Demandes</string>
     <string name="requests_mine">Tes demandes</string>
-    <string name="requests_none">Connecte ton serveur Seerr pour demander les films et séries que ton serveur n’a pas.</string>
     <string name="requests_search">Film ou série à demander</string>
-    <string name="requests_look">Chercher sur Seerr</string>
     <string name="requests_open">Ouvrir les demandes</string>
     <string name="request_waiting">En attente d’accord</string>
     <string name="request_processing">En route</string>
@@ -586,7 +583,6 @@
     <string name="ideas_streaming">Populaires en streaming</string>
     <string name="ideas_anticipated">Les plus attendus</string>
     <string name="ideas_rising">En progression</string>
-    <string name="seerr_about">Demande au serveur les films et séries qu’il n’a pas. Marche avec Seerr, Overseerr et Jellyseerr.</string>
     <string name="seerr_connected">%1$s, connecté en tant que %2$s</string>
     <string name="seerr_by_server">Compte Emby ou Jellyfin</string>
     <string name="seerr_by_account">Compte Seerr</string>
@@ -600,13 +596,9 @@
     <string name="seerr_upcoming_series">Séries à venir</string>
     <string name="seerr_not_one">Il n’y a pas de serveur Seerr prêt à cette adresse.</string>
     <string name="seerr_wrong_account">Le serveur a refusé cette connexion.</string>
-    <string name="seerr_disabled">Cette façon de se connecter est coupée sur ton serveur Seerr.</string>
-    <string name="seerr_signed_out">Ta connexion à Seerr a expiré. Reconnecte-toi.</string>
-    <string name="seerr_not_allowed">Ton compte Seerr n’a pas le droit de faire ça.</string>
     <string name="seerr_quota">Tu as atteint ta limite de demandes.</string>
     <string name="seerr_already">Ce titre a déjà été demandé.</string>
     <string name="seerr_nothing">Il ne reste aucune saison à demander.</string>
-    <string name="seerr_failed">Seerr n’y est pas arrivé. Réessaie dans un moment.</string>
     <string name="tracking">Suivi</string>
     <string name="tracking_about">Ce que tu regardes, tes étoiles et tes « j’aime » vont sur Trakt et Simkl, si tu les connectes.</string>
     <string name="tracking_open_page">Trakt, Simkl, Letterboxd</string>
@@ -694,9 +686,7 @@
     <string name="transfer_restart">Relancer Tribune</string>
     <string name="transfer_failed">L’autre appareil a été perdu. Recommence sur les deux.</string>
     <string name="error_too_old_jellyfin">Tribune demande Jellyfin 10.10 ou plus récent. Ce serveur est en %1$s.</string>
-    <string name="error_no_quick_connect">Quick Connect est coupé sur ce serveur. Active-le dans le tableau de bord de Jellyfin, ou utilise ton mot de passe.</string>
     <string name="error_code_expired">Ce code a expiré. Réessaie.</string>
-    <string name="quick_connect">Jellyfin : Quick Connect</string>
     <string name="quick_connect_code">Sur un appareil déjà connecté à Jellyfin, ouvre Quick Connect dans le menu de l’utilisateur et tape ce code.</string>
     <string name="plex_about">Plex donne un code à taper sur son site. Ton mot de passe n’est jamais tapé ici.</string>
     <string name="plex_start">Se connecter avec Plex</string>
@@ -778,7 +768,6 @@
     </plurals>
     <string name="photos_close">Fermer</string>
     <string name="server_add">Ajouter un serveur</string>
-    <string name="server_add_about">Emby, Jellyfin et Plex s’utilisent ensemble : leurs films, séries, musiques et photos s’affichent côte à côte.</string>
     <string name="your_servers">Tes serveurs</string>
     <string name="also_on">Aussi sur</string>
     <string name="server_silent">Pas de réponse de : %1$s. Son contenu ne s’affiche pas pour l’instant.</string>
@@ -848,7 +837,6 @@
     <string name="live_own_about">Tu peux ajouter ton propre abonnement TV. Personne d’autre ici ne le verra.</string>
     <string name="live_own_add">Ajouter mon abonnement</string>
     <string name="adult_first_only">La première personne de cette app doit d’abord en choisir le code.</string>
-    <string name="seerr_yours">Connecte-toi au Seerr de la maison pour demander des films et des séries à ton nom.</string>
     <plurals name="line_taken_about">
         <item quantity="one">Ton abonnement permet %d flux à la fois. Lancer ici couperait l’autre personne.</item>
         <item quantity="other">Ton abonnement permet %d flux à la fois, et ils sont tous pris. Lancer ici couperait quelqu’un.</item>
@@ -892,4 +880,25 @@
         <item quantity="one">%1$d écran à la fois</item>
         <item quantity="other">%1$d écrans à la fois</item>
     </plurals>
+    <string name="error_not_emby">Cette adresse n’est pas celle d’un serveur Emby, Jellyfin ou Silo. Vérifie le port.</string>
+    <string name="quick_connect">Jellyfin ou Silo : Quick Connect</string>
+    <string name="error_no_quick_connect">Quick Connect est coupé sur ce serveur. Active-le dans ses réglages, ou utilise ton mot de passe.</string>
+    <string name="server_add_about">Emby, Jellyfin, Plex et Silo s’utilisent ensemble : leurs films, séries, musiques et photos s’affichent côte à côte.</string>
+    <string name="requests_none">Connecte ton serveur Seerr ou Silo pour demander les films et séries que ton serveur n’a pas.</string>
+    <string name="requests_look">Chercher dans les demandes</string>
+    <string name="seerr_about">Demande au serveur les films et séries qu’il n’a pas. Marche avec Seerr, Overseerr, Jellyseerr et Silo.</string>
+    <string name="seerr_disabled">Cette façon de se connecter est coupée sur ton serveur.</string>
+    <string name="seerr_signed_out">Ta connexion pour les demandes a expiré. Reconnecte-toi.</string>
+    <string name="seerr_not_allowed">Ton compte n’a pas le droit de faire ça.</string>
+    <string name="seerr_failed">Le serveur n’y est pas arrivé. Réessaie dans un moment.</string>
+    <string name="seerr_yours">Connecte-toi au Seerr ou au Silo de la maison pour demander des films et des séries à ton nom.</string>
+    <string name="silo_account">Compte Silo</string>
+    <string name="silo_address">Adresse, par exemple 192.168.1.20:8090</string>
+    <string name="silo_about">Mets l’adresse principale de Silo, celle de son site. Si ton compte a plusieurs profils, écris le profil après le nom, comme nom#Profil.</string>
+    <string name="silo_not_one">Il n’y a pas de serveur Silo à cette adresse.</string>
+    <string name="silo_turned_off">Les demandes sont éteintes sur ce serveur Silo. Son propriétaire peut les allumer dans ses réglages.</string>
+    <string name="silo_profile_locked">Ce profil est protégé par un code PIN. Écris un autre profil après ton nom, comme nom#Profil.</string>
+    <string name="silo_password">Silo a refusé ce nom et ce mot de passe. Si ton compte a plusieurs profils, écris le profil après le nom, comme nom#Profil.</string>
+    <string name="silo_own_address">C’est l’adresse principale d’un serveur Silo. Tape celle qu’il donne pour les apps Jellyfin, souvent avec le port 8096.</string>
+    <string name="silo_code">Dans un navigateur connecté à Silo, ouvre l’adresse de ton serveur suivie de /activate, tape ce code et choisis le profil.</string>
 </resources>

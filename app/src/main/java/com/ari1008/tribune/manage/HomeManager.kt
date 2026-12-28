@@ -45,7 +45,7 @@ class HomeManager(private val accounts: () -> List<Account>, private val open: (
         val answers = rights.await()
         _state.update { it.copy(servers = servers, answers = answers, pending = if (answers) it.pending else emptyList()) }
     }
-    private suspend fun mayAnswer() = try { requests().client?.me()?.canManageRequests ?: false } catch (_: ServiceError) { _state.value.answers }
+    private suspend fun mayAnswer() = try { requests().seerr?.me()?.canManageRequests ?: false } catch (_: ServiceError) { _state.value.answers }
 
     suspend fun load() = coroutineScope {
         look()
@@ -79,7 +79,7 @@ class HomeManager(private val accounts: () -> List<Account>, private val open: (
     private fun refused(error: ServerError) = if (error is ServerError.SignedOut) ServerError.NotAllowed() else error
 
     private suspend fun loadRequests() = coroutineScope {
-        val client = requests().client?.takeIf { _state.value.answers } ?: return@coroutineScope
+        val client = requests().seerr?.takeIf { _state.value.answers } ?: return@coroutineScope
         try {
             val asked = client.pending()
             val titles = asked.map { it.key }.distinct().map { key -> async { key to try { client.title(key) } catch (_: ServiceError) { null } } }.awaitAll().toMap()
@@ -87,7 +87,7 @@ class HomeManager(private val accounts: () -> List<Account>, private val open: (
         } catch (e: ServiceError) { _state.update { it.copy(requestError = e) } }
     }
     suspend fun answer(pending: Pending, accept: Boolean) {
-        val client = requests().client ?: return
+        val client = requests().seerr ?: return
         client.answer(pending.request.id, accept)
         _state.update { state -> state.copy(pending = state.pending.filter { it.request.id != pending.request.id }) }
     }

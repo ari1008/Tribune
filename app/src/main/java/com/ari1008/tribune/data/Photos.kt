@@ -80,7 +80,7 @@ object PhotoDays {
 
 /** The photos of an Emby or Jellyfin server. */
 class EmbyPhotos(private val server: EmbyServer) : PhotoSource {
-    private val isJellyfin = server.account.kind == ServerKind.JELLYFIN
+    private val isJellyfin = server.account.kind.speaksJellyfin
     private val client get() = server.client
     override val sorts = listOf(PhotoSort.TAKEN, PhotoSort.NAME)
     override val hasPlaces = isJellyfin

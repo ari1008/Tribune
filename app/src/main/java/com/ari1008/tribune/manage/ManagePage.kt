@@ -65,7 +65,7 @@ fun ManagePage(app: TribuneApp, navigator: Navigator) {
     val manager = app.manager
     val state by manager.state.collectAsStateWithLifecycle()
     var error by remember { mutableStateOf<Throwable?>(null) }
-    var busy by remember { mutableStateOf<Int?>(null) }
+    var busy by remember { mutableStateOf<Long?>(null) }
     val scope = rememberCoroutineScope()
     LaunchedEffect(Unit) { manager.load(); while (true) { delay(15_000); manager.refresh() } }
     fun answer(pending: HomeManager.Pending, accept: Boolean) {

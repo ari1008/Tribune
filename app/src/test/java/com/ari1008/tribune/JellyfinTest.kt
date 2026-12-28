@@ -65,13 +65,13 @@ class JellyfinTest {
         answer("/QuickConnect/Connect", """{"Authenticated":false}""", """{"Authenticated":true}""")
         answer("/Users/AuthenticateWithQuickConnect", """{"AccessToken":"t","ServerId":"j","User":{"Id":"u1","Name":"ana"}}""")
         var code = ""
-        assertEquals("ana", runBlocking { signIn.withQuickConnect(address) { code = it } }.userName)
+        assertEquals("ana", runBlocking { signIn.withQuickConnect(address) { digits, _ -> code = digits } }.userName)
         assertEquals("123456", code)
         assertEquals(2, asked.count { it.url.encodedPath == "/QuickConnect/Connect" })
     }
     @Test fun `Quick Connect turned off is said so`() {
         answer("/QuickConnect/Initiate", "", code = 401)
-        assertThrows(ServerError.NoQuickConnect::class.java) { runBlocking { signIn.withQuickConnect(address) {} } }
+        assertThrows(ServerError.NoQuickConnect::class.java) { runBlocking { signIn.withQuickConnect(address) { _, _ -> } } }
     }
 
     @Test fun `continue watching is made of what is begun and what comes next`() {

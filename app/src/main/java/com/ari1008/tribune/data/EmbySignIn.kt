@@ -4,6 +4,7 @@
 package com.ari1008.tribune.data
 
 import com.ari1008.tribune.BuildConfig
+import com.ari1008.tribune.services.ServiceHttp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelChildren
@@ -30,7 +31,11 @@ import java.util.concurrent.TimeUnit
     /** Plex's own account, which finds the server again when its address changes. */
     val plexToken: String? = null,
 )
-enum class ServerKind(val title: String) { EMBY("Emby"), JELLYFIN("Jellyfin"), PLEX("Plex") }
+enum class ServerKind(val title: String) {
+    EMBY("Emby"), JELLYFIN("Jellyfin"), PLEX("Plex"), SILO("Silo");
+    /** A Silo answers the same questions as a Jellyfin, on an address of its own. */
+    val speaksJellyfin get() = this == JELLYFIN || this == SILO
+}
 
 /** What Emby Connect can answer besides [ServerError]. */
 sealed class ConnectError : Exception() {
@@ -49,36 +54,47 @@ class EmbySignIn(
     private val http: OkHttpClient, private val device: Device,
     private val connectService: HttpUrl = "https://connect.emby.media/service/".toHttpUrl(),
     private val quickConnectWaitMs: Long = 3_000,
+    private val asking: ServiceHttp = ServiceHttp(http),
 ) {
     /** Away from home the local address never answers, so nobody waits long for it. */
     private val quick = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
 
     suspend fun withPassword(address: String, username: String, password: String): Account {
-        val tries = EmbyClient.candidates(address)
-        val (client, info) = firstAnswer(tries) { true }
-        return account(client, info, client.signIn(username.trim(), password), username)
+        val (client, info, kind) = find(address)
+        val auth = try { client.signIn(username.trim(), password) } catch (e: ServerError.WrongPassword) { throw if (kind == ServerKind.SILO) ServerError.WrongSiloPassword() else e }
+        return account(client, info, auth, username, kind)
     }
 
-    private fun account(client: EmbyClient, info: PublicSystemInfo, auth: AuthResult, username: String): Account {
+    /** The server at the address typed, and its make: a Silo calls itself a Jellyfin. Its own address leads to the one for apps. */
+    private suspend fun find(address: String): Triple<EmbyClient, PublicSystemInfo, ServerKind> {
+        val tries = EmbyClient.candidates(address)
+        val (client, info) = try { firstAnswer(tries) { true } } catch (e: ServerError) {
+            val own = tries.firstOrNull { Silo.side(it, asking) == Silo.Side.OWN } ?: throw e
+            return try { firstAnswer(listOf(Silo.forApps(own))) { true }.let { (client, info) -> Triple(client, info, ServerKind.SILO) } } catch (_: ServerError) { throw ServerError.SiloOwnAddress() }
+        }
+        return Triple(client, info, if (info.kind == ServerKind.JELLYFIN && Silo.side(client.base, asking) != null) ServerKind.SILO else info.kind)
+    }
+
+    private fun account(client: EmbyClient, info: PublicSystemInfo, auth: AuthResult, username: String, kind: ServerKind): Account {
         val token = auth.accessToken ?: throw ServerError.WrongPassword()
         val userId = auth.user?.id ?: throw ServerError.WrongPassword()
         if (auth.serverId != info.id) throw ServerError.NotEmby()
-        return Account(client.base.toString(), info.id!!, info.serverName ?: if (info.kind == ServerKind.JELLYFIN) "Jellyfin" else "Emby", userId, auth.user.name ?: username, token, info.kind)
+        return Account(client.base.toString(), info.id!!, info.serverName ?: kind.title, userId, auth.user.name ?: username, token, kind)
     }
 
-    /** Jellyfin's sign-in without a password: hands [show] a code to approve on a device already signed in, then waits for it. */
-    suspend fun withQuickConnect(address: String, show: (String) -> Unit): Account {
-        val (client, info) = firstAnswer(EmbyClient.candidates(address)) { true }
-        if (info.kind != ServerKind.JELLYFIN) throw ServerError.NoQuickConnect()
+    /** Jellyfin's sign-in without a password: hands [show] a code to approve on a device already signed in, and the make, which says where, then waits for it. */
+    suspend fun withQuickConnect(address: String, show: (String, ServerKind) -> Unit): Account {
+        val (client, info, kind) = find(address)
+        if (!kind.speaksJellyfin) throw ServerError.NoQuickConnect()
         val started = try { client.post<QuickConnect>("QuickConnect/Initiate", "{}") } catch (_: ServerError.SignedOut) { throw ServerError.NoQuickConnect() }
         val secret = started.secret ?: throw ServerError.NoQuickConnect()
-        show(started.code ?: throw ServerError.NoQuickConnect())
+        show(started.code ?: throw ServerError.NoQuickConnect(), kind)
         do {
             delay(quickConnectWaitMs)
             // A code that ran out is a 404.
             val now = try { client.get<QuickConnect>("QuickConnect/Connect", "Secret" to secret) } catch (_: ServerError.NotFound) { throw ServerError.CodeExpired() }
         } while (!now.authenticated)
-        return account(client, info, client.post("Users/AuthenticateWithQuickConnect", EmbyJson.encodeToString(QuickConnectRequest(secret))), "")
+        return account(client, info, client.post("Users/AuthenticateWithQuickConnect", EmbyJson.encodeToString(QuickConnectRequest(secret))), "", kind)
     }
 
     /** All the addresses at once, in order of preference, so a dead one costs a single wait. */

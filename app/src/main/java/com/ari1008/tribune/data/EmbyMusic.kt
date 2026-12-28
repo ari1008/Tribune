@@ -9,7 +9,7 @@ import kotlinx.serialization.encodeToString
 
 /** The music of an Emby or Jellyfin server. */
 class EmbyMusic(private val server: EmbyServer) : MusicSource {
-    private val isJellyfin = server.account.kind == ServerKind.JELLYFIN
+    private val isJellyfin = server.account.kind.speaksJellyfin
     private val client get() = server.client
     private val user = "UserId" to server.account.userId
 

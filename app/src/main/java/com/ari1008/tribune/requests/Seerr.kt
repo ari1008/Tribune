@@ -12,6 +12,9 @@ import com.ari1008.tribune.services.ServiceError
 import com.ari1008.tribune.services.ServiceHttp
 import com.ari1008.tribune.services.ServiceJson
 import java.util.Locale
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonElement
@@ -23,16 +26,18 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
 
-/** Why Seerr said no. */
+/** Why the server for requests said no. */
 class SeerrError(val reason: Reason) : ServiceError.Explained(reason.text) {
     enum class Reason(val text: Int) {
         /** Something answered, but not a Seerr that has been set up. */
-        NOT_SEERR(R.string.seerr_not_one), WRONG_ACCOUNT(R.string.seerr_wrong_account),
+        NOT_SEERR(R.string.seerr_not_one), NOT_SILO(R.string.silo_not_one), WRONG_ACCOUNT(R.string.seerr_wrong_account),
         /** The server has this way of signing in turned off. */
         SIGN_IN_DISABLED(R.string.seerr_disabled),
         /** The saved sign-in has expired or was revoked. */
         SIGNED_OUT(R.string.seerr_signed_out), NOT_ALLOWED(R.string.seerr_not_allowed), QUOTA(R.string.seerr_quota),
-        ALREADY(R.string.seerr_already), NOTHING(R.string.seerr_nothing), SERVER(R.string.seerr_failed),
+        ALREADY(R.string.seerr_already), NOTHING(R.string.seerr_nothing),
+        /** A Silo whose owner has not turned requests on, and a profile that a PIN protects. */
+        TURNED_OFF(R.string.silo_turned_off), PROFILE_LOCKED(R.string.silo_profile_locked), SERVER(R.string.seerr_failed),
     }
 }
 
@@ -66,16 +71,18 @@ data class SeerrTitle(
     val key: TitleKey, val name: String, val year: String? = null, val overview: String? = null, val poster: Picture? = null, val backdrop: Picture? = null,
     /** On a title page only. */
     val minutes: Int? = null, val genres: List<String> = emptyList(), val seasons: List<SeerrSeason> = emptyList(), val media: MediaInfo? = null,
+    /** The server's own word on whether it takes a request for this. */
+    val isTaken: Boolean = true,
 ) {
     val availability get() = media?.availability ?: Availability.NOT_REQUESTED
     /** The seasons a request can still ask for. Specials stay out, as in Seerr's own "all". */
     val requestable: List<SeerrSeason> get() = media?.covered.orEmpty().let { covered -> seasons.filter { it.seasonNumber > 0 && it.seasonNumber !in covered } }
-    val canRequest get() = if (key.isFilm) availability == Availability.NOT_REQUESTED else availability != Availability.BLOCKED && requestable.isNotEmpty()
+    val canRequest get() = isTaken && if (key.isFilm) availability == Availability.NOT_REQUESTED else availability != Availability.BLOCKED && requestable.isNotEmpty()
 }
 
 /** One request. It names its title by number only. */
 @Serializable
-class SeerrRequest(val id: Int, val status: Int = 0, private val type: String = "movie", private val media: Media = Media(), private val seasons: List<SeasonState>? = null, val requestedBy: SeerrUser? = null) {
+class SeerrRequest(val id: Long, val status: Int = 0, private val type: String = "movie", private val media: Media = Media(), private val seasons: List<SeasonState>? = null, val requestedBy: SeerrUser? = null) {
     @Serializable class Media(val tmdbId: Int = 0, val status: Int? = null)
     val key get() = TitleKey(type != "tv", media.tmdbId)
     val seasonNumbers: List<Int> get() = seasons.orEmpty().map { it.seasonNumber }.sorted()
@@ -93,11 +100,11 @@ class SeerrRequest(val id: Int, val status: Int = 0, private val type: String = 
     val canManageRequests get() = permissions and (2 or 16) != 0
 }
 
-/** The sign-in every call carries: Seerr's session cookie, or the server's key, which acts as its owner. */
-@Serializable data class SeerrCredential(val value: String, val isKey: Boolean)
+/** The sign-in every call carries: Seerr's session cookie, or the server's key, which acts as its owner. On a Silo, what opens the next session. */
+@Serializable data class SeerrCredential(val value: String, val isKey: Boolean, /** Who asks, on a Silo only. */ val profile: String? = null) { val isSilo get() = profile != null }
 
 /** One Seerr server. [language] is that of the titles and summaries. */
-class SeerrClient(val address: String, private val credential: SeerrCredential?, private val http: ServiceHttp, private val language: String = Locale.getDefault().language) : RatingSource {
+class SeerrClient(val address: String, private val credential: SeerrCredential?, private val http: ServiceHttp, private val language: String = Locale.getDefault().language) : RequestServer, RatingSource {
     /** The curated lists, in page order. */
     enum class Shelf(val path: String, val title: Int) {
         TRENDING("discover/trending", R.string.seerr_trending), FILMS("discover/movies", R.string.seerr_films), SERIES("discover/tv", R.string.seerr_series),
@@ -130,11 +137,12 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
         return answer.read<SeerrUser>() to SeerrCredential(session, isKey = false)
     }
     suspend fun me(): SeerrUser = get("auth/me")
-    suspend fun signOut() { raw("POST", "auth/logout") }
+    override suspend fun signOut() { raw("POST", "auth/logout") }
 
-    suspend fun search(text: String): List<SeerrTitle> = page("search", "query" to text)
-    suspend fun shelf(shelf: Shelf): List<SeerrTitle> = page(shelf.path)
-    suspend fun title(key: TitleKey): SeerrTitle = get<Row>(key.path, "language" to language).title(key.isFilm)
+    override suspend fun search(text: String): List<SeerrTitle> = page("search", "query" to text)
+    override val shelves get() = Shelf.entries
+    override suspend fun shelf(shelf: Shelf): List<SeerrTitle> = page(shelf.path)
+    override suspend fun title(key: TitleKey): SeerrTitle = get<Row>(key.path, "language" to language).title(key.isFilm)
 
     /** Rotten Tomatoes, and for a film IMDb, as Seerr's own title page shows them. */
     override suspend fun ratings(isFilm: Boolean, ids: Ids): List<Rating> {
@@ -147,12 +155,18 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
     suspend fun requests(user: Int): List<SeerrRequest> =
         get<Requests>("request", "take" to "40", "skip" to "0", "sort" to "added", "filter" to "all", "requestedBy" to "$user").results
 
+    /** Each request with its title, which Seerr only sends by number. One whose title can't be read is left out. */
+    override suspend fun requested(user: Int): List<Requested> = coroutineScope {
+        val requests = requests(user)
+        val titles = requests.map { it.key }.distinct().map { key -> async { key to try { title(key) } catch (_: ServiceError) { null } } }.awaitAll().toMap()
+        requests.mapNotNull { request -> titles[request.key]?.let { Requested(request, it) } }
+    }
+
     /** Everyone's that wait for an answer, the oldest first. */
     suspend fun pending(): List<SeerrRequest> = get<Requests>("request", "take" to "40", "skip" to "0", "sort" to "added", "filter" to "pending").results.reversed()
-    suspend fun answer(request: Int, accept: Boolean) { val answer = raw("POST", "request/$request/${if (accept) "approve" else "decline"}"); if (answer.status !in 200..299) throw failure(answer) }
+    suspend fun answer(request: Long, accept: Boolean) { val answer = raw("POST", "request/$request/${if (accept) "approve" else "decline"}"); if (answer.status !in 200..299) throw failure(answer) }
 
-    /** Asks for a film, or for these seasons of a series. */
-    suspend fun request(key: TitleKey, seasons: List<Int> = emptyList()) {
+    override suspend fun request(key: TitleKey, seasons: List<Int>) {
         val answer = raw("POST", "request", body = ServiceJson.encodeToString(Wanted(if (key.isFilm) "movie" else "tv", key.tmdb, seasons.takeIf { !key.isFilm })))
         when {
             answer.status == 201 -> return
@@ -163,7 +177,7 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
             else -> throw failure(answer)
         }
     }
-    suspend fun cancel(request: Int) { val answer = raw("DELETE", "request/$request"); if (answer.status != 204) throw failure(answer) }
+    override suspend fun cancel(request: Long) { val answer = raw("DELETE", "request/$request"); if (answer.status != 204) throw failure(answer) }
 
     private suspend fun page(path: String, vararg query: Pair<String, String>): List<SeerrTitle> =
         // People and collections, which a search also returns, are left out, and so is an entry that can't be read.

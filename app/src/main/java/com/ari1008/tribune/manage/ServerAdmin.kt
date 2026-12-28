@@ -56,7 +56,7 @@ data class Watching(val id: String, val user: String, val device: String, val ti
 
 /** An Emby or Jellyfin server, for the users allowed to run it. */
 class ServerAdmin(val account: Account, private val client: EmbyClient) {
-    private val isJellyfin = account.kind == ServerKind.JELLYFIN
+    private val isJellyfin = account.kind.speaksJellyfin
     /** Jellyfin counts signed-in devices instead, which is another thing. */
     val limitsStreams = !isJellyfin
 

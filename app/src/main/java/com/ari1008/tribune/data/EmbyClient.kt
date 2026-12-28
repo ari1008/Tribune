@@ -33,6 +33,10 @@ sealed class ServerError(message: String? = null) : Exception(message) {
     class NotEmby : ServerError()
     class TooOld(val version: String, val kind: ServerKind) : ServerError()
     class WrongPassword : ServerError()
+    /** The same from a Silo, whose names can tell a profile too. */
+    class WrongSiloPassword : ServerError()
+    /** The pages of a Silo, whose address for apps is elsewhere. */
+    class SiloOwnAddress : ServerError()
     /** The server's own words: a locked or disabled account. */
     class Refused(val reason: String) : ServerError()
     class SignedOut : ServerError()
@@ -74,7 +78,7 @@ class EmbyClient(val base: HttpUrl, val token: String?, private val device: Devi
 
     /** The player sends no headers, so the token rides in the address. Never log it. */
     fun streamUrl(path: String, query: List<Pair<String, String>>): String =
-        url(path, query + listOfNotNull(token?.let { (if (kind == ServerKind.JELLYFIN) "ApiKey" else "api_key") to it })).toString()
+        url(path, query + listOfNotNull(token?.let { (if (kind.speaksJellyfin) "ApiKey" else "api_key") to it })).toString()
 
     /** For a file fetched outside of here: the token stays in the header. */
     fun request(path: String, query: List<Pair<String, String>> = emptyList()): Request.Builder =

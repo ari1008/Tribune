@@ -134,7 +134,7 @@ fun OwnUserPage(app: TribuneApp, who: String, server: String, navigator: Navigat
     fun submit() {
         if (busy || name.isBlank()) return
         busy = true; error = null
-        scope.launch { try { take(app.signIn.withPassword(home.serverUrl, name, password)) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e }; busy = false }
+        scope.launch { try { app.signIn.withPassword(home.serverUrl, name, password).let { if (it.serverId == server) app.requests(who).follow(home.serverUrl, it, name, password); take(it) } } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e }; busy = false }
     }
     FormPage(home.serverName, navigator) {
         Text(stringResource(R.string.people_own_about, viewer.name, home.serverName), color = Palette.secondary)

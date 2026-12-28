@@ -122,5 +122,5 @@ private fun Prove(app: TribuneApp, onDone: () -> Unit) {
     Text(stringResource(R.string.people_code_forgot_about, app.homeAccounts.joinToString(", ") { "${it.userName} · ${it.serverName}" }), Modifier.widthIn(max = 460.dp), Palette.secondary, textAlign = TextAlign.Center)
     ActionButton(stringResource(R.string.cancel), onDone)
     if (isOther) Text(stringResource(R.string.people_code_forgot_other), Modifier.widthIn(max = 460.dp), Palette.progress, textAlign = TextAlign.Center)
-    SignInForms(app, needsPassword = true) { account -> if (app.provedFirst(account)) onDone() else isOther = true }
+    SignInForms(app, needsPassword = true, asks = null) { account -> if (app.provedFirst(account)) onDone() else isOther = true }
 }

@@ -11,7 +11,7 @@ import okhttp3.Request
 
 /** What an Emby or Jellyfin server is asked for a download. */
 class EmbyDownloads(private val server: EmbyServer) : ServerDownloads {
-    private val isJellyfin get() = server.account.kind == ServerKind.JELLYFIN
+    private val isJellyfin get() = server.account.kind.speaksJellyfin
     private val client get() = server.client
     private val user get() = server.account.userId
 
@@ -44,7 +44,8 @@ class EmbyDownloads(private val server: EmbyServer) : ServerDownloads {
         else -> emptyList()
     }
 
-    override val convertsInPieces get() = isJellyfin
+    /** Not a Silo: the pieces it makes belong to one viewing, so those of two tries would not fit. */
+    override val convertsInPieces get() = server.account.kind == ServerKind.JELLYFIN
 
     /**
      * Jellyfin has no conversions for downloads, but it cuts a film it converts into pieces of the same length and makes any of them

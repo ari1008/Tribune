@@ -33,7 +33,7 @@ data class TitlePage(val titles: List<Title>, val total: Int)
  * Jellyfin's newer versions no longer put the user in their addresses: the token tells who asks.
  */
 class EmbyServer(override val account: Account, device: Device, http: OkHttpClient) : MediaServer {
-    private val isJellyfin = account.kind == ServerKind.JELLYFIN
+    private val isJellyfin = account.kind.speaksJellyfin
     val client = EmbyClient(account.serverUrl.asHttpUrl(), account.token, device, http, account.kind)
     val deviceId = device.id
     override val downloads = EmbyDownloads(this)

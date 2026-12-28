@@ -177,13 +177,13 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private val serviceHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(25, TimeUnit.SECONDS).testServices(this).build()) }
     /** The person's keys for the services that ask for nothing else. */
     val keys by lazy { ServiceKeys(vault, serviceHttp) }
-    /** The person's Seerr, at the address they typed. */
+    /** The person's Seerr or Silo, at the address they typed. */
     val requests: RequestCenter get() = requests(viewer)
     /** One account for each person: the server then knows who asked. */
     private val centers = HashMap<String?, RequestCenter>()
     private val requestHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()) }
     fun requests(who: String?) = centers.getOrPut(who) { RequestCenter(vault, requestHttp, background, { keys.mdbList }, { Belongings.isShared(this) }, who) }
-    val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.client) } }
+    val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.seerr) } }
 
     /** The person's Trakt and Simkl accounts, and what they said of what they watched. */
     val tracking: TrackingHub get() = hub(viewer)
@@ -235,7 +235,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
 
     /** Who a title belongs to, from its id alone. */
     fun source(server: MediaServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server
-    val signIn by lazy { EmbySignIn(http, device) }
+    val signIn by lazy { EmbySignIn(http, device, asking = requestHttp) }
     val plexSignIn by lazy { PlexSignIn(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).testServices(this).build(), http, device) }
 
     /** A page asked for from outside the app, by a notification. */

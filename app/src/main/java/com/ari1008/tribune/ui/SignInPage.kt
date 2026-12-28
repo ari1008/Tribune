@@ -46,6 +46,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -68,6 +69,8 @@ import com.ari1008.tribune.data.PlexError
 import com.ari1008.tribune.data.PlexMember
 import com.ari1008.tribune.data.PlexPin
 import com.ari1008.tribune.data.PlexSignIn
+import com.ari1008.tribune.data.ServerKind
+import com.ari1008.tribune.requests.RequestCenter
 import com.ari1008.tribune.transfer.ReceiveForm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -105,7 +108,7 @@ fun SignInPage(app: TribuneApp) {
 
 /** Emby Connect first, since nobody has an address to type there, a server's own address, or Plex. */
 @Composable
-fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account with no password would prove nothing. */ needsPassword: Boolean = false, onAccount: (Account) -> Unit = app::signedIn) {
+fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account with no password would prove nothing. */ needsPassword: Boolean = false, /** Whose requests a Silo takes too. */ asks: RequestCenter? = app.requests, onAccount: (Account) -> Unit = app::signedIn) {
     var way by rememberSaveable { mutableStateOf(Way.CONNECT) }
     val byAddress = way == Way.ADDRESS
     var address by rememberSaveable { mutableStateOf("") }
@@ -114,13 +117,16 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account wit
     var password by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<Throwable?>(null) }
-    var code by remember { mutableStateOf<String?>(null) }
+    var code by remember { mutableStateOf<Pair<String, ServerKind>?>(null) }
     var waiting by remember { mutableStateOf<Job?>(null) }
     var choices by remember { mutableStateOf<List<ConnectServer>>(emptyList()) }
     val scope = rememberCoroutineScope()
 
+    val keyboard = LocalSoftwareKeyboardController.current
     fun attempt(work: suspend () -> Unit) {
         if (busy) return
+        // It would cover what the server answers.
+        keyboard?.hide()
         busy = true; error = null
         waiting = scope.launch {
             try { work() } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e }
@@ -128,7 +134,7 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account wit
         }
     }
     fun submit() = attempt {
-        if (byAddress) onAccount(app.signIn.withPassword(address, name, password))
+        if (byAddress) app.signIn.withPassword(address, name, password).let { asks?.follow(address, it, name, password); onAccount(it) }
         else {
             val servers = app.signIn.connectServers(name, password)
             if (servers.size == 1) onAccount(app.signIn.withConnect(servers[0])) else choices = servers
@@ -139,8 +145,8 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account wit
     Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
         val shown = code
         if (shown != null) {
-            Text(stringResource(R.string.quick_connect_code), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
-            Text(shown, Modifier.padding(vertical = 12.dp), style = Type.hero)
+            Text(stringResource(if (shown.second == ServerKind.SILO) R.string.silo_code else R.string.quick_connect_code), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
+            Text(shown.first, Modifier.padding(vertical = 12.dp), style = Type.hero)
             ActionButton(stringResource(R.string.cancel), { waiting?.cancel(); busy = false; code = null })
         } else if (choices.isNotEmpty()) {
             Text(stringResource(R.string.choose_server), style = Type.section)
@@ -161,7 +167,7 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account wit
                     if (byAddress) KeyboardType.Text else KeyboardType.Email, ContentType.Username)
                 Field(password, { password = it }, stringResource(R.string.field_password), KeyboardType.Password, ContentType.Password, last = true, onDone = { if (ready) submit() })
                 ActionButton(stringResource(if (busy) R.string.signing_in else R.string.sign_in), ::submit, Modifier.fillMaxWidth(), main = true, enabled = ready)
-                if (byAddress) ActionButton(stringResource(R.string.quick_connect), { attempt { onAccount(app.signIn.withQuickConnect(address) { code = it }) } }, Modifier.fillMaxWidth(), enabled = address.isNotBlank() && !busy)
+                if (byAddress) ActionButton(stringResource(R.string.quick_connect), { attempt { onAccount(app.signIn.withQuickConnect(address) { digits, kind -> code = digits to kind }) } }, Modifier.fillMaxWidth(), enabled = address.isNotBlank() && !busy)
             }
         }
         error?.let { Text(explain(it), Modifier.widthIn(max = 420.dp).padding(top = 14.dp), Palette.progress, textAlign = TextAlign.Center) }
