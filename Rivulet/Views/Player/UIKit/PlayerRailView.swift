@@ -54,6 +54,9 @@ final class PlayerRailView: UIView {
     let watchTogetherButton = TransportControlButton(
         icon: UIImage(systemName: "person.2"), accessibilityLabel: String(localized: "Watch Together"),
         diameter: Metrics.toolDiameter)
+    let sleepTimerButton = TransportControlButton(
+        icon: UIImage(systemName: "moon.zzz"), accessibilityLabel: String(localized: "Sleep Timer"),
+        diameter: Metrics.toolDiameter)
     /// Live TV only: shown while the viewer is behind the live edge.
     let goLiveButton = TransportControlButton(
         icon: UIImage(systemName: "forward.end.fill"), accessibilityLabel: String(localized: "Go to Live"),
@@ -108,6 +111,7 @@ final class PlayerRailView: UIView {
     var onFilter: (() -> Void)?
     var onQuality: (() -> Void)?
     var onWatchTogether: (() -> Void)?
+    var onSleepTimer: (() -> Void)?
     var onGoLive: (() -> Void)?
     var onStartOver: (() -> Void)?
     var onRecord: (() -> Void)?
@@ -146,7 +150,7 @@ final class PlayerRailView: UIView {
         skipPillSlot.isHidden = true
         skipPillSlot.isUserInteractionEnabled = false
         [skipPillSlot, multiviewButton, startOverButton, recordButton, goLiveButton, subtitlesButton, audioButton, filterButton, qualityButton,
-         watchTogetherButton].forEach {
+         watchTogetherButton, sleepTimerButton].forEach {
             toolRow.addArrangedSubview($0)
         }
 
@@ -202,6 +206,7 @@ final class PlayerRailView: UIView {
         filterButton.onPress = { [weak self] in self?.onFilter?() }
         qualityButton.onPress = { [weak self] in self?.onQuality?() }
         watchTogetherButton.onPress = { [weak self] in self?.onWatchTogether?() }
+        sleepTimerButton.onPress = { [weak self] in self?.onSleepTimer?() }
         goLiveButton.onPress = { [weak self] in self?.onGoLive?() }
         startOverButton.onPress = { [weak self] in self?.onStartOver?() }
         recordButton.onPress = { [weak self] in self?.onRecord?() }
@@ -241,6 +246,11 @@ final class PlayerRailView: UIView {
     /// Filled while this device is in a room.
     func setWatchTogetherActive(_ active: Bool) {
         watchTogetherButton.setIcon(UIImage(systemName: active ? "person.2.fill" : "person.2"))
+    }
+
+    /// Filled while playback is going to stop by itself.
+    func showSleepTimer(_ timer: SleepTimer) {
+        sleepTimerButton.setIcon(UIImage(systemName: timer.symbol))
     }
 
     /// Reflect whether the content filter is acting in the toggle glyph

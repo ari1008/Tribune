@@ -290,6 +290,13 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private var countdownTimer: Timer?
     /// Episodes played since the remote last started one, counting that one.
     private var episodesInARow = 1
+    /// Closes the player at the time the viewer chose.
+    let sleepTimer = SleepTimer()
+    private var stillWatching = StillWatching()
+    /// Up Next waits for the viewer to say they are still there.
+    @Published private(set) var asksIfStillWatching = false
+    private var stillWatchingTask: Task<Void, Never>?
+    private var presenceObservers = Set<AnyCancellable>()
     @Published var scrubThumbnail: UIImage?
     @Published private(set) var scrubSpeed: Int = 0  // -8...8 shuttle level (0 = not shuttling); see ShuttleGrammar
     private let scrub = PlayerScrubSession()
@@ -1058,9 +1065,21 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         DiagLog.notice(.playback, "Selected: DV=\(hasDolbyVision) profile=\(dvProfile ?? -1) container=\(container) airPlay=\(isAirPlayRoute)")
 
         bindScrubSession()
+        bindPresence()
         setupPlayer()
 
         addPlaybackSelectionBreadcrumb(reason: "init")
+    }
+
+    private func bindPresence() {
+        NotificationCenter.default.publisher(for: .remoteInputBegan)
+            .sink { [weak self] _ in self?.viewerTouched() }
+            .store(in: &presenceObservers)
+        sleepTimer.onStop = { [weak self] in self?.closeForAbsence() }
+        sleepTimer.$isAboutToStop
+            .filter { $0 }
+            .sink { [weak self] _ in self?.showCompatibilityNotice(SleepTimer.lastMinuteNotice, for: 8) }
+            .store(in: &presenceObservers)
     }
 
     private func bindScrubSession() {
@@ -6310,6 +6329,11 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     func handlePlaybackEnded(reportsWatched: Bool = true) async {
         let isEpisode = metadata.type == "episode"
+        // Sleep timer: the title plays to its last frame, then the player closes.
+        if sleepTimer.stopsAtEndOfTitle {
+            if reportsWatched { await markCurrentAsWatched() }
+            return
+        }
         // This funnel ends ONE item, and it awaits twice before it commits any
         // state. A swap landing in either gap would otherwise write the
         // outgoing episode's ending onto the incoming one — mark it watched at
@@ -6924,6 +6948,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         }
         // Autoplay Limit: past it, Up Next waits for the remote.
         guard AutoplayLimit.current.allowsAutoplay(afterEpisodesInARow: episodesInARow) else { return }
+        guard !stillWatching.mustAsk || WatchTogetherSession.shared.isActive else { return askIfStillWatching() }
 
         countdownSeconds = countdownSetting
         // The ring draws remaining/total, so it needs the RESOLVED setting.
@@ -6946,10 +6971,42 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
                 if self.countdownSeconds <= 0 {
                     self.countdownTimer?.invalidate()
+                    self.stillWatching.episodeStartedAlone()
                     await self.playNextEpisode(autoplayed: true)
                 }
             }
         }
+    }
+
+    // MARK: - Still Watching
+
+    func viewerTouched() { stillWatching.touched() }
+
+    private func askIfStillWatching() {
+        asksIfStillWatching = true
+        stillWatchingTask?.cancel()
+        stillWatchingTask = Task { [weak self] in
+            try? await Task.sleep(for: StillWatching.timeToAnswer)
+            if !Task.isCancelled { self?.closeForAbsence() }
+        }
+    }
+
+    func answerStillWatching(_ isWatching: Bool) {
+        guard asksIfStillWatching else { return }
+        guard isWatching else { return closeForAbsence() }
+        endQuestion()
+        viewerTouched()
+        Task { await playNextEpisode() }
+    }
+
+    private func closeForAbsence() {
+        endQuestion()
+        shouldDismiss = true
+    }
+
+    private func endQuestion() {
+        stillWatchingTask?.cancel()
+        asksIfStillWatching = false
     }
 
     /// Preload the next episode's stream URL and metadata for instant playback

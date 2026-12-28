@@ -17,21 +17,26 @@ final class LiveTVSessionHandoff {
     /// Whether AVPlayer is playing the origin's HLS itself, which decides who
     /// renders subtitles once the session lands.
     let isNativeHLSRoute: Bool
+    /// Follows the channel from one surface to the next; each one sets how it closes.
+    let sleepTimer: SleepTimer
 
     private(set) var isStopped = false
 
     init(channel: UnifiedChannel, player: AetherPlayer,
-         keepalive: PlexLiveTimelineKeepalive, isNativeHLSRoute: Bool) {
+         keepalive: PlexLiveTimelineKeepalive, isNativeHLSRoute: Bool, sleepTimer: SleepTimer) {
         self.channel = channel
         self.player = player
         self.keepalive = keepalive
         self.isNativeHLSRoute = isNativeHLSRoute
+        self.sleepTimer = sleepTimer
+        sleepTimer.onStop = { [weak self] in self?.stop() }
     }
 
     /// End the session: release the tuner and stop the engine.
     func stop() {
         guard !isStopped else { return }
         isStopped = true
+        sleepTimer.cancel()
         keepalive.stop()
         player.stop()
     }

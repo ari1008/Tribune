@@ -188,10 +188,14 @@ final class MultiStreamViewModel: ObservableObject {
 
     // MARK: - Initialization
 
+    /// Set in the full-screen player: it goes on here, and back with a tile taken full screen.
+    let sleepTimer: SleepTimer
+
     /// Multiview that starts from a session already running elsewhere (the
     /// full-screen player, the guide's corner player) as its first tile, with
     /// no new tune, then optionally adds `channel` beside it.
     init(adopting session: LiveTVSessionHandoff?, adding channel: UnifiedChannel?) {
+        sleepTimer = session?.sleepTimer ?? SleepTimer()
         Self.activeSessionCount += 1
         MusicQueue.shared.liveTVSessionBegan(ObjectIdentifier(self))
         UIApplication.shared.isIdleTimerDisabled = true
@@ -432,7 +436,8 @@ final class MultiStreamViewModel: ObservableObject {
         dropSlot(at: index)
         return LiveTVSessionHandoff(channel: slot.channel, player: slot.aetherPlayer,
                                     keepalive: slot.liveKeepalive,
-                                    isNativeHLSRoute: slot.aetherPlayer.isOnNativeLiveRoute)
+                                    isNativeHLSRoute: slot.aetherPlayer.isOnNativeLiveRoute,
+                                    sleepTimer: sleepTimer)
     }
 
     /// Forget the tile at `index` (already stopped or handed off) and settle

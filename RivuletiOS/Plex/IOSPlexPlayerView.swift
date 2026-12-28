@@ -16,6 +16,9 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     @Published private(set) var nextEpisode: PlexMetadata?
     @Published private(set) var upNextCountdown: Int?
     @Published private(set) var upNextDismissed = false
+    /// The next episode waits for the viewer to say they are still there.
+    @Published private(set) var asksIfStillWatching = false
+    private var stillWatching = StillWatching()
     /// Server stream ids picked on a transcode.
     @Published private(set) var chosenAudioID: Int?
     @Published private(set) var chosenSubtitle: SubtitlePick?
@@ -808,6 +811,8 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
             playbackStart.didPlay()
             report("playing")
         case .paused, .loading:
+            // Paused from anywhere: a keyboard, headphones, the Lock Screen.
+            if state == .paused, !player.intendsToPlay { viewerTouched() }
             guard !reportedStopped, let timelineState = heartbeatState else {
                 timeline.transportChanged(.other)
                 return
@@ -976,8 +981,33 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
         }
     }
 
+    /// The question shows on this screen only: with the picture on a TV or in Picture in Picture nobody would see it.
+    private var canAskIfStillWatching: Bool {
+        !player.screen.isElsewhere && !IOSPlaybackController.shared.isPictureInPictureActive && !WatchTogetherSession.shared.isActive
+    }
+
+    func viewerTouched() { stillWatching.touched() }
+
+    private func askIfStillWatching() {
+        countdownTask?.cancel()
+        asksIfStillWatching = true
+        countdownTask = Task { [weak self] in
+            try? await Task.sleep(for: StillWatching.timeToAnswer)
+            if !Task.isCancelled { self?.answerStillWatching(false) }
+        }
+    }
+
+    func answerStillWatching(_ isWatching: Bool) {
+        guard asksIfStillWatching else { return }
+        countdownTask?.cancel()
+        asksIfStillWatching = false
+        viewerTouched()
+        if isWatching { playNext() } else { IOSPlaybackController.shared.close() }
+    }
+
     private func startUpNextCountdown() {
         guard nextEpisode != nil, !upNextDismissed else { return }
+        guard !stillWatching.mustAsk || !canAskIfStillWatching else { return askIfStillWatching() }
         countdownTask?.cancel()
         upNextCountdown = 5
         countdownTask = Task { [weak self] in
@@ -987,6 +1017,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
                 self?.upNextCountdown = remaining - 1
             }
             guard !Task.isCancelled else { return }
+            self?.stillWatching.episodeStartedAlone()
             self?.playNext()
         }
     }
@@ -1152,6 +1183,7 @@ private struct IOSPlexPlayerScreen: View {
                     .glassEffect(.regular.interactive(), in: .circle)
             }
             .accessibilityLabel("Watch Together")
+            IOSSleepTimerButton(timer: controller.sleepTimer, playing: item.type == "episode" ? .episode : .movie)
             if !session.chapters.isEmpty {
                 Button { showsChapters = true } label: {
                     Image(systemName: "list.bullet.rectangle")
@@ -1196,23 +1228,7 @@ private struct IOSPlexPlayerScreen: View {
         }
         .overlay(alignment: .top) {
             if let notice {
-                HStack(spacing: 12) {
-                    Image(systemName: notice.symbol)
-                        .font(.title3.weight(.semibold))
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(notice.title).font(.callout.weight(.semibold))
-                        if let detail = notice.detail {
-                            Text(detail).font(.footnote).foregroundStyle(.secondary)
-                        }
-                    }
-                }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .frame(maxWidth: 420, alignment: .leading)
-                .glassEffect(.regular, in: .rect(cornerRadius: 20))
-                .padding(.top, 12)
-                .padding(.horizontal, 16)
-                .transition(.move(edge: .top).combined(with: .opacity))
+                IOSPlaybackNoticeView(notice: notice)
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.9), value: notice)
@@ -1221,6 +1237,13 @@ private struct IOSPlexPlayerScreen: View {
         }
         .onChange(of: session.notice) { _, notice in
             if let notice { show(notice, for: 7) }
+        }
+        .alert(StillWatching.question, isPresented: Binding(get: { session.asksIfStillWatching }, set: { _ in })) {
+            // No default button: the system fills it with the accent, white here, under white text.
+            Button(StillWatching.yes) { session.answerStillWatching(true) }
+            Button(StillWatching.no, role: .cancel) { session.answerStillWatching(false) }
+        } message: {
+            Text(StillWatching.explanation)
         }
         .sheet(isPresented: $showsPlaylist) {
             if let queue = session.queue {

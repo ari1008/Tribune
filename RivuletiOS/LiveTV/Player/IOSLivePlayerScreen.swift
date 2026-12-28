@@ -147,6 +147,13 @@ struct IOSLivePlayerScreen: View {
         return store.program(for: session.channel, at: date.addingTimeInterval(-behind - session.liveLag))
     }
 
+    /// When the viewer sees the programme's end: later than the guide says behind live.
+    private func end(of programme: UnifiedProgram) -> Date {
+        let window = player.liveWindow
+        let behind = window.isAtLiveEdge ? 0 : max(0, window.edgeTime - window.playhead)
+        return programme.endTime.addingTimeInterval(behind + session.liveLag)
+    }
+
     private var failure: IOSPlayerFailure? {
         if let notice = session.notice { return IOSPlayerFailure(message: notice, canRetry: true) }
         guard case .failed(let message) = player.state else { return nil }
@@ -214,10 +221,13 @@ struct IOSLivePlayerScreen: View {
             showInfo: programme.map { programme in { showInfo(programme) } },
             openMultiview: { controller.openMultiview() },
             pictureInPicture: controller.isPictureInPicturePossible ? { controller.startPictureInPicture() } : nil,
-            toggleMute: { player.setMuted(!player.isMuted) }
+            toggleMute: { player.setMuted(!player.isMuted) },
+            sleepTimer: controller.sleepTimer,
+            playing: programme.map { .programme(endsAt: end(of: $0)) } ?? .channel
         ) {
             glassLabel(systemImage: "ellipsis")
         }
+        .equatable()
     }
 
     @ViewBuilder

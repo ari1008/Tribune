@@ -94,6 +94,10 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     /// `startPlayback()`.
     private var pendingAdoption: LiveTVSessionHandoff?
 
+    /// Closes the channel at the time the viewer chose, whatever channel is on by then.
+    private var sleepTimer: SleepTimer
+    private var sleepTimerObservers = Set<AnyCancellable>()
+
     /// The in-flight stream resolve/load (and its fallback retries). Held so it
     /// can be cancelled on dismissal — otherwise a slow Plex tune could finish
     /// after teardown and spin a new player/keep-alive on an off-screen VC.
@@ -306,6 +310,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         self.channel = playing
         surf = ChannelSurf(from: playing, on: page, in: LiveTVDataStore.shared.channels)
         self.pendingAdoption = session
+        sleepTimer = session?.sleepTimer ?? SleepTimer()
         super.init(nibName: nil, bundle: nil)
     }
 
@@ -616,6 +621,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         remoteInput.stop()
         guard isBeingDismissed || isMovingFromParent else { return }
         cancelRetune()
+        sleepTimer.cancel()
         teardownPlaybackSession()
         autoHideTimer?.invalidate()
         autoHideTimer = nil
@@ -739,7 +745,10 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         aether.fillsScreen = false
 
         let handoff = LiveTVSessionHandoff(channel: channel, player: aether,
-                                           keepalive: liveKeepalive, isNativeHLSRoute: isNativeHLSRoute)
+                                           keepalive: liveKeepalive, isNativeHLSRoute: isNativeHLSRoute,
+                                           sleepTimer: sleepTimer)
+        sleepTimerObservers.removeAll()
+        sleepTimer = SleepTimer()
         aetherPlayer = nil
         // The handed-off session keeps its keepalive; teardown stops this one.
         liveKeepalive = PlexLiveTimelineKeepalive()
@@ -923,6 +932,8 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             if let self, let startOver = self.startOver { self.leave(for: startOver) }
         }
         railView.onRecord = { [weak self] in self?.presentRecordPanel() }
+        railView.onSleepTimer = { [weak self] in self?.presentSleepTimerPanel() }
+        bindSleepTimer()
 
         updateRailContent()
         // A scores fetch landing can bring the Scores pill up.
@@ -938,6 +949,32 @@ final class LiveTVAetherPlayerViewController: UIViewController {
                 self?.strip.refresh()
             }
         }
+    }
+
+    private func bindSleepTimer() {
+        sleepTimer.onStop = { [weak self] in self?.closeForSleep() }
+        sleepTimer.$choice
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self.map { $0.railView.showSleepTimer($0.sleepTimer) } }
+            .store(in: &sleepTimerObservers)
+        sleepTimer.$isAboutToStop
+            .filter { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.noticeView.show(SleepTimer.lastMinuteNotice.title, for: 8) }
+            .store(in: &sleepTimerObservers)
+    }
+
+    private func presentSleepTimerPanel() {
+        let playing = programOnScreen().map { SleepTimer.Playing.programme(endsAt: $0.endTime.addingTimeInterval(secondsBehind)) }
+        presentPanel(content: SleepTimerMenu.make(for: sleepTimer, playing: playing ?? .channel,
+                                                  onChosen: { [weak self] in self?.activePanel?.dismissPanel() }),
+                     width: CardTrackListView.menuWidth)
+    }
+
+    /// Leaves for good, not to the corner player.
+    private func closeForSleep() {
+        guard presentedViewController != nil else { return dismissPlayer() }
+        super.dismiss(animated: false) { [weak self] in self?.dismissPlayer() }
     }
 
     /// Lays the strip out around the channel on screen. One channel alone needs none.
@@ -1958,10 +1995,14 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     /// The programme on screen right now (behind live, that is an earlier one).
     private func programOnScreen() -> UnifiedProgram? {
         let store = LiveTVDataStore.shared
-        let shift = aetherPlayer?.liveTimeshift ?? AetherPlayer.LiveTimeshift.idle
-        let behind = shift.seekableRange == nil ? 0 : max(0, shift.behindLiveSeconds)
-        return store.program(for: channel, at: Date().addingTimeInterval(-behind - liveLag))
+        return store.program(for: channel, at: Date().addingTimeInterval(-secondsBehind))
             ?? store.getCurrentProgram(for: channel)
+    }
+
+    /// How far the picture is behind the broadcast.
+    private var secondsBehind: TimeInterval {
+        let shift = aetherPlayer?.liveTimeshift ?? AetherPlayer.LiveTimeshift.idle
+        return (shift.seekableRange == nil ? 0 : max(0, shift.behindLiveSeconds)) + liveLag
     }
 
     /// Record the programme on screen, or cancel its recording, in the rail's

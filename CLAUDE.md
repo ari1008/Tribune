@@ -157,6 +157,8 @@ message, and a standing exception is listed below. A gap nobody wrote down is a 
 Standing exceptions:
 - Emby Connect sign-in is not in the Mac app yet: it signs in by address.
 - IPTV films and series are on iPhone and iPad only so far: tvOS and the Mac app have no page for them (`IPTVLibraries.start()` is never called there). They cannot be cast, and what was watched stays on the device.
+- The sleep timer and "Are You Still Watching?" are not on the Mac app yet, and the tvOS replay player, which has no
+  buttons, has no sleep timer. In multiview a timer set before goes on, but has no button.
 - The page of a joined library and its settings are not on the Mac app yet: it lists each server's libraries. The choices
   sync, so they are there once those pages exist.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
@@ -860,6 +862,18 @@ Hosting is the player's Watch Together button on every app; joining is the sideb
 - **Test with `owp-peer`** from the Open Watch Party repo against a local `owp-relay`:
   `RIVULET_WT_HOST=1` or `RIVULET_WT_JOIN=<code>` log drift each second. Its `sleep` is
   in milliseconds. Use a demo or test library: playback writes to the real server.
+
+### Sleep timer and "Are You Still Watching?"
+
+- **`SleepTimer`** (`RivuletCore/Playback/`) lasts for one playback, episodes and channels that follow included; it is never
+  saved. Its owner's `onStop` closes for good, which reports the position and frees the server and `SubscriptionLine`. The
+  end of a title has no time: the player asks `stopsAtEndOfTitle` when the title ends. On a channel it is the programme's end.
+- On tvOS a live timer travels in `LiveTVSessionHandoff`, and each surface that takes the session sets `onStop` again. On iOS
+  it is `IOSPlaybackController.sleepTimer`, which also closes a TV being cast to.
+- **`StillWatching`** asks at the end of the third episode in a row without a touch, and closes after two minutes without an
+  answer. A touch is `.remoteInputBegan` on tvOS and `IOSTouchObserver` on iOS. It never asks in a Watch Together room, nor on iOS while
+  the picture is on a TV or in Picture in Picture. The Autoplay Limit comes first on tvOS.
+- Debug: `-debugSleepTimerSeconds 90` shortens the half hour.
 
 ### Top Shelf and deep links
 

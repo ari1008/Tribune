@@ -401,6 +401,11 @@ class PlayerContainerViewController: UIViewController {
     /// Override dismiss to intercept system-triggered dismissals (e.g., from Menu button)
     /// and only allow dismissal when we've explicitly decided to dismiss.
     override func dismiss(animated flag: Bool, completion: (() -> Void)? = nil) {
+        // The question over the player closing itself routes here too.
+        if presentedViewController != nil {
+            super.dismiss(animated: flag, completion: completion)
+            return
+        }
         // Already fading out: this is a re-entrant call (the system's Menu
         // gesture echo, or `$shouldDismiss` firing alongside a press we already
         // acted on). Swallow it so the fade runs once and its completion stays
@@ -463,6 +468,11 @@ class PlayerContainerViewController: UIViewController {
 
     /// Lets the fade's weak-self closure reach `super.dismiss`.
     private func performSuperDismiss(animated flag: Bool, completion: (() -> Void)?) {
+        // With a question still up, this would close the question alone.
+        if presentedViewController != nil {
+            super.dismiss(animated: false) { [weak self] in self?.performSuperDismiss(animated: flag, completion: completion) }
+            return
+        }
         super.dismiss(animated: flag, completion: completion)
     }
 
@@ -510,6 +520,7 @@ class PlayerContainerViewController: UIViewController {
 
         // Notify when dismissed
         if isBeingDismissed || isMovingFromParent {
+            viewModel?.sleepTimer.cancel()
             onDismiss?()
         }
     }
@@ -529,12 +540,14 @@ class PlayerContainerViewController: UIViewController {
     private var lastAmbient = false
 
     override func pressesBegan(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        guard presentedViewController == nil else { super.pressesBegan(presses, with: event); return }
         restartPaneIdleTimer()
         if remoteInput.pressesBegan(presses) { return }
         super.pressesBegan(presses, with: event)
     }
 
     override func pressesEnded(_ presses: Set<UIPress>, with event: UIPressesEvent?) {
+        guard presentedViewController == nil else { super.pressesEnded(presses, with: event); return }
         if remoteInput.pressesEnded(presses) { return }
         super.pressesEnded(presses, with: event)
     }
@@ -980,6 +993,23 @@ class PlayerContainerViewController: UIViewController {
                 }),
                 width: CardTrackListView.menuWidth, from: rail.filterButton)
         }
+        rail.onSleepTimer = { [weak self] in
+            guard let self, let vm = self.viewModel, let rail = self.rail else { return }
+            self.presentRailPanel(
+                content: SleepTimerMenu.make(for: vm.sleepTimer, playing: vm.metadata.type == "episode" ? .episode : .movie,
+                                             onChosen: { [weak self] in self?.activeRailPanel?.dismissPanel() }),
+                width: CardTrackListView.menuWidth, from: rail.sleepTimerButton)
+        }
+        vm.sleepTimer.$choice
+            .receive(on: DispatchQueue.main)
+            .sink { [weak rail, weak vm] _ in vm.map { rail?.showSleepTimer($0.sleepTimer) } }
+            .store(in: &cancellables)
+        vm.$asksIfStillWatching
+            .removeDuplicates()
+            .filter { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.askIfStillWatching() }
+            .store(in: &cancellables)
         rail.setWatchTogetherAvailable(true)
         rail.onWatchTogether = { [weak self] in self?.presentWatchTogetherMenu() }
         WatchTogetherSession.shared.$code
@@ -995,6 +1025,16 @@ class PlayerContainerViewController: UIViewController {
                 rail?.setFilterActive(!paused && (notice == nil || skips))
             }
             .store(in: &cancellables)
+    }
+
+    private func askIfStillWatching() {
+        guard presentedViewController == nil, viewModel?.asksIfStillWatching == true else { return }
+        let alert = UIAlertController(title: StillWatching.question, message: StillWatching.explanation, preferredStyle: .alert)
+        let yes = UIAlertAction(title: StillWatching.yes, style: .default) { [weak self] _ in self?.viewModel?.answerStillWatching(true) }
+        alert.addAction(yes)
+        alert.addAction(UIAlertAction(title: StillWatching.no, style: .cancel) { [weak self] _ in self?.viewModel?.answerStillWatching(false) })
+        alert.preferredAction = yes
+        present(alert, animated: true)
     }
 
     /// Outside a room, the one row that opens one. Inside, the code to share and who's here.

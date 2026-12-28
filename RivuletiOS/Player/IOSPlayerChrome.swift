@@ -550,15 +550,27 @@ struct IOSPlayerChrome<Video: View, Heading: View, Trailing: View, Footer: View>
 
             scrubber
 
-            HStack(spacing: 10) {
-                if let rate { speedMenu(rate) }
-                if let quality { qualityMenu(quality) }
-                if hasTracks { tracksButton }
-                trailing()
-                Spacer(minLength: 0)
+            // A phone held upright has no room for every button.
+            if controlInsetsSize.width < 600 {
+                ScrollView(.horizontal, showsIndicators: false) { menus }
+                    .scrollBounceBehavior(.basedOnSize, axes: .horizontal)
+                    .scrollClipDisabled()
+                    .frame(height: 44)
+            } else {
+                menus
             }
-            .frame(height: 44)
         }
+    }
+
+    private var menus: some View {
+        HStack(spacing: 10) {
+            if let rate { speedMenu(rate) }
+            if let quality { qualityMenu(quality) }
+            if hasTracks { tracksButton }
+            trailing()
+            Spacer(minLength: 0)
+        }
+        .frame(height: 44)
     }
 
     @ViewBuilder

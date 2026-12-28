@@ -21,11 +21,14 @@ protocol IOSPlaybackSession: AnyObject {
     /// The same thing for a Chromecast, from where it plays now. Nil when only this device can play it.
     func castSource() -> (any IOSCastSource)?
     var canCast: Bool { get }
+    /// Someone touched the screen or a system control.
+    func viewerTouched()
 }
 
 extension IOSPlaybackSession {
     func castSource() -> (any IOSCastSource)? { nil }
     var canCast: Bool { false }
+    func viewerTouched() {}
 }
 
 /// App-level owner of the active player, Picture in Picture and Now Playing,
@@ -52,6 +55,9 @@ final class IOSPlaybackController: NSObject, ObservableObject {
     /// Plays in place of `session` while a Chromecast is connected.
     let cast = IOSCastController()
 
+    /// Closes what plays, here or on a TV, at the time the viewer chose.
+    let sleepTimer = SleepTimer()
+
     /// Needed by Plex sessions; set at launch, because CarPlay can start the app with no window.
     weak var plex: PlexSession?
 
@@ -63,6 +69,7 @@ final class IOSPlaybackController: NSObject, ObservableObject {
     private var isRestoring = false
     private let history = PlaybackHistoryRecorder()
     private let nowPlaying = IOSNowPlaying()
+    private let touches = IOSTouchObserver()
     private var cancellables = Set<AnyCancellable>()
 
     private override init() {
@@ -70,7 +77,11 @@ final class IOSPlaybackController: NSObject, ObservableObject {
         cast.onStopped = { [weak self] in
             self?.isMinimized = false
             self?.isPresented = false
+            self?.sleepTimer.cancel()
         }
+        cast.stopsAtEnd = { [sleepTimer] in sleepTimer.stopsAtEndOfTitle }
+        sleepTimer.onStop = { [weak self] in self?.close() }
+        touches.onTouch = { [weak self] in self?.session?.viewerTouched() }
     }
 
     // MARK: - Caller API
@@ -118,6 +129,7 @@ final class IOSPlaybackController: NSObject, ObservableObject {
             .sink { [weak self] in self?.nowPlaying.hasNext = $0 != nil }
             .store(in: &cancellables)
         startNowPlaying()
+        touches.start()
         isPresented = true
     }
 
@@ -165,7 +177,7 @@ final class IOSPlaybackController: NSObject, ObservableObject {
     /// Moves what plays here to `device`.
     func castCurrent(to device: CastDevice) {
         guard let source = session?.castSource() else { return }
-        end()
+        end(keepsSleepTimer: true)
         // Music yields to a film on the TV as it does to one here.
         NotificationCenter.default.post(name: .plexPlaybackStarted, object: nil)
         cast.start(source, on: device)
@@ -182,8 +194,10 @@ final class IOSPlaybackController: NSObject, ObservableObject {
                 // The viewer may have closed it or gone to another title meanwhile.
                 guard cast.source === source else { return }
                 // The TV stops only now, so the player goes from one to the other without closing.
+                let choice = sleepTimer.choice, stopsAt = sleepTimer.stopsAt
                 cast.stop()
                 start(session)
+                sleepTimer.resume(choice, stopsAt: stopsAt)
             } catch {
                 close()
                 playbackError = PlaybackFailure.message(for: error)
@@ -222,8 +236,9 @@ final class IOSPlaybackController: NSObject, ObservableObject {
     }
 
     /// Ends the session: final reports, player stop, PiP and Now Playing torn down.
-    func end() {
+    func end(keepsSleepTimer: Bool = false) {
         guard session != nil || multiview != nil else { return }
+        if !keepsSleepTimer { sleepTimer.cancel() }
         NotificationCenter.default.post(name: .plexPlaybackStopped, object: nil)
         multiview?.end()
         multiview = nil
@@ -247,6 +262,7 @@ final class IOSPlaybackController: NSObject, ObservableObject {
         isPictureInPictureActive = false
         isMinimized = false
         nowPlaying.stop()
+        touches.stop()
         cancellables.removeAll()
         UIApplication.shared.isIdleTimerDisabled = false
         self.session = nil
@@ -276,7 +292,9 @@ final class IOSPlaybackController: NSObject, ObservableObject {
                 switch state {
                 case .playing: self.history.started(player.detailsHost)
                 case .failed(let reason): self.history.failed(reason, position: player.currentTime)
-                case .ended: self.history.end(.ended, position: player.currentTime)
+                case .ended:
+                    self.history.end(.ended, position: player.currentTime)
+                    if self.sleepTimer.stopsAtEndOfTitle { self.close() }
                 default: break
                 }
             }
@@ -334,9 +352,18 @@ final class IOSPlaybackController: NSObject, ObservableObject {
             commands: IOSNowPlaying.Commands(
                 play: { [weak self] in self?.session.map(IOSWatchTogether.play) },
                 pause: { [weak self] in self?.session.map(IOSWatchTogether.pause) },
-                skip: { [weak self] seconds in self?.session.map { IOSWatchTogether.skip($0, by: seconds) } },
-                seek: item.isLive ? nil : { [weak self] time in self?.session.map { IOSWatchTogether.seek($0, to: time) } },
-                next: item.isLive ? nil : { [weak self] in (self?.session as? IOSPlexPlayback)?.playNext() }
+                skip: { [weak self] seconds in
+                    self?.session?.viewerTouched()
+                    self?.session.map { IOSWatchTogether.skip($0, by: seconds) }
+                },
+                seek: item.isLive ? nil : { [weak self] time in
+                    self?.session?.viewerTouched()
+                    self?.session.map { IOSWatchTogether.seek($0, to: time) }
+                },
+                next: item.isLive ? nil : { [weak self] in
+                    self?.session?.viewerTouched()
+                    (self?.session as? IOSPlexPlayback)?.playNext()
+                }
             ),
             skipBackward: back,
             skipForward: forward
@@ -440,6 +467,7 @@ private struct IOSPlaybackHost: ViewModifier {
             )
             .fullScreenCover(isPresented: $controller.isPresented, onDismiss: controller.presentationDismissed) {
                 IOSPlaybackStage(controller: controller, cast: controller.cast)
+                    .sleepTimerNotice(controller.sleepTimer)
             }
     }
 }

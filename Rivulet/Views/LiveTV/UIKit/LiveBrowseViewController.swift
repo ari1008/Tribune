@@ -589,6 +589,7 @@ final class LiveBrowseViewController: UIViewController {
     private func showMini(_ session: LiveTVSessionHandoff) {
         if let old = miniSession, old !== session { old.stop() }
         miniSession = session
+        session.sleepTimer.onStop = { [weak self] in self?.stopMini() }
         miniPlayer.show(session)
         miniPlayer.isHidden = false
         // Still watching, only smaller: no screensaver over it.

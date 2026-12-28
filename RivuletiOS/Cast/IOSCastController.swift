@@ -23,6 +23,8 @@ final class IOSCastController: ObservableObject {
 
     /// Casting ended: the viewer stopped it here or on the TV.
     var onStopped: (() -> Void)?
+    /// Asked when a title ends: leave the TV rather than go on.
+    var stopsAtEnd: () -> Bool = { false }
 
     private var client: CastClient?
     private var relay: CastRelay?
@@ -261,6 +263,7 @@ final class IOSCastController: ObservableObject {
         lastPosition = max(duration, lastPosition)
         media = nil
         source?.finish(at: lastPosition)
+        if stopsAtEnd() { return stop() }
         if let next { return play(next) }
         clock?.cancel()
         set(.ended)
