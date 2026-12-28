@@ -80,6 +80,15 @@ final class LiveChannelLineCell: UICollectionViewCell {
         accessibilityLabel = [station.listName, programLabel.text, program?.untilText].compactMap(\.self).joined(separator: ", ")
     }
 
+    /// The channel itself, with a word about it.
+    func configure(_ station: Station, detail: String) {
+        ring.show(station, progress: nil)
+        nameLabel.text = detail
+        programLabel.text = station.name
+        endLabel.text = nil
+        accessibilityLabel = [station.name, detail].joined(separator: ", ")
+    }
+
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
         let focused = context.nextFocusedView === self

@@ -14,6 +14,9 @@ final class LiveChannelListView: UIView {
     var onSelect: ((Station) -> Void)?
     var onHold: ((Station, _ frame: CGRect?) -> Void)?
 
+    /// What a line says under the channel's name, in place of what is on.
+    var detail: ((Station) -> String)?
+
     private(set) var list = LiveChannelList()
     /// The line focus was on last, to come back to.
     private var last: (station: Station, scope: LiveTVScope)?
@@ -69,8 +72,12 @@ final class LiveChannelListView: UIView {
 
     private func configure(_ cell: LiveChannelLineCell, at indexPath: IndexPath) {
         guard let station = list[indexPath] else { return }
-        let now = Date()
-        cell.configure(station, program: store.program(on: station, at: now), now: now)
+        if let detail {
+            cell.configure(station, detail: detail(station))
+        } else {
+            let now = Date()
+            cell.configure(station, program: store.program(on: station, at: now), now: now)
+        }
         cell.isChosen = !holdsFocus && last.map { list.indexPath(of: $0.station, in: $0.scope) == indexPath } == true
     }
 

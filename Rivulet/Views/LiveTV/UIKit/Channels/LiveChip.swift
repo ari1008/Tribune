@@ -7,6 +7,7 @@ import Foundation
 nonisolated enum LiveChip: Hashable, Sendable {
     case page(LiveTVScope)
     case sport
+    case replay
     /// Countries, folders and lists, all of them.
     case channels
     case whatsOn
@@ -14,10 +15,12 @@ nonisolated enum LiveChip: Hashable, Sendable {
     case recordings
 
     /// The pages that iPhone and iPad offer, then the screens only the Apple TV reaches from here.
-    static func all(countries: [CountryLineup.Country], lists: [ChannelList], current: LiveTVScope, hasRecordings: Bool) -> [LiveChip] {
-        LiveTVShortcuts.all(countries: countries, lists: lists, current: current).map { shortcut in
+    static func all(countries: [CountryLineup.Country], lists: [ChannelList], current: LiveTVScope,
+                    hasReplay: Bool = false, hasRecordings: Bool) -> [LiveChip] {
+        LiveTVShortcuts.all(countries: countries, lists: lists, current: current, hasReplay: hasReplay).map { shortcut in
             switch shortcut {
             case .sport: .sport
+            case .replay: .replay
             case .page(.countries): .channels
             case .page(.whatsOn): .whatsOn
             case .page(let scope): .page(scope)
@@ -35,6 +38,7 @@ nonisolated enum LiveChip: Hashable, Sendable {
         switch self {
         case .page(let scope): scope.title(lineup: lineup)
         case .sport: String(localized: "Sport")
+        case .replay: String(localized: "Replay")
         case .channels: String(localized: "Countries and Folders")
         case .whatsOn: LiveTVScope.whatsOn.title(lineup: lineup)
         case .guide: String(localized: "Guide")

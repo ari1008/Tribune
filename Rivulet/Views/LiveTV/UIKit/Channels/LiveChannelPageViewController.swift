@@ -203,7 +203,7 @@ final class LiveChannelPageViewController: UIViewController {
 
     private func showChips() {
         let all = LiveChip.all(countries: model.lineup?.countries ?? [], lists: lists.lists, current: model.scope,
-                               hasRecordings: store.hasRecordingSources)
+                               hasReplay: model.catalog.hasReplay, hasRecordings: store.hasRecordingSources)
         chips.show(all, titles: all.map { $0.title(lineup: model.lineup) }, selected: .page(model.scope))
     }
 
@@ -255,6 +255,7 @@ final class LiveChannelPageViewController: UIViewController {
             model.scope = scope
             showChips()
         case .sport: cover(with: SportViewController())
+        case .replay: cover(with: ReplayViewController())
         case .channels: cover(with: LiveChannelsViewController())
         case .whatsOn: cover(with: LiveBrowseViewController(sourceIdFilter: sourceId))
         case .guide: cover(with: makeGuide())
