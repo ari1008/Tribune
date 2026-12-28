@@ -1790,6 +1790,35 @@ class LiveTVDataStore: ObservableObject {
     /// False when every source failed or a full load started meanwhile.
     private func mergeEPG(from: Date, to: Date) async -> Bool {
         guard !providers.isEmpty, !lineup.isEmpty else { return false }
+        let (newEPG, answered) = await sourceListings(from: from, to: to)
+        guard !isLoadingEPG, !Task.isCancelled else { return false }
+        // A big lineup's merge held the main actor for most of a second per chunk: build it
+        // off it, and merge again in place only if another write landed meanwhile.
+        let base = epg, answers = newEPG, generation = epgGeneration
+        let gathered = lineup, backupGuides = Self.guidesBesidesSources()
+        let (incoming, merged) = await Task.detached(priority: .utility) {
+            let incoming = await Self.fillingGaps(in: answers, channels: gathered, backupGuides: backupGuides,
+                                                  from: from, to: to).guide
+            return (incoming, Self.merging(incoming, into: base, from: from, to: to))
+        }.value
+        guard !isLoadingEPG, !Task.isCancelled else { return false }
+        // No banner on failure: the guide already on screen stays usable.
+        epg = generation == epgGeneration ? merged : Self.merging(incoming, into: epg, from: from, to: to)
+        return answered > 0
+    }
+
+    /// What every channel shows between two times, read past the loaded guide and kept nowhere.
+    func listings(from: Date, to: Date) async -> [String: [UnifiedProgram]] {
+        guard !providers.isEmpty, !lineup.isEmpty else { return [:] }
+        let (listings, _) = await sourceListings(from: from, to: to)
+        let gathered = lineup, backupGuides = Self.guidesBesidesSources()
+        return await Task.detached(priority: .utility) {
+            await Self.fillingGaps(in: listings, channels: gathered, backupGuides: backupGuides, from: from, to: to).guide
+        }.value
+    }
+
+    /// What the sources themselves list, and how many answered.
+    private func sourceListings(from: Date, to: Date) async -> (listings: [String: [UnifiedProgram]], answered: Int) {
         let channelsBySource = Dictionary(grouping: lineup, by: { $0.sourceId })
 
         var newEPG: [String: [UnifiedProgram]] = [:]
@@ -1808,20 +1837,7 @@ class LiveTVDataStore: ObservableObject {
                 newEPG.merge(result) { _, new in new }
             }
         }
-        guard !isLoadingEPG, !Task.isCancelled else { return false }
-        // A big lineup's merge held the main actor for most of a second per chunk: build it
-        // off it, and merge again in place only if another write landed meanwhile.
-        let base = epg, answers = newEPG, generation = epgGeneration
-        let gathered = lineup, backupGuides = Self.guidesBesidesSources()
-        let (incoming, merged) = await Task.detached(priority: .utility) {
-            let incoming = await Self.fillingGaps(in: answers, channels: gathered, backupGuides: backupGuides,
-                                                  from: from, to: to).guide
-            return (incoming, Self.merging(incoming, into: base, from: from, to: to))
-        }.value
-        guard !isLoadingEPG, !Task.isCancelled else { return false }
-        // No banner on failure: the guide already on screen stays usable.
-        epg = generation == epgGeneration ? merged : Self.merging(incoming, into: epg, from: from, to: to)
-        return answered > 0
+        return (newEPG, answered)
     }
 
     /// `incoming` replaces each of its channels' programmes overlapping

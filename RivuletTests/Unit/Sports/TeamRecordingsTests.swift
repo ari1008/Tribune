@@ -179,6 +179,28 @@ final class TeamRecordingsTests: XCTestCase {
         XCTAssertEqual(set, ["PSG-OM"])
     }
 
+    // MARK: Days ahead
+
+    func test_aMatchPastTheLoadedGuideIsLookedForInTheSources_once() async throws {
+        add("Lens", "Lyon", in: 72)
+        let event = try XCTUnwrap(events.first), start = event.start
+        let channel = UnifiedChannel(id: "c", sourceType: .xtream, sourceId: "s", name: "FR| Arena")
+        let program = UnifiedProgram(id: "p", channelId: "c", title: "Football : Lens - Lyon", startTime: start, endTime: start.addingTimeInterval(7200))
+        var asked: [DateInterval] = []
+        let finder = MatchFinder(guide: .init(channels: { [channel] }, loadedThrough: { [now] in now.addingTimeInterval(86_400) },
+                                              loaded: { _ in [:] }, listings: { asked.append(DateInterval(start: $0, end: $1)); return ["c": [program]] }))
+        for _ in 0..<2 {
+            let found = await finder.broadcasts(of: [event])
+            XCTAssertEqual(found[event.id]?.map(\.program.id), ["p"])
+        }
+        XCTAssertEqual(asked.count, 1)
+        XCTAssertTrue(try XCTUnwrap(asked.first).contains(start))
+        // The loaded guide is enough for a near one.
+        add("PSG", "OM", in: 3)
+        _ = await finder.broadcasts(of: [try XCTUnwrap(events.last)])
+        XCTAssertEqual(asked.count, 1)
+    }
+
     // MARK: The start
 
     private func booking(in seconds: TimeInterval, maker: MatchBooking.Maker = .device(planId: "p")) -> MatchBooking {

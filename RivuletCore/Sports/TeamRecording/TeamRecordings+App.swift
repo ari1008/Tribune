@@ -9,13 +9,13 @@ extension TeamRecordings.Environment {
     @MainActor static var recordsHere = false
 
     static var app: Self {
-        let makers = MatchMakers()
+        let makers = MatchMakers(), finder = MatchFinder()
         return Self(
             matches: { team in
                 guard let competition = team.competition else { return [] }
                 return ((try? await SportsDirectory().schedule(of: team, in: competition)) ?? []).filter { $0.involves(team.id) }
             },
-            broadcasts: { await BroadcastGuide.shared.broadcasts(of: $0) },
+            broadcasts: finder.broadcasts,
             way: makers.way,
             limit: makers.limit,
             others: makers.others,
