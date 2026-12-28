@@ -338,7 +338,7 @@ fun SeerrAccountPage(app: TribuneApp, navigator: Navigator) {
         if (!ready) return
         busy = true; error = null
         scope.launch {
-            try { center.signIn(address, method, name, secret); navigator.replace(Page.Requests()) } catch (e: ServiceError) { error = e } finally { busy = false }
+            try { center.signIn(address, method, name, secret); app.background.launch { app.ready.refresh() }; navigator.replace(Page.Requests()) } catch (e: ServiceError) { error = e } finally { busy = false }
         }
     }
     FormPage(stringResource(R.string.requests), navigator) {

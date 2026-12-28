@@ -97,16 +97,19 @@ class ReadyNews(private val app: TribuneApp) {
     }
     fun forget(who: String) = requests.forget(Viewer.key(KEY, who))
 
-    /** On a phone or a tablet: looks, and notifies. When the app opens, and now and then without it. */
+    /** On a phone or a tablet, looks and notifies. On a TV it only learns what is asked for: [ReadyNotice] says the rest. */
     suspend fun refresh() {
-        if (isTv(app)) return
         turn.withLock {
-            val news = withContext(Dispatchers.Main) { requests.check() }
+            if (isTv(app)) { withContext(Dispatchers.Main) { look() }; return }
+            val news = withContext(Dispatchers.Main) { look() }
             // Without the permission they are not lost: they come once it is given.
             if (news.isNotEmpty() && mayNotify()) { ReadyRequests.messages(news).forEach(::tell); requests.markTold(news) }
             ReadyJob.schedule(app, isOn.value && app.requests.account.value != null, requests.isWaiting)
         }
     }
+
+    /** Pages that show these titles ask for them again. */
+    private suspend fun look(): List<Requested> = requests.check().also { news -> if (news.isNotEmpty()) app.requests.arrived(news.map { it.request.key }) }
 
     private fun mayNotify() = app.getSystemService(NotificationManager::class.java).areNotificationsEnabled() &&
         (Build.VERSION.SDK_INT < 33 || app.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
@@ -116,7 +119,7 @@ class ReadyNews(private val app: TribuneApp) {
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(NotificationChannel(CHANNEL, app.getString(R.string.ready_channel), NotificationManager.IMPORTANCE_DEFAULT))
         val (title, text) = words(app, news)
         val open = PendingIntent.getActivity(app, 0, TribuneLink.wanted(app, news.singleOrNull()?.request?.key), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        val note: Notification = NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_alert).setContentTitle(title).setContentText(text)
+        val note: Notification = NotificationCompat.Builder(app, CHANNEL).setSmallIcon(R.drawable.ic_ready).setContentTitle(title).setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text)).setDefaults(NotificationCompat.DEFAULT_ALL).setContentIntent(open).setAutoCancel(true).build()
         runCatching { manager.notify(KEY, news[0].request.id.hashCode(), note) }
     }
@@ -132,14 +135,14 @@ class ReadyNews(private val app: TribuneApp) {
 
     private var lookedAt = 0L
     /** The app opens, or comes back: time to look again. */
-    fun cameForward() { lookedAt = 0 }
+    fun cameForward() { lookedAt = 0; if (!isTv(app)) app.background.launch { refresh() } }
     /** Shows what arrived with [show], once a quarter of an hour. A message cut short comes back. */
     internal suspend fun watch(show: suspend (List<Requested>) -> Unit) {
         while (true) {
             delay((lookedAt + EVERY_MS - System.currentTimeMillis()).coerceIn(0, EVERY_MS))
             lookedAt = System.currentTimeMillis()
-            val news = requests.check()
-            try { ReadyRequests.messages(news).forEach { show(it) } } catch (e: CancellationException) { cameForward(); throw e }
+            val news = look()
+            try { ReadyRequests.messages(news).forEach { show(it) } } catch (e: CancellationException) { lookedAt = 0; throw e }
             requests.markTold(news)
         }
     }
@@ -210,8 +213,9 @@ fun ReadyNotice(app: TribuneApp, modifier: Modifier = Modifier) {
     }
     AnimatedVisibility(isUp, modifier, enter = fadeIn(), exit = fadeOut()) {
         val (title, text) = shown ?: return@AnimatedVisibility
+        // Below the bar and its button.
         Row(
-            Modifier.padding(24.dp).widthIn(max = 520.dp).background(Palette.raised, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 14.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            Modifier.padding(top = 84.dp, end = 40.dp).widthIn(max = 520.dp).background(Palette.raised, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 14.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
         ) {
             Icon(Icons.checkFilled, null, Modifier.size(28.dp), Palette.text)

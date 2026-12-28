@@ -144,6 +144,8 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
     suspend fun title(key: TitleKey, fresh: Boolean = false): SeerrTitle = known[key]?.takeIf { !fresh } ?: signedIn().title(key).also { known[key] = it }
     suspend fun request(key: TitleKey, seasons: List<Int> = emptyList()) { signedIn().request(key, seasons); changed(key) }
     suspend fun cancel(request: SeerrRequest) { signedIn().cancel(request.id); changed(request.key) }
+    /** These can be watched now. */
+    fun arrived(keys: List<TitleKey>) { known -= keys.toSet(); _revision.update { it + 1 } }
     private suspend fun changed(key: TitleKey) {
         known.remove(key); _revision.update { it + 1 }
         val account = account.value ?: return
