@@ -42,14 +42,25 @@ struct IOSJoinedLibrariesSettingsView: View {
         .navigationTitle("Joined Libraries")
     }
 
+    /// Once each: two libraries can be on one server.
+    private func servers(of group: LibraryGroup) -> [String] {
+        group.libraries.reduce(into: []) { names, library in
+            if let name = browse.labels.badge(providerID: library.providerID), !names.contains(name) { names.append(name) }
+        }
+    }
+
     private func row(_ group: LibraryGroup) -> some View {
         NavigationLink {
             IOSJoinedLibrarySettingsView(library: group.libraries[0])
         } label: {
-            VStack(alignment: .leading, spacing: 2) {
-                Label { Text(verbatim: group.title) } icon: { Image(systemName: group.libraries[0].iosIcon) }
-                Text(verbatim: group.libraries.compactMap { browse.labels.badge(providerID: $0.providerID) }.formatted(.list(type: .and)))
-                    .font(.caption).foregroundStyle(.secondary)
+            Label {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: group.title)
+                    Text(verbatim: servers(of: group).formatted(.list(type: .and)))
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            } icon: {
+                Image(systemName: group.libraries[0].iosIcon)
             }
         }
     }

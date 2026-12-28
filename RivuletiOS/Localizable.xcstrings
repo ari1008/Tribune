@@ -1050,6 +1050,16 @@
         }
       }
     },
+    "%@, all servers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, tous les serveurs"
+          }
+        }
+      }
+    },
     "%@, Movies & Shows" : {
       "localizations" : {
         "fr" : {
@@ -4892,16 +4902,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tous les épisodes"
-          }
-        }
-      }
-    },
-    "All Servers" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Tous les serveurs"
           }
         }
       }

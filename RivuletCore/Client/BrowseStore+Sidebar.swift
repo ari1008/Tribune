@@ -73,12 +73,10 @@ extension BrowseStore {
     /// Those shown as one.
     var joinedLibraries: [LibraryGroup] { libraryGroups.filter(\.isJoined) }
 
-    /// The servers of `group` that do not answer, by name.
+    /// The servers of `group` that do not answer, by name. `missing` is its list's (`MergedTitlesModel.missing`).
     func silentServers(of group: LibraryGroup, missing: [MediaLibrary]) -> [String] {
         var silent = Set(missing.map(\.providerID))
-        silent.formUnion(failures.keys.filter { id in
-            group.absentServers.contains(registry.lastingID(of: id)) || group.libraries.contains { $0.providerID == id }
-        })
+        silent.formUnion(failures.keys.filter { group.absentServers.contains(registry.lastingID(of: $0)) })
         return allProviders.filter { silent.contains($0.id) }.map(\.displayName)
     }
 
