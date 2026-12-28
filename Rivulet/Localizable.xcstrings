@@ -600,7 +600,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ Mbit/s"
+            "value" : "%@ Mbit/s"
           }
         }
       }
