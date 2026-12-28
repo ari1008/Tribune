@@ -1113,9 +1113,11 @@ final class PlexHomeViewController: UIViewController {
         return (try? JSONDecoder().decode([MediaItem].self, from: data)) ?? []
     }
 
+    /// A subscription's title would still show here once the adult lock or the setting hides it.
+    static func isKeptAfterSearch(_ item: MediaItem) -> Bool { MediaProviderKind(providerID: item.ref.providerID) != .iptv }
+
     private func saveRecentSearchItem(_ item: MediaItem) {
-        // Kept, it would still show once the adult lock or the setting hides it.
-        guard MediaProviderKind(providerID: item.ref.providerID) != .iptv else { return }
+        guard Self.isKeptAfterSearch(item) else { return }
         var items = recentSearchItems
         items.removeAll { $0.ref == item.ref }
         items.insert(item, at: 0)
@@ -1310,14 +1312,18 @@ final class PlexHomeViewController: UIViewController {
         reconfigureVisibleSearchCells()
     }
 
-    private func searchSubscriptions(_ query: String, token: Int) async {
+    /// Through the registry, which gives a child none.
+    static func subscriptionHits(_ query: String, in providerIDs: [String], registry: MediaProviderRegistry = .shared) async -> SearchHits {
         var found = SearchHits()
-        for provider in IPTVLibraries.shared.providers {
-            // By the registry, which gives a child none.
-            guard let provider = MediaProviderRegistry.shared.provider(for: provider.id),
-                  let hits = try? await provider.searchHits(query, inLibraries: nil) else { continue }
+        for id in providerIDs {
+            guard let hits = try? await registry.provider(for: id)?.searchHits(query, inLibraries: nil) else { continue }
             found.titles += hits.titles
         }
+        return found
+    }
+
+    private func searchSubscriptions(_ query: String, token: Int) async {
+        let found = await Self.subscriptionHits(query, in: IPTVLibraries.shared.providers.map(\.id))
         guard token == searchToken else { return }
         let changed = found.titles.map(\.ref) != iptvSearchHits.titles.map(\.ref)
         iptvSearchHits = found
