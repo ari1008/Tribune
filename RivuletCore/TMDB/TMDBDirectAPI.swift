@@ -7,7 +7,7 @@
 //
 //  A proxy path as TMDB's own v3 request, for a self-build's own key, and the
 //  details reply reshaped to what the proxy returns, so callers can't tell.
-//  Only the paths the proxy serves are mapped, and `watch_providers` and `watch_provider_list`.
+//  Only the paths the proxy serves are mapped, and `watch_providers`, `show_facts` and `watch_provider_list`.
 //
 
 import Foundation
@@ -54,6 +54,9 @@ nonisolated enum TMDBDirectAPI {
         case "watch_providers":
             // The proxy has no such route, so only a build with its own key asks (`StreamingGuide`).
             return Route(path: "/\(type)/\(id)/watch/providers", query: params)
+        case "show_facts":
+            // A show's status and type with `watch_providers` inside, not in the proxy either.
+            return Route(path: "/\(type)/\(id)", query: params + [URLQueryItem(name: "append_to_response", value: "watch/providers")])
         case "watch_provider_list":
             // Every service with its logo (`StreamingLogos`), not in the proxy either.
             return Route(path: "/watch/providers/\(id)", query: params)

@@ -201,6 +201,8 @@ final class ChildSafeProvider: MediaProvider, @unchecked Sendable {
 
     func children(of itemRef: MediaItemRef) async throws -> [MediaItem] { await kept(try await base.children(of: itemRef)) }
 
+    func startedShows(in library: MediaLibrary) async throws -> Set<String>? { try await base.startedShows(in: library) }
+
     func shuffledItems(in library: MediaLibrary, unwatchedOnly: Bool, limit: Int) async throws -> [MediaItem] {
         await kept(try await base.shuffledItems(in: library, unwatchedOnly: unwatchedOnly, limit: limit))
     }

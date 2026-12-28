@@ -26,7 +26,7 @@ final class StreamingGuideTests: XCTestCase {
         let guide = StreamingGuide(file: file) { title in
             asked.add(title)
             guard let platforms = answers[title] else { throw URLError(.badServerResponse) }
-            return platforms
+            return .init(platforms: platforms, show: title.type == .tv ? ShowFacts(isEnded: true) : nil)
         }
         return (guide, asked)
     }
@@ -41,6 +41,24 @@ final class StreamingGuideTests: XCTestCase {
         """.utf8)
         XCTAssertEqual(try StreamingGuide.platforms(in: reply, region: "FR"), [.netflix, .hboMax, .primeVideo])
         XCTAssertEqual(try StreamingGuide.platforms(in: reply, region: "BE"), [])
+    }
+
+    func test_showReply_saysBoth() throws {
+        let reply = Data(#"{"id":1,"status":"Ended","type":"Miniseries","watch/providers":{"results":{"FR":{"flatrate":[{"provider_name":"Netflix"}]}}}}"#.utf8)
+        XCTAssertEqual(try StreamingGuide.facts(in: reply, of: .tv, region: "FR"),
+                       .init(platforms: [.netflix], show: ShowFacts(isEnded: true, isMiniseries: true)))
+    }
+
+    /// Answers kept by an earlier version hold no facts of shows.
+    func test_storedShowWithoutFacts_isAskedAgain_aFilmIsNot() async throws {
+        let answer = #"{"platforms":["netflix"],"fetchedAt":\#(Date.now.timeIntervalSinceReferenceDate)}"#
+        try Data(#"{"\#(roma.key)":\#(answer),"\#(dark.key)":\#(answer)}"#.utf8).write(to: file)
+        let asked = guide([dark: [.netflix]])
+        asked.guide.update([roma, dark]) {}
+        await asked.guide.waitForUpdate()
+        XCTAssertEqual(asked.asked.titles, [dark])
+        let shows = await asked.guide.shows()
+        XCTAssertEqual(shows, [dark.key: ShowFacts(isEnded: true)])
     }
 
     func test_title_needsATMDBIdAndAMovieOrShow() {

@@ -30,12 +30,19 @@ final class StreamingGuide {
         var key: String { "\(type.rawValue)/\(id)" }
     }
 
+    /// What TMDB says of a title. `show` came later: a stored show without it is asked again.
+    nonisolated struct Facts: Equatable, Sendable {
+        var platforms: Set<StreamingPlatform>
+        var show: ShowFacts?
+    }
+
     private nonisolated struct Answer: Codable, Sendable {
         let platforms: Set<StreamingPlatform>
         let fetchedAt: Date
+        var show: ShowFacts?
     }
 
-    typealias Fetch = @Sendable (Title) async throws -> Set<StreamingPlatform>
+    typealias Fetch = @Sendable (Title) async throws -> Facts
 
     /// Services drop and add titles every month; a week late is close enough.
     private static let maxAge: TimeInterval = 7 * 24 * 3600
@@ -68,9 +75,11 @@ final class StreamingGuide {
         let session = TMDBTransport.makeSession()
         return StreamingGuide(file: .cachesDirectory.appending(path: "StreamingGuide-\(region).json"),
                               available: { TMDBCredential.current != nil }) { title in
-            let data = try await TMDBTransport.data("tmdb/watch_providers/\(title.id)",
+            // One request says both of a show.
+            let route = title.type == .tv ? "show_facts" : "watch_providers"
+            let data = try await TMDBTransport.data("tmdb/\(route)/\(title.id)",
                                                     query: [URLQueryItem(name: "type", value: title.type.rawValue)], session: session)
-            return try platforms(in: data, region: region)
+            return try facts(in: data, of: title.type, region: region)
         }
     }
 
@@ -78,6 +87,12 @@ final class StreamingGuide {
     func platforms() async -> [String: Set<StreamingPlatform>] {
         guard isAvailable else { return [:] }
         return await load().mapValues(\.platforms)
+    }
+
+    /// What TMDB says of each known show, by `Title.key`.
+    func shows() async -> [String: ShowFacts] {
+        guard isAvailable else { return [:] }
+        return await load().compactMapValues(\.show)
     }
 
     /// Asks for the titles not known yet, then the old ones, in the order given. `onChange` runs as answers land. One
@@ -97,7 +112,9 @@ final class StreamingGuide {
         var seen = Set<Title>()
         let unique = titles.filter { seen.insert($0).inserted }
         let old = unique.filter { title in known[title.key].map { Date.now.timeIntervalSince($0.fetchedAt) > Self.maxAge } ?? false }
-        let wanted = unique.filter { known[$0.key] == nil } + old
+        let new = unique.filter { known[$0.key] == nil || ($0.type == .tv && known[$0.key]?.show == nil) }
+        let asked = Set(new)
+        let wanted = new + old.filter { !asked.contains($0) }
         var savedAt: ContinuousClock.Instant?
         var unsaved = false
         func save() {
@@ -113,7 +130,7 @@ final class StreamingGuide {
             let batch = Array(wanted[start..<min(start + Self.batchSize, wanted.count)])
             let found = await Self.fetchAll(batch, fetch)
             if !found.isEmpty {
-                known.merge(found.map { ($0.key.key, Answer(platforms: $0.value, fetchedAt: .now)) }) { $1 }
+                known.merge(found.map { ($0.key.key, Answer(platforms: $0.value.platforms, fetchedAt: .now, show: $0.value.show)) }) { $1 }
                 unsaved = true
                 if savedAt.map({ ContinuousClock.now - $0 >= Self.saveInterval }) ?? true { save() }
             }
@@ -123,17 +140,17 @@ final class StreamingGuide {
     }
 
     /// Only the titles that got an answer.
-    private nonisolated static func fetchAll(_ titles: [Title], _ fetch: @escaping Fetch) async -> [Title: Set<StreamingPlatform>] {
-        await withTaskGroup(of: (Title, Set<StreamingPlatform>?).self) { group in
+    private nonisolated static func fetchAll(_ titles: [Title], _ fetch: @escaping Fetch) async -> [Title: Facts] {
+        await withTaskGroup(of: (Title, Facts?).self) { group in
             var waiting = titles.makeIterator()
             func addNext() {
                 guard let title = waiting.next() else { return }
                 group.addTask { (title, try? await fetch(title)) }
             }
             for _ in 0..<concurrentRequests { addNext() }
-            var found: [Title: Set<StreamingPlatform>] = [:]
-            for await (title, platforms) in group {
-                found[title] = platforms
+            var found: [Title: Facts] = [:]
+            for await (title, facts) in group {
+                found[title] = facts
                 addNext()
             }
             return found
@@ -150,22 +167,41 @@ final class StreamingGuide {
         return answers ?? stored
     }
 
+    /// A film's `watch/providers` reply, or a show's details with that reply inside.
+    nonisolated static func facts(in data: Data, of type: TMDBMediaType, region: String) throws -> Facts {
+        guard type == .tv else { return Facts(platforms: try platforms(in: data, region: region)) }
+        struct Show: Decodable {
+            let status: String?
+            let type: String?
+            let providers: Offers
+            enum CodingKeys: String, CodingKey { case status, type, providers = "watch/providers" }
+        }
+        let show = try JSONDecoder().decode(Show.self, from: data)
+        return Facts(platforms: show.providers.platforms(in: region),
+                     show: ShowFacts(isEnded: ShowFacts.isEnded(status: show.status), isMiniseries: show.type.map { $0 == "Miniseries" }))
+    }
+
     /// TMDB's `watch/providers` reply: the services that include the title in `region`, with a
     /// subscription or with ads. Renting and buying do not count.
     nonisolated static func platforms(in data: Data, region: String) throws -> Set<StreamingPlatform> {
-        struct Reply: Decodable {
-            struct Offers: Decodable {
-                let flatrate: [Provider]?
-                let ads: [Provider]?
-            }
-            struct Provider: Decodable {
-                let name: String
-                enum CodingKeys: String, CodingKey { case name = "provider_name" }
-            }
-            let results: [String: Offers]
+        try JSONDecoder().decode(Offers.self, from: data).platforms(in: region)
+    }
+
+    private nonisolated struct Offers: Decodable {
+        struct Region: Decodable {
+            let flatrate: [Provider]?
+            let ads: [Provider]?
         }
-        let offers = try JSONDecoder().decode(Reply.self, from: data).results[region]
-        let names = ((offers?.flatrate ?? []) + (offers?.ads ?? [])).map(\.name)
-        return Set(StreamingPlatform.allCases.filter { platform in names.contains(where: platform.isProvider) })
+        struct Provider: Decodable {
+            let name: String
+            enum CodingKeys: String, CodingKey { case name = "provider_name" }
+        }
+        let results: [String: Region]
+
+        func platforms(in region: String) -> Set<StreamingPlatform> {
+            let offers = results[region]
+            let names = ((offers?.flatrate ?? []) + (offers?.ads ?? [])).map(\.name)
+            return Set(StreamingPlatform.allCases.filter { platform in names.contains(where: platform.isProvider) })
+        }
     }
 }

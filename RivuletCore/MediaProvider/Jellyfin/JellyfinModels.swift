@@ -104,6 +104,7 @@ nonisolated struct JFItem: Decodable, Sendable {
     let overview: String?
     let productionYear: Int?
     let premiereDate: String?
+    let status: String?             // shows: Continuing, Ended or Unreleased
     let officialRating: String?
     let communityRating: Double?    // 0-10, source not named (TMDB or IMDb)
     let criticRating: Double?       // 0-100, Rotten Tomatoes

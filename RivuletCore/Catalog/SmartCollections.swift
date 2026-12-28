@@ -14,6 +14,7 @@ nonisolated struct SmartCollection: Identifiable, Sendable {
         case studio(String)
         /// A region code.
         case country(String)
+        case shows(ShowGroup)
 
         var title: String {
             switch self {
@@ -24,6 +25,7 @@ nonisolated struct SmartCollection: Identifiable, Sendable {
             case .mood(let mood): mood.title
             case .studio(let name): name
             case .country(let code): CountryName.title(code)
+            case .shows(let group): group.title
             }
         }
     }
@@ -70,12 +72,13 @@ nonisolated struct SmartCollections: Sendable {
     var moods: [SmartCollection] = []
     var studios: [SmartCollection] = []
     var countries: [SmartCollection] = []
+    var shows: [SmartCollection] = []
 
     var isEmpty: Bool {
         all.isEmpty && directors.isEmpty && writers.isEmpty && actors.isEmpty
     }
 
-    private var all: [SmartCollection] { platforms + genres + decades + awards + moods + studios + countries }
+    private var all: [SmartCollection] { platforms + genres + decades + awards + moods + studios + countries + shows }
 
     /// Fewer titles than this is a coincidence, not a collection.
     private static let minimumTitles = 2
@@ -92,11 +95,13 @@ nonisolated struct SmartCollections: Sendable {
         all.first { $0.kind == kind }
     }
 
-    /// `streaming` is the guide's answer, by `StreamingGuide.Title.key`.
-    init(_ entries: [CatalogEntry], streaming: [String: Set<StreamingPlatform>] = [:], awards winners: FilmAwards = .bundled) {
+    /// `streaming` and `facts` are the guide's answers, by `StreamingGuide.Title.key`.
+    init(_ entries: [CatalogEntry], streaming: [String: Set<StreamingPlatform>] = [:], facts: [String: ShowFacts] = [:],
+         awards winners: FilmAwards = .bundled) {
         // A title on two servers is listed once, from the first.
-        let listed = Set(HomeHero.deduplicated(entries.map(\.item)).map(\.ref))
-        let newestFirst = entries.filter { listed.contains($0.item.ref) }.sorted { ($1.item.year ?? 0, $0.item.title) < ($0.item.year ?? 0, $1.item.title) }
+        var listed = Set(HomeHero.deduplicated(entries.map(\.item)).map(\.ref))
+        // So is one its server shows in two libraries.
+        let newestFirst = entries.filter { listed.remove($0.item.ref) != nil }.sorted { ($1.item.year ?? 0, $0.item.title) < ($0.item.year ?? 0, $1.item.title) }
         let titles = newestFirst.map(\.item)
         func collection(_ kind: SmartCollection.Kind, _ positions: [Int]?) -> SmartCollection? {
             guard let positions, !positions.isEmpty else { return nil }
@@ -123,6 +128,19 @@ nonisolated struct SmartCollections: Sendable {
         countries = largestFirst(Self.grouped(newestFirst, by: \.countries)) { .country($0) }
         let byDecade = Self.grouped(newestFirst) { entry in entry.item.year.flatMap { $0 > 0 ? [$0 / 10 * 10] : nil } ?? [] }
         decades = byDecade.keys.sorted(by: >).compactMap { collection(.decade($0), byDecade[$0]) }
+        // Started on one server is started, whichever copy is listed.
+        let started = Set(entries.filter { $0.isStarted == true || $0.item.userState.isPlayed }.flatMap { JoinedTitles.keys(of: $0.item) })
+        let byShowGroup = Self.grouped(newestFirst, minimum: 1) { (entry: CatalogEntry) -> [ShowGroup] in
+            guard entry.item.kind == .show else { return [] }
+            let known = StreamingGuide.Title(entry.item).flatMap { facts[$0.key] }
+            var groups: [ShowGroup] = []
+            if entry.isStarted == false, !entry.item.userState.isPlayed, (entry.item.childProgress?.total ?? 0) > 0,
+               started.isDisjoint(with: JoinedTitles.keys(of: entry.item)) { groups.append(.toStart) }
+            if let isEnded = known?.isEnded ?? entry.show?.isEnded { groups.append(isEnded ? .ended : .airing) }
+            if known?.isMiniseries == true || entry.show?.isMiniseries == true { groups.append(.miniseries) }
+            return groups
+        }
+        shows = ShowGroup.allCases.compactMap { collection(.shows($0), byShowGroup[$0]) }
         directors = Self.people(entries, job: .director, minimum: Self.minimumTitles)
         writers = Self.people(entries, job: .writer, minimum: Self.minimumTitles)
         actors = Self.people(entries, job: .actor, minimum: Self.minimumActorTitles)
@@ -145,6 +163,7 @@ nonisolated struct SmartCollections: Sendable {
             }
         }
         platforms = covered(platforms)
+        shows = covered(shows)
         moods = covered(moods)
         awards = covered(awards)
         studios = covered(studios)

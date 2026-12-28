@@ -3,9 +3,9 @@
 
 import Foundation
 
-/// A ceremony whose winning films make a collection. No server lists awards.
+/// A ceremony whose winning films and shows make a collection. No server lists awards.
 nonisolated enum FilmAward: String, CaseIterable, Sendable {
-    case oscar, cesar, cannes
+    case oscar, cesar, cannes, emmy, globes
 
     /// The same in every language.
     var name: String {
@@ -13,34 +13,50 @@ nonisolated enum FilmAward: String, CaseIterable, Sendable {
         case .oscar: "Oscars"
         case .cesar: "César"
         case .cannes: "Cannes"
+        case .emmy: "Emmy Awards"
+        case .globes: "Golden Globes"
         }
     }
 }
 
-/// The films that won, by external id. `FilmAwards.json` holds them, written from Wikidata by
+/// The films and shows that won, by external id. `FilmAwards.json` holds them, written from Wikidata by
 /// `Scripts/film-awards.py`: a ceremony shows up once the script has run after it.
 nonisolated struct FilmAwards: Sendable {
     struct Winners: Decodable, Sendable {
         let imdb: Set<String>
         let tmdb: Set<String>
+        var tvdb: Set<String>?
     }
 
-    var winners: [FilmAward: Winners] = [:]
+    /// The file's shape, by `FilmAward`'s raw values. Films and shows apart: one of each can share a TMDB number.
+    private struct File: Decodable {
+        var films: [String: Winners]?
+        var shows: [String: Winners]?
+    }
 
-    init(winners: [FilmAward: Winners]) { self.winners = winners }
+    private var films: [String: Winners] = [:]
+    private var shows: [String: Winners] = [:]
+
+    init() {}
 
     init(json: Data) throws {
-        let byName = try JSONDecoder().decode([String: Winners].self, from: json)
-        for award in FilmAward.allCases { winners[award] = byName[award.rawValue] }
+        let file = try JSONDecoder().decode(File.self, from: json)
+        films = file.films ?? [:]
+        shows = file.shows ?? [:]
     }
 
     static let bundled: FilmAwards = Bundle.main.url(forResource: "FilmAwards", withExtension: "json")
         .flatMap { try? Data(contentsOf: $0) }
-        .flatMap { try? FilmAwards(json: $0) } ?? FilmAwards(winners: [:])
+        .flatMap { try? FilmAwards(json: $0) } ?? FilmAwards()
 
     func won(_ award: FilmAward, _ item: MediaItem) -> Bool {
-        // A show and a film can share a TMDB number.
-        guard item.kind == .movie, let ids = item.externalIDs, let winners = winners[award] else { return false }
+        let winners: Winners? = switch item.kind {
+        case .movie: films[award.rawValue]
+        case .show: shows[award.rawValue]
+        default: nil
+        }
+        guard let winners, let ids = item.externalIDs else { return false }
         return ids["imdb"].map(winners.imdb.contains) ?? false || ids["tmdb"].map(winners.tmdb.contains) ?? false
+            || ids["tvdb"].flatMap { winners.tvdb?.contains($0) } ?? false
     }
 }

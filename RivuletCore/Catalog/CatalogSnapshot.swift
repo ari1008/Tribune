@@ -14,6 +14,8 @@ nonisolated struct CatalogSnapshot: Codable, Sendable {
         var entries: [CatalogEntry] = []
         /// Where an unfinished download goes on; nil once every title was read.
         var nextOffset: Int?
+        /// Its entries say what is known of a show (`CatalogEntry.show`, `isStarted`); nil in one stored before they did.
+        var hasShowFacts: Bool?
 
         var isComplete: Bool { nextOffset == nil }
     }

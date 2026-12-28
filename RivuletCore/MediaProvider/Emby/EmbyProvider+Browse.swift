@@ -143,11 +143,39 @@ extension EmbyProvider {
     }
 
     func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry> {
-        let fields = URLQueryItem(name: "Fields", value: Self.listFieldNames + ",People,Studios,ProductionLocations")
+        let fields = URLQueryItem(name: "Fields", value: Self.listFieldNames + ",People,Studios,ProductionLocations,Status")
         return try await listing(libraryQuery(library, sort: .titleAsc), page: page, fields: fields) {
             EmbyMediaMapper.catalogEntry($0, providerID: self.id, baseURL: self.baseURL)
         }
     }
+
+    /// A show's own counts do not tell: the unplayed ones leave out the specials and the total has them. Its episodes do.
+    func startedShows(in library: MediaLibrary) async throws -> Set<String>? {
+        var shows = Set<String>()
+        for filter in ["IsPlayed", "IsResumable"] {
+            var offset = 0
+            while true {
+                let page = try await query([
+                    URLQueryItem(name: "ParentId", value: library.id),
+                    URLQueryItem(name: "Recursive", value: "true"),
+                    URLQueryItem(name: "IncludeItemTypes", value: "Episode"),
+                    URLQueryItem(name: "Filters", value: filter),
+                    URLQueryItem(name: "EnableImages", value: "false"),
+                    URLQueryItem(name: "StartIndex", value: "\(offset)"),
+                    URLQueryItem(name: "Limit", value: "\(Self.episodePageSize)")
+                ])
+                let episodes = page.items ?? []
+                // Read again here: a server that ignores the filter answers with everything.
+                shows.formUnion(episodes.filter { $0.userData?.played == true || ($0.userData?.playbackPositionTicks ?? 0) > 0 }
+                    .compactMap(\.seriesId?.value))
+                offset += episodes.count
+                if episodes.isEmpty || offset >= page.totalRecordCount ?? 0 { break }
+            }
+        }
+        return shows
+    }
+
+    private static let episodePageSize = 1000
 
     private func listing(_ query: [URLQueryItem], page: Page) async throws -> PagedResult<MediaItem> {
         try await listing(query, page: page, fields: Self.listFields) {

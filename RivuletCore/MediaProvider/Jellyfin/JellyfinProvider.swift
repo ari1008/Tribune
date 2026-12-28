@@ -160,6 +160,35 @@ final class JellyfinProvider: MediaProvider, @unchecked Sendable {
         }
     }
 
+    /// From the watched episodes: a show's own counts take in its specials or not, depending on the server.
+    func startedShows(in library: MediaLibrary) async throws -> Set<String>? {
+        var shows = Set<String>()
+        for filter in ["IsPlayed", "IsResumable"] {
+            var offset = 0
+            while true {
+                let page: JFQueryResult = try await client.get("Items", [
+                    URLQueryItem(name: "parentId", value: library.id),
+                    URLQueryItem(name: "recursive", value: "true"),
+                    URLQueryItem(name: "includeItemTypes", value: "Episode"),
+                    URLQueryItem(name: "filters", value: filter),
+                    URLQueryItem(name: "enableImages", value: "false"),
+                    URLQueryItem(name: "startIndex", value: "\(offset)"),
+                    URLQueryItem(name: "limit", value: "\(Self.episodePageSize)"),
+                    URLQueryItem(name: "enableTotalRecordCount", value: "true")
+                ])
+                let episodes = page.items ?? []
+                // Read again here: a server that ignores the filter answers with everything.
+                shows.formUnion(episodes.filter { $0.userData?.played == true || ($0.userData?.playbackPositionTicks ?? 0) > 0 }
+                    .compactMap(\.seriesId))
+                offset += episodes.count
+                if episodes.isEmpty || page.startsBefore(offset - episodes.count) || offset >= page.totalRecordCount ?? 0 { break }
+            }
+        }
+        return shows
+    }
+
+    private static let episodePageSize = 1000
+
     private func listing(_ query: [URLQueryItem], page: Page, path: String = "Items") async throws -> PagedResult<MediaItem> {
         try await listing(query, page: page, path: path, fields: Self.listFields) {
             JellyfinMediaMapper.item($0, providerID: self.id, baseURL: self.baseURL)

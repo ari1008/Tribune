@@ -33,25 +33,29 @@ final class MoreCollectionsTests: XCTestCase {
         XCTAssertNil(CountryName.code("ZZ"))
     }
 
-    func test_awards_matchFilmsByEitherId_neverShows() throws {
-        let winners = try FilmAwards(json: Data(#"{"oscar":{"imdb":["tt1"],"tmdb":["7"]},"cannes":{"imdb":[],"tmdb":["7"]}}"#.utf8))
+    func test_awards_matchByEitherId_filmsAndShowsApart() throws {
+        let winners = try FilmAwards(json: Data(#"{"films":{"oscar":{"imdb":["tt1"],"tmdb":["7"]},"cannes":{"imdb":[],"tmdb":["7"]}},"shows":{"emmy":{"imdb":[],"tmdb":["8"],"tvdb":[]}}}"#.utf8))
         let collections = SmartCollections([
             Fixtures.entry("Film", tmdb: "7"),
             Fixtures.entry("Show with the same number", kind: .show, tmdb: "7"),
             Fixtures.entry("Loser", tmdb: "8"),
+            Fixtures.entry("Winning show", kind: .show, tmdb: "8"),
             Fixtures.entry("No id")
         ], awards: winners)
-        XCTAssertEqual(collections.awards.map(\.kind), [.award(.oscar), .award(.cannes)])
+        XCTAssertEqual(collections.awards.map(\.kind), [.award(.oscar), .award(.cannes), .award(.emmy)])
         XCTAssertEqual(collections.collection(.award(.oscar))?.items.map(\.title), ["Film"])
+        XCTAssertEqual(collections.collection(.award(.emmy))?.items.map(\.title), ["Winning show"])
     }
 
-    /// The file shipped with the app: Anatomy of a Fall won all three, Heat none.
+    /// The file shipped with the app: Anatomy of a Fall and Breaking Bad won, Heat and Dark did not.
     func test_bundledAwards_knowTheirWinners() {
-        func won(_ tmdb: String) -> [FilmAward] {
-            FilmAward.allCases.filter { FilmAwards.bundled.won($0, Fixtures.entry("Film", tmdb: tmdb).item) }
+        func won(_ tmdb: String, _ kind: MediaKind = .movie) -> [FilmAward] {
+            FilmAward.allCases.filter { FilmAwards.bundled.won($0, Fixtures.entry("Title", kind: kind, tmdb: tmdb).item) }
         }
-        XCTAssertEqual(won("915935"), [.oscar, .cesar, .cannes])
+        XCTAssertEqual(won("915935"), [.oscar, .cesar, .cannes, .globes])
         XCTAssertEqual(won("949"), [])
+        XCTAssertEqual(won("1396", .show), [.emmy, .globes])
+        XCTAssertEqual(won("70523", .show), [])
     }
 
     func test_moods_followTheGenres_inEveryKnownLanguage() {

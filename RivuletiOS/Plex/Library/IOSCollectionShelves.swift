@@ -7,6 +7,7 @@ import SwiftUI
 /// the title lead to that page.
 struct IOSStreamingShelf: View {
     let platforms: [SmartCollection]
+    var scope = CollectionScope.all
     var opensAll = false
     @EnvironmentObject private var browse: BrowseStore
 
@@ -16,7 +17,7 @@ struct IOSStreamingShelf: View {
                 IOSShelfRow(kind: .square, items: platforms) {
                     IOSPlexShelfHeader(title: String(localized: "Streaming Services"), route: opensAll ? IOSCollectionRoute.all : nil)
                 } tile: { collection, width in
-                    NavigationLink(value: IOSCollectionRoute.smart(collection.kind)) { IOSStreamingTile(collection: collection, width: width) }
+                    NavigationLink(value: IOSCollectionRoute.smart(collection.kind, scope)) { IOSStreamingTile(collection: collection, width: width) }
                         .buttonStyle(.plain)
                 }
                 // TMDB asks for JustWatch to be named wherever its data shows.
@@ -69,6 +70,7 @@ struct IOSStreamingTile: View {
 struct IOSCollectionShelf: View {
     let title: String
     let collections: [SmartCollection]
+    var scope = CollectionScope.all
     var opensAll = false
 
     var body: some View {
@@ -76,7 +78,7 @@ struct IOSCollectionShelf: View {
             IOSShelfRow(kind: .landscape, items: collections) {
                 IOSPlexShelfHeader(title: title, route: opensAll ? IOSCollectionRoute.all : nil)
             } tile: { collection, width in
-                NavigationLink(value: IOSCollectionRoute.smart(collection.kind)) { IOSCollectionCard(collection: collection, width: width) }
+                NavigationLink(value: IOSCollectionRoute.smart(collection.kind, scope)) { IOSCollectionCard(collection: collection, width: width) }
                     .buttonStyle(.plain)
             }
         }
@@ -154,18 +156,20 @@ struct IOSCatalogProgress: View {
 
 extension View {
     /// Keeps `collections` at what the shown libraries' titles make, and looks up where they stream.
-    func loadsSmartCollections(into collections: Binding<SmartCollections?>, when enabled: Bool = true) -> some View {
-        modifier(SmartCollectionsLoader(collections: collections, enabled: enabled))
+    func loadsSmartCollections(_ scope: CollectionScope = .all, into collections: Binding<SmartCollections?>, when enabled: Bool = true) -> some View {
+        modifier(SmartCollectionsLoader(scope: scope, collections: collections, enabled: enabled))
     }
 }
 
 private struct SmartCollectionsLoader: ViewModifier {
+    let scope: CollectionScope
     @Binding var collections: SmartCollections?
     let enabled: Bool
     @EnvironmentObject private var browse: BrowseStore
     @State private var revision = 0
 
     private struct Inputs: Equatable {
+        let scope: CollectionScope
         let enabled: Bool
         let revision: Int
         let hidden: Set<String>
@@ -174,9 +178,9 @@ private struct SmartCollectionsLoader: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onReceive(browse.catalog.$revision) { revision = $0 }
-            .task(id: Inputs(enabled: enabled, revision: revision, hidden: browse.hiddenSidebarLibraries)) {
+            .task(id: Inputs(scope: scope, enabled: enabled, revision: revision, hidden: browse.hiddenSidebarLibraries)) {
                 guard enabled else { return }
-                let found = await browse.smartCollections()
+                let found = await browse.smartCollections(scope)
                 guard !Task.isCancelled else { return }
                 collections = found
                 browse.catalog.updateStreaming()

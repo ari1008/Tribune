@@ -62,7 +62,7 @@ final class LibraryCatalog: ObservableObject {
     /// What `syncing` was started for.
     private var syncedLibraries: [String: [MediaLibrary]] = [:]
     /// The collections last asked for: two pages show them, and a large library takes a while to sort.
-    private var collections: (request: CollectionsRequest, answer: Task<SmartCollections, Never>)?
+    private var collections: (request: CollectionsRequest, answers: [CollectionScope: Task<SmartCollections, Never>])?
 
     private struct CollectionsRequest: Equatable {
         let revision: Int
@@ -118,20 +118,23 @@ final class LibraryCatalog: ObservableObject {
     }
 
     /// The collections the titles make, less those of `hiddenLibraries` (`SidebarLibraryVisibility` keys).
-    func smartCollections(providerOrder: [String], hiddenLibraries: Set<String>) async -> SmartCollections {
+    func smartCollections(providerOrder: [String], hiddenLibraries: Set<String>, scope: CollectionScope = .all) async -> SmartCollections {
         let request = CollectionsRequest(revision: titlesRevision, providerOrder: providerOrder, hiddenLibraries: hiddenLibraries)
-        if let collections, collections.request == request { return await collections.answer.value }
+        if collections?.request != request { collections = (request, [:]) }
+        if let answer = collections?.answers[scope] { return await answer.value }
         let entries = providerOrder.compactMap { catalogs[$0]?.entries }
         let answer = Task {
             let streaming = await guide?.platforms() ?? [:]
+            let facts = await guide?.shows() ?? [:]
             return await Self.offMain {
                 SmartCollections(entries.joined().filter { entry in
+                    guard scope.includes(entry.item.kind) else { return false }
                     guard let libraryID = entry.item.libraryID else { return true }
                     return !hiddenLibraries.contains(SidebarLibraryVisibility.key(providerID: entry.item.ref.providerID, libraryID: libraryID))
-                }, streaming: streaming)
+                }, streaming: streaming, facts: facts)
             }
         }
-        collections = (request, answer)
+        collections?.answers[scope] = answer
         return await answer.value
     }
 
@@ -312,7 +315,7 @@ final class LibraryCatalog: ObservableObject {
 
     private nonisolated static func isCurrent(_ stored: CatalogSnapshot.Library, library: MediaLibrary,
                                               provider: any MediaProvider) async throws -> Bool {
-        guard Date.now.timeIntervalSince(stored.fetchedAt) < maxAge else { return false }
+        guard Date.now.timeIntervalSince(stored.fetchedAt) < maxAge, library.kind == .movies || stored.hasShowFacts == true else { return false }
         return try await provider.catalogEntries(in: library, page: Page(offset: 0, limit: 1)).total == stored.total
     }
 
@@ -320,7 +323,7 @@ final class LibraryCatalog: ObservableObject {
     /// going on from where `stored` stopped. What it read so far when the server gives up.
     private func download(_ library: MediaLibrary, from provider: any MediaProvider, resuming stored: CatalogSnapshot.Library?,
                           attempts: Int, onPage: (CatalogSnapshot.Library) async -> Void) async -> CatalogSnapshot.Library {
-        var result = stored ?? CatalogSnapshot.Library(id: library.id, fetchedAt: .now, nextOffset: 0)
+        var result = stored ?? CatalogSnapshot.Library(id: library.id, fetchedAt: .now, nextOffset: 0, hasShowFacts: true)
         var seen = Set(result.entries.map(\.item.ref))
         var pool = CreditPool()
         var limit = Self.pageSize
@@ -345,7 +348,21 @@ final class LibraryCatalog: ObservableObject {
             result.nextOffset = page.items.isEmpty ? nil : page.nextPage?.offset
             await onPage(result)
         }
+        if result.isComplete, library.kind != .movies, let started = await startedShows(in: library, of: provider) {
+            for position in result.entries.indices where result.entries[position].item.kind == .show {
+                result.entries[position].isStarted = started.contains(result.entries[position].item.ref.itemID)
+            }
+        }
         return result
+    }
+
+    private func startedShows(in library: MediaLibrary, of provider: any MediaProvider) async -> Set<String>? {
+        for attempt in 1...Self.pageAttempts where !Task.isCancelled {
+            if attempt > 1 { try? await Task.sleep(for: retryDelay) }
+            await giveWay()
+            do { return try await provider.startedShows(in: library) } catch {}
+        }
+        return nil
     }
 
     private func show(_ snapshot: CatalogSnapshot, providerID: String, key: String) async {
@@ -378,6 +395,10 @@ final class LibraryCatalog: ObservableObject {
               var stored = catalogs[item.ref.providerID]?.entries[position], stored.item.userState != item.userState
                 || stored.item.childProgress != item.childProgress else { return }
         let libraryID = stored.item.libraryID
+        if let progress = item.childProgress, item.kind == .show {
+            let isFewer = stored.item.childProgress.map { progress.unplayed < $0.unplayed } ?? false
+            if progress.played > 0 || isFewer { stored.isStarted = true }
+        }
         stored.item = item
         stored.item.libraryID = libraryID
         catalogs[item.ref.providerID]?.entries[position] = stored

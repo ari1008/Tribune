@@ -102,7 +102,7 @@ final class TMDBAccountTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: file) }
         let guide = StreamingGuide(file: file, available: { hasKey.withLock { $0 } }) { _ in
             asked.withLock { $0 += 1 }
-            return [.netflix]
+            return .init(platforms: [.netflix])
         }
         let title = StreamingGuide.Title(type: .movie, id: 426426)
         guide.update([title]) {}

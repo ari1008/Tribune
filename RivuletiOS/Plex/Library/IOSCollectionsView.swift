@@ -4,7 +4,7 @@
 import SwiftUI
 
 /// The collections the libraries make by themselves (`SmartCollections`): by streaming service,
-/// mood, award, person, studio, genre, country and decade, with the servers' own (sagas). A Library tab row and an iPad sidebar tab.
+/// mood, award, person, kind of show, studio, genre, country and decade, with the servers' own (sagas). A Library tab row and an iPad sidebar tab.
 struct IOSCollectionsView: View {
     /// Only a tab root shows the avatar; the page beside the Library list does not.
     var showsAccount = false
@@ -12,8 +12,18 @@ struct IOSCollectionsView: View {
     /// Nil until the first load lands.
     @State private var collections: SmartCollections?
     @State private var sagas: [MediaItem] = []
+    @State private var pickedScope = CollectionScope.all
     @State private var isSyncing = false
     @State private var isUnfinished = false
+
+    private var scopes: [CollectionScope] { CollectionScope.choices(in: browse.collectionLibraries) }
+    /// Hiding a library can leave nothing to choose.
+    private var scope: CollectionScope { scopes.contains(pickedScope) ? pickedScope : .all }
+
+    private struct SagaInputs: Equatable {
+        let scope: CollectionScope
+        let libraries: [MediaLibrary]
+    }
 
     var body: some View {
         Group {
@@ -21,20 +31,23 @@ struct IOSCollectionsView: View {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 30) {
                         IOSCatalogProgress()
-                        IOSStreamingShelf(platforms: collections.platforms)
-                        IOSCollectionShelf(title: String(localized: "Moods"), collections: collections.moods)
-                        IOSCollectionShelf(title: String(localized: "Awards"), collections: collections.awards)
+                        IOSStreamingShelf(platforms: collections.platforms, scope: scope)
+                        IOSCollectionShelf(title: String(localized: "TV Shows"), collections: collections.shows, scope: scope)
+                        IOSCollectionShelf(title: String(localized: "Moods"), collections: collections.moods, scope: scope)
+                        IOSCollectionShelf(title: String(localized: "Awards"), collections: collections.awards, scope: scope)
                         people(String(localized: "Directors"), collections.directors)
                         people(String(localized: "Writers"), collections.writers)
                         people(String(localized: "Actors"), collections.actors)
                         sagaShelf
-                        IOSCollectionShelf(title: String(localized: "Studios"), collections: collections.studios)
-                        IOSCollectionShelf(title: String(localized: "Genres"), collections: collections.genres)
-                        IOSCollectionShelf(title: String(localized: "Countries"), collections: collections.countries)
-                        IOSCollectionShelf(title: String(localized: "Decades"), collections: collections.decades)
+                        IOSCollectionShelf(title: String(localized: "Studios"), collections: collections.studios, scope: scope)
+                        IOSCollectionShelf(title: String(localized: "Genres"), collections: collections.genres, scope: scope)
+                        IOSCollectionShelf(title: String(localized: "Countries"), collections: collections.countries, scope: scope)
+                        IOSCollectionShelf(title: String(localized: "Decades"), collections: collections.decades, scope: scope)
                     }
+                    .padding(.top, scopes.count > 1 ? 12 : 0)
                     .padding(.bottom, 24)
                 }
+                .id(scope)
                 .refreshable { await browse.refresh() }
             } else if collections == nil || isSyncing {
                 VStack(spacing: 16) {
@@ -50,14 +63,29 @@ struct IOSCollectionsView: View {
                                        description: Text("Collections appear here once your libraries hold a few titles."))
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .safeAreaBar(edge: .top) { if scopes.count > 1 { scopePicker } }
         .pageTitle(String(localized: "Collections"))
         .toolbar {
             if showsAccount { IOSAccountToolbarItem() }
         }
         .onReceive(browse.catalog.$isSyncing) { isSyncing = $0 }
         .onReceive(browse.catalog.$unfinished) { isUnfinished = !$0.isEmpty }
-        .loadsSmartCollections(into: $collections)
-        .task(id: browse.shownLibraries) { sagas = await browse.serverCollections() }
+        .loadsSmartCollections(scope, into: $collections)
+        .task(id: SagaInputs(scope: scope, libraries: browse.shownLibraries)) {
+            let found = await browse.serverCollections(scope)
+            if !Task.isCancelled { sagas = found }
+        }
+    }
+
+    private var scopePicker: some View {
+        Picker("Show", selection: $pickedScope) {
+            ForEach(scopes, id: \.self) { Text(verbatim: $0.title).tag($0) }
+        }
+        .pickerStyle(.segmented)
+        .frame(maxWidth: 420)
+        .padding(.horizontal)
+        .padding(.bottom, 8)
     }
 
     @ViewBuilder
@@ -90,7 +118,7 @@ struct IOSCollectionsView: View {
 enum IOSCollectionRoute: Hashable {
     /// The page of all the collections.
     case all
-    case smart(SmartCollection.Kind)
+    case smart(SmartCollection.Kind, CollectionScope)
     /// A collection kept by its server, whose titles are read when it opens.
     case server(MediaItem)
 }
@@ -120,7 +148,7 @@ struct IOSCollectionPage: View {
     private var title: String {
         switch route {
         case .all: String(localized: "Collections")
-        case .smart(let kind): kind.title
+        case .smart(let kind, _): kind.title
         case .server(let item): item.title
         }
     }
@@ -128,9 +156,9 @@ struct IOSCollectionPage: View {
     private func load() async {
         switch route {
         case .all: break
-        case .smart(let kind):
+        case .smart(let kind, let scope):
             // A kind that lost its titles keeps showing the last ones.
-            items = await browse.smartCollections().collection(kind)?.items ?? items ?? []
+            items = await browse.smartCollections(scope).collection(kind)?.items ?? items ?? []
         case .server(let item):
             do {
                 items = try await browse.provider(for: item.ref).collectionItems(item.ref)

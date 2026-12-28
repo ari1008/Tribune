@@ -135,6 +135,8 @@ nonisolated struct EmbyItem: Decodable, Sendable {
     let taglines: [String]?
     let productionYear: Int?
     let premiereDate: String?
+    /// A show's: "Continuing" or "Ended". Lists hold it only when asked for.
+    let status: String?
     let dateCreated: String?
     let officialRating: String?
     let communityRating: Double?

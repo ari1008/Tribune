@@ -95,6 +95,8 @@ final class TMDBTransportTests: XCTestCase {
     }
 
     func testWatchProvidersPath() {
+        XCTAssertEqual(route("tmdb/show_facts/70523", [q("type", "tv")]),
+                       Route(path: "/tv/70523", query: [q("append_to_response", "watch/providers")]))
         XCTAssertEqual(route("tmdb/watch_providers/70523", [q("type", "tv")]), Route(path: "/tv/70523/watch/providers", query: []))
     }
 

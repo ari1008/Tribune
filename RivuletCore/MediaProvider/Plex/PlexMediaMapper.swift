@@ -309,13 +309,17 @@ enum PlexMediaMapper {
             return CatalogCredit(id: name, name: name, job: job,
                                  imageURL: artworkURL(thumb, serverURL: serverURL, authToken: authToken))
         }
+        let item = item(meta, providerID: providerID, serverURL: serverURL, authToken: authToken)
         return CatalogEntry(
-            item: item(meta, providerID: providerID, serverURL: serverURL, authToken: authToken),
+            item: item,
             credits: (meta.Role ?? []).compactMap { credit($0.tag, $0.thumb, .actor) }
                 + (meta.Director ?? []).compactMap { credit($0.tag, $0.thumb, .director) }
                 + (meta.Writer ?? []).compactMap { credit($0.tag, $0.thumb, .writer) },
             studios: [meta.studio].compactMap(\.self),
-            countries: (meta.Country ?? []).compactMap(\.tag).compactMap(CountryName.code)
+            countries: (meta.Country ?? []).compactMap(\.tag).compactMap(CountryName.code),
+            // Plex keeps no status; TMDB has it (`StreamingGuide`).
+            show: item.kind == .show ? ShowFacts(isMiniseries: ShowFacts.isMiniseries(genres: item.genres ?? [])) : nil,
+            isStarted: item.kind == .show ? item.childProgress.map { $0.played > 0 } : nil
         )
     }
 

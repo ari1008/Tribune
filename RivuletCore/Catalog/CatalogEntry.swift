@@ -11,6 +11,10 @@ nonisolated struct CatalogEntry: Codable, Sendable {
     var studios: [String] = []
     /// Where it was made, as region codes ("FR").
     var countries: [String] = []
+    /// What the server says of a show; optional so a catalog stored before still reads.
+    var show: ShowFacts?
+    /// Whether an episode of the show was watched, wholly or in part; nil when the server did not say.
+    var isStarted: Bool?
 }
 
 /// Someone credited on a title.

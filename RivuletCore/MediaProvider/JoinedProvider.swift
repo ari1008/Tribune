@@ -490,6 +490,8 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
         return entries
     }
 
+    func startedShows(in library: MediaLibrary) async throws -> Set<String>? { try await base.startedShows(in: library) }
+
     func shuffledItems(in library: MediaLibrary, unwatchedOnly: Bool, limit: Int) async throws -> [MediaItem] {
         learned(try await base.shuffledItems(in: library, unwatchedOnly: unwatchedOnly, limit: limit))
     }

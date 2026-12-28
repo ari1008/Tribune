@@ -1638,7 +1638,9 @@ and `TMDBTransport` then asks TMDB directly through `TMDBDirectAPI`, which mirro
 `tmdb-proxy` worker's routes and reply trimming. A new or changed proxy route must be added there
 too, or self-builds lose that feature (App Store builds are unaffected). The reverse case is
 `watch_providers` (where a title streams, `StreamingGuide`): the proxy does not serve it, so App
-Store builds sort the Collections page's services by studio instead. A key typed in the settings (`TMDBAccount`,
+Store builds sort the Collections page's services by studio instead. `show_facts` (a show's
+status, type and services in one request) is direct-only too: without it a show's status is the server's
+(Emby and Jellyfin give one, Plex does not), and a show nobody has a status for is in no status collection. A key typed in the settings (`TMDBAccount`,
 Keychain, tvOS and iOS) comes before the built-in one: `TMDBCredential.current`. TMDB sessions come from
 `TMDBTransport.makeSession()`, which keeps no URL cache, as an API key rides the URL.
 

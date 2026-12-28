@@ -5,7 +5,7 @@ import Combine
 import UIKit
 
 /// The collections the libraries make by themselves (`SmartCollections`), each a row of the list
-/// with its titles in the grid: by streaming service, person, saga, mood, award, genre, decade, studio and country.
+/// with its titles in the grid: by streaming service, kind of show, person, saga, mood, award, genre, decade, studio and country.
 final class CollectionsViewController: SideListPageViewController {
 
     /// What a row of the list holds.
@@ -24,14 +24,22 @@ final class CollectionsViewController: SideListPageViewController {
 
     private let device = DeviceCatalog.shared
     private var collections: SmartCollections?
+    private var pickedScope = CollectionScope.all
+    /// Hiding a library can leave nothing to choose.
+    private var scope: CollectionScope { scopes.contains(pickedScope) ? pickedScope : .all }
+    private var scopes: [CollectionScope] { CollectionScope.choices(in: device.collectionLibraries) }
+    private static let scopeRow = "scope"
     private var sagas: [MediaItem] = []
     /// Posters of the sagas the server made none for, each its first title's.
     private var borrowedPosters: [MediaItemRef: URL] = [:]
     private var pages: [String: Page] = [:]
+    /// The first row of the list with something in the grid.
+    private var firstPage: String?
     private var tiles: [String: Tile] = [:]
     private var cells: UICollectionViewDiffableDataSource<Int, String>!
     private var catalogObserver: AnyCancellable?
     private var loading: Task<Void, Never>?
+    private var loadingSagas: Task<Void, Never>?
 
     init() { super.init(gridLayout: Self.gridLayout(columns: 5, height: PosterGridCell.height)) }
 
@@ -57,12 +65,19 @@ final class CollectionsViewController: SideListPageViewController {
             .merge(with: catalog.$isSyncing.map { _ in }, catalog.$progress.map { _ in })
             .throttle(for: .seconds(1), scheduler: DispatchQueue.main, latest: true)
             .sink { [weak self] in self?.reload() }
-        Task {
-            sagas = await device.serverCollections()
+        loadSagas()
+        catalog.updateStreaming()
+    }
+
+    private func loadSagas() {
+        loadingSagas?.cancel()
+        loadingSagas = Task {
+            let found = await device.serverCollections(scope)
+            guard !Task.isCancelled else { return }
+            sagas = found
             setPages()
             await borrowPosters()
         }
-        catalog.updateStreaming()
     }
 
     override func viewDidDisappear(_ animated: Bool) {
@@ -73,7 +88,7 @@ final class CollectionsViewController: SideListPageViewController {
     private func reload() {
         loading?.cancel()
         loading = Task {
-            let found = await device.smartCollections()
+            let found = await device.smartCollections(scope)
             guard !Task.isCancelled else { return }
             collections = found
             setPages()
@@ -85,8 +100,16 @@ final class CollectionsViewController: SideListPageViewController {
     private func setPages() {
         guard let collections else { return showState() }
         pages = [:]
+        firstPage = nil
+        let choice = scopes.count > 1
+            ? [SideListItem(id: Self.scopeRow, title: String(localized: "collections.scope", defaultValue: "Show"), mark: .symbol("line.3.horizontal.decrease"), detail: scope.title)] : []
         setSections([
+            SideListSection(id: Self.scopeRow, items: choice),
             section("streaming", String(localized: "Streaming Services"), "play.tv", collections.platforms),
+            SideListSection(id: "shows", title: String(localized: "TV Shows"), items: collections.shows.compactMap { collection in
+                guard case .shows(let group) = collection.kind else { return nil }
+                return item("shows|\(group)", collection.title, group.symbol, .titles(collection), count: collection.count)
+            }),
             SideListSection(id: "people", title: String(localized: "People and Sagas"), items: [
                 item("directors", String(localized: "Directors"), "megaphone", .people(collections.directors), count: collections.directors.count),
                 item("actors", String(localized: "Actors"), "person.2", .people(collections.actors), count: collections.actors.count),
@@ -112,10 +135,24 @@ final class CollectionsViewController: SideListPageViewController {
     private func item(_ id: String, _ title: String, _ symbol: String, _ page: Page, count: Int) -> SideListItem? {
         guard count > 0 else { return nil }
         pages[id] = page
+        if firstPage == nil { firstPage = id }
         return SideListItem(id: id, title: title, mark: .symbol(symbol), detail: count.formatted())
     }
 
     override func showItem(_ id: String) { showTiles() }
+
+    /// The first row whose titles show.
+    override var initialItemId: String? { firstPage }
+
+    /// Select on the choice moves to the next one, and the list follows.
+    override func rowSelected(_ id: String) -> Bool {
+        guard id == Self.scopeRow, let position = scopes.firstIndex(of: scope) else { return false }
+        pickedScope = scopes[(position + 1) % scopes.count]
+        setPages()
+        reload()
+        loadSagas()
+        return true
+    }
 
     // MARK: Grid
 
@@ -164,7 +201,9 @@ final class CollectionsViewController: SideListPageViewController {
     /// While the libraries are read for the first time, or when they make nothing.
     private func showState() {
         guard tiles.isEmpty else { return setMessage(nil) }
-        if let progress = device.catalog.progress, progress.total > 0 {
+        if selectedId == Self.scopeRow {
+            setMessage(String(localized: "Press to choose between everything, movies and TV shows."))
+        } else if let progress = device.catalog.progress, progress.total > 0 {
             setMessage(String(localized: "\(progress.library): \(progress.read) of \(progress.total) titles read"))
         } else if collections == nil || device.catalog.isSyncing {
             setMessage(nil, isLoading: true)

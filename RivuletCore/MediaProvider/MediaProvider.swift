@@ -38,6 +38,8 @@ protocol MediaProvider: Sendable, Identifiable {
     /// The library's movies and shows with their credits and studios, for the on-device catalog
     /// (`LibraryCatalog`). Default: the plain listing, with neither.
     func catalogEntries(in library: MediaLibrary, page: Page) async throws -> PagedResult<CatalogEntry>
+    /// The ids of the library's shows with an episode watched, wholly or in part. Nil when `catalogEntries` says it already.
+    func startedShows(in library: MediaLibrary) async throws -> Set<String>?
     func children(of itemRef: MediaItemRef) async throws -> [MediaItem]
     /// At most `limit` playable titles of a video library (movies, videos, a TV library's episodes) in
     /// an order the server randomizes. Default: a refusal.
@@ -334,6 +336,7 @@ extension MediaProvider {
         let listing = try await items(in: library, sort: .titleAsc, page: page)
         return PagedResult(items: listing.items.map { CatalogEntry(item: $0) }, total: listing.total, nextPage: listing.nextPage)
     }
+    func startedShows(in library: MediaLibrary) async throws -> Set<String>? { nil }
     func items(in library: MediaLibrary, sort: SortOption, unwatchedOnly: Bool, page: Page) async throws -> PagedResult<MediaItem> {
         try await items(in: library, sort: sort, filter: LibraryFilter(unwatchedOnly: unwatchedOnly), page: page)
     }

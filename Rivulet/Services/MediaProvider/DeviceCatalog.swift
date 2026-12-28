@@ -87,15 +87,15 @@ final class DeviceCatalog {
     // MARK: Collections
 
     /// The collections the shown libraries' titles make by themselves.
-    func smartCollections() async -> SmartCollections {
-        await catalog.smartCollections(providerOrder: providers.map(\.id), hiddenLibraries: hiddenLibraries)
+    func smartCollections(_ scope: CollectionScope = .all) async -> SmartCollections {
+        await catalog.smartCollections(providerOrder: providers.map(\.id), hiddenLibraries: hiddenLibraries, scope: scope)
     }
 
     /// The collections the servers keep for the shown libraries, the sagas. A server that fails is left out.
-    func serverCollections() async -> [MediaItem] {
+    func serverCollections(_ scope: CollectionScope = .all) async -> [MediaItem] {
         var found: [MediaItem] = []
         var seen = Set<MediaItemRef>()
-        for library in collectionLibraries {
+        for library in collectionLibraries where scope.includes(library.kind) {
             guard let provider = MediaProviderRegistry.shared.provider(for: library.providerID) else { continue }
             let collections = (try? await provider.collections(in: library)) ?? []
             // A box set with members in two libraries is listed by both.

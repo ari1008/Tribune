@@ -22,4 +22,6 @@ nonisolated struct ChildProgress: Hashable, Sendable, Codable {
         self.total = total
         self.unplayedOnly = unplayedOnly
     }
+
+    var unplayed: Int { total - played }
 }

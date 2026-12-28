@@ -360,7 +360,9 @@ enum JellyfinMediaMapper {
                                      imageURL: imageURL(baseURL, itemID: id, type: "Primary", tag: person.primaryImageTag))
             },
             studios: (dto.studios ?? []).compactMap(\.name),
-            countries: (dto.productionLocations ?? []).compactMap(CountryName.code)
+            countries: (dto.productionLocations ?? []).compactMap(CountryName.code),
+            show: dto.type == "Series" ? ShowFacts(isEnded: ShowFacts.isEnded(status: dto.status),
+                                                   isMiniseries: ShowFacts.isMiniseries(genres: dto.genres ?? [])) : nil
         )
     }
 
