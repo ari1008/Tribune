@@ -23,6 +23,9 @@ nonisolated struct StallTracker: Sendable {
         quietUntil = date.addingTimeInterval(Self.grace)
     }
 
+    /// Buffering that a seek or a load explains.
+    func isExcused(at date: Date) -> Bool { date < quietUntil }
+
     /// A step-down spends the stalls behind it; the new step starts with a clean count.
     mutating func noteStepDown() {
         stalls.removeAll()
@@ -35,7 +38,7 @@ nonisolated struct StallTracker: Sendable {
     }
 
     mutating func bufferingStarted(at date: Date) -> StallVerdict {
-        guard date >= quietUntil, !steppingStopped else { return .ignored }
+        guard !isExcused(at: date), !steppingStopped else { return .ignored }
         stalls = stalls.filter { date.timeIntervalSince($0) < Self.window } + [date]
         guard stalls.count >= 2 else { return .counted }
         stalls.removeAll()
