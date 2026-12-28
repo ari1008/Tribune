@@ -114,11 +114,15 @@ class ReplayPlayback(context: Context, app: TribuneApp) : FilePlayback(context, 
         val now = System.currentTimeMillis()
         // The minute before would stop at the same place when nothing more than that minute came.
         val next = replay?.let { if (from <= startsAt + 1_000) startsAt else it.reopening(from, startsAt, now) }
-        if (wait == null || next == null) {
+        val isOver = wait == null || next == null
+        // Refused twice, or for good. A stream this device has just closed is waited out first.
+        if (isOver || drops == 2 && !app.line.lingers()) {
             opening?.cancel()
             player.stop()
             opening = scope.launch {
-                error = app.lineFull() ?: LiveError.LineBusy()
+                val full = app.lineFull()
+                if (full == null && !isOver) return@launch start(next, wait)
+                error = full ?: LiveError.LineBusy()
                 isWaiting = false
                 app.line.release(this@ReplayPlayback, refused = true)
             }

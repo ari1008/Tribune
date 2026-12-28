@@ -6,6 +6,7 @@ package com.ari1008.tribune.player
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
@@ -16,6 +17,8 @@ import androidx.media3.datasource.DataSpec
 import androidx.media3.datasource.HttpDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.exoplayer.upstream.DefaultLoadErrorHandlingPolicy
+import androidx.media3.exoplayer.upstream.LoadErrorHandlingPolicy
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.Title
@@ -55,11 +58,18 @@ private class PatientSource(private val file: DataSource) : DataSource by file {
     private companion object { val WAITS_MS = longArrayOf(300, 700, 1_000, 2_000, 4_000) }
 }
 
+/** A refusal was waited out already: waiting it out again, as the player would, only keeps the reason from the person. */
+@OptIn(UnstableApi::class)
+private object OnceWaited : DefaultLoadErrorHandlingPolicy() {
+    override fun getRetryDelayMsFor(info: LoadErrorHandlingPolicy.LoadErrorInfo): Long =
+        if (generateSequence<Throwable>(info.exception) { it.cause }.any { it is HttpDataSource.InvalidResponseCodeException }) C.TIME_UNSET else super.getRetryDelayMsFor(info)
+}
+
 /** Plays a film or an episode of the subscription: the file as it is, since a panel converts nothing. Where it was left stays on this device. */
 @OptIn(UnstableApi::class)
 class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFilms) : FilePlayback(
     context, app,
-    OkHttpDataSource.Factory { app.http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).let { files -> DefaultMediaSourceFactory(DataSource.Factory { PatientSource(files.createDataSource()) }) },
+    OkHttpDataSource.Factory { app.http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).let { files -> DefaultMediaSourceFactory(DataSource.Factory { PatientSource(files.createDataSource()) }).setLoadErrorHandlingPolicy(OnceWaited) },
 ) {
     private var loading: Job? = null
     private var lastKept = 0L
