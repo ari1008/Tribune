@@ -79,7 +79,8 @@ final class ContinueWatchingCell: UICollectionViewCell {
 
         // Placeholder underlay, visible until the artwork resolves.
         placeholderView.translatesAutoresizingMaskIntoConstraints = false
-        placeholderView.backgroundColor = UIColor(white: 1, alpha: 0.1)
+        // Opaque: the system's card turns white under it on focus.
+        placeholderView.backgroundColor = UIColor(white: 0.13, alpha: 1)
         card.contentView.addSubview(placeholderView)
 
         // Placeholder for empty and failed loads; the icon shows only on failure.
@@ -202,10 +203,11 @@ final class ContinueWatchingCell: UICollectionViewCell {
         loadArtwork(from: url, failureKind: item.kind)
     }
 
-    /// Episodes and shows prefer the show's logo; the still is backdrop, then thumbnail.
+    /// Episodes and shows prefer the show's logo; the still is backdrop, then thumbnail, and the poster of a title that has only that.
     private static func urls(for item: MediaItem) -> (logo: URL?, artwork: URL?) {
         (item.grandparentArtwork?.logo ?? item.artwork.logo,
-         item.grandparentArtwork?.backdrop ?? item.artwork.backdrop ?? item.artwork.thumbnail)
+         item.grandparentArtwork?.backdrop ?? item.artwork.backdrop ?? item.artwork.thumbnail
+            ?? item.artwork.poster ?? item.grandparentArtwork?.poster)
     }
 
     /// Builds the card and title for items about to scroll in, so a card

@@ -32,7 +32,8 @@ final class IPTVFilmsOnAppleTVTests: XCTestCase {
             "get_vod_streams": """
             [{"stream_id":1,"name":"Dune","added":"100","category_id":"3"},
              {"stream_id":2,"name":"Dune naked","added":"300","category_id":"4"},
-             {"stream_id":3,"name":"Dune bare","added":"200","category_id":"3","is_adult":"1"}]
+             {"stream_id":3,"name":"Dune bare","added":"200","category_id":"3","is_adult":"1"},
+             {"stream_id":4,"name":"Arrival","added":"50","category_id":"3"},{"stream_id":5,"name":"Solaris","added":"40","category_id":"3"}]
             """,
             "get_vod_categories": #"[{"category_id":"3","category_name":"Sci-Fi"},{"category_id":"4","category_name":"XXX"}]"#,
             "get_series": "[]", "get_series_categories": "[]",
@@ -87,13 +88,13 @@ final class IPTVFilmsOnAppleTVTests: XCTestCase {
             return Set(model.titles.map(\.title))
         }
         var shown = try await show()
-        XCTAssertEqual(shown, ["Dune"])
+        XCTAssertEqual(shown, ["Dune", "Arrival", "Solaris"])
         XCTAssertTrue(lock.create(code: "1234"))
         shown = try await show()
-        XCTAssertEqual(shown.count, 3)
+        XCTAssertEqual(shown.count, 5)
         lock.lockAgain()
         shown = try await show()
-        XCTAssertEqual(shown, ["Dune"])
+        XCTAssertEqual(shown, ["Dune", "Arrival", "Solaris"])
     }
 
     func test_noTitleOfASubscriptionIsKeptAfterASearch() async throws {

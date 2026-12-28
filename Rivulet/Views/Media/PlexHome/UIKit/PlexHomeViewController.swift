@@ -1541,6 +1541,7 @@ final class PlexHomeViewController: UIViewController {
         async let rows = provider.hubs(in: library)
         async let collections = provider.collections(in: library)
         var heroChanged = false
+        let hadRows = !providerLibraryRows.isEmpty
         do {
             let hubs = try await rows
             providerLibraryRows = hubs.map(ServerDataStore.row)
@@ -1565,7 +1566,10 @@ final class PlexHomeViewController: UIViewController {
             homeUIKitLog.debug("[Library] provider collections fetch failed: \(error.localizedDescription, privacy: .public)")
         }
         if heroChanged { heroCurrentIndex = 0 }
+        let isAtGridTop = !hadRows && isFocusAtGridTop
         applySnapshotKeepingFocusedRowStill()
+        // The titles were quicker than the rows above them: a page just opened starts at its first row.
+        if isAtGridTop, let first = sectionsSnapshot.firstIndex(where: { isShelfKind($0.kind) }) { _ = focusRow(first) }
         if collectionsChanged { refreshSortHeaderCount() }
         // The hero cell's item id is constant, so the apply above never
         // re-vends it; without this it keeps the first list while the
@@ -1631,7 +1635,10 @@ final class PlexHomeViewController: UIViewController {
     private func applySnapshotKeepingFocusedRowStill() {
         // Pinned rows arrive the same way, right after it.
         func lateRows() -> [HomeSectionID] {
-            sectionsSnapshot.map(\.id).filter { $0 == .libraryCollections || $0.raw.hasPrefix("libraryPin:") }
+            let isServerPage = providerLibrary != nil
+            return sectionsSnapshot.filter {
+                $0.id == .libraryCollections || $0.id.raw.hasPrefix("libraryPin:") || isServerPage && isShelfKind($0.kind)
+            }.map(\.id)
         }
         let lateRowsBefore = lateRows()
         let focusedID = focusedSectionForHandoff.flatMap { sectionsSnapshot[safe: $0]?.id }
@@ -1644,6 +1651,17 @@ final class PlexHomeViewController: UIViewController {
         let oldY = collectionView.contentOffset.y
         let newY = max(-collectionView.adjustedContentInset.top, oldY + minYAfter - minYBefore)
         nativeScroll.shiftOffset(to: CGPoint(x: collectionView.contentOffset.x, y: newY))
+    }
+
+    /// Focus is on the grid's first line or its header, where a page without rows opens.
+    private var isFocusAtGridTop: Bool {
+        guard let focused = UIFocusSystem.focusSystem(for: collectionView)?.focusedItem as? UIView,
+              let section = focusedSectionForHandoff.flatMap({ sectionsSnapshot[safe: $0] }) else { return false }
+        if section.kind == .sortHeader { return true }
+        guard section.kind == .grid,
+              let cell = collectionView.visibleCells.first(where: { focused.isDescendant(of: $0) }),
+              let item = collectionView.indexPath(for: cell)?.item else { return false }
+        return item < MediaRowMetrics.posterFullCount
     }
 
     private func firstItemMinY(ofSection id: HomeSectionID) -> CGFloat? {
