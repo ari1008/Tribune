@@ -144,7 +144,7 @@ fun LiveState.has(group: String): Boolean = when {
 }
 
 @Composable
-private fun Country.label(): String {
+internal fun Country.label(): String {
     val name = name(LocalConfiguration.current.locales[0]) ?: return stringResource(R.string.live_no_country)
     return "$flag $name"
 }
@@ -199,6 +199,7 @@ private fun LiveContent(app: TribuneApp, live: LiveTv, state: LiveState, navigat
     val channels = remember(state.channels, inside, if (inside == MY_CHANNELS) state.favorites else null, state.choices.lists, state.lineup, if (inside == ON_NOW) onNow else null) { if (inside == ON_NOW) onNow else state.inGroup(inside) }
     LaunchedEffect(state.channels) { live.readCountries() }
     LaunchedEffect(channels) { delay(1_500); live.looksAt(channels) }
+    val hasReplay = remember(state.channels) { state.channels.any { it.archive != null } }
     var held by remember { mutableStateOf<Channel?>(null) }
     var heldScope by remember { mutableStateOf<String?>(null) }
     val locked by app.folderLock.state.collectAsStateWithLifecycle()
@@ -245,6 +246,7 @@ private fun LiveContent(app: TribuneApp, live: LiveTv, state: LiveState, navigat
                 }
                 if (state.favorites.isNotEmpty() || !m.isTv) item("mine") { Chip(stringResource(R.string.live_mine), shown == MY_CHANNELS, { group = MY_CHANNELS }) }
                 item("sport") { Chip(stringResource(R.string.sport), false, { navigator.open(Page.Sport) }, Modifier.remembersFocus("sport")) }
+                if (hasReplay) item("replay") { Chip(stringResource(R.string.live_catch_up), false, { navigator.open(Page.Replay) }, Modifier.remembersFocus("replay")) }
                 // The nearest countries: the others are a press away.
                 val near = state.lineup?.countries.orEmpty().filter { it.code != null }.take(NEAR)
                 items(near, key = { "c:${it.key}" }) { c -> Chip(c.label(), shown == COUNTRY_MARK + c.key, { group = COUNTRY_MARK + c.key }) }

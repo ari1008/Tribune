@@ -173,8 +173,12 @@ internal fun ProgrammeSheet(app: TribuneApp, channel: Channel, programme: Progra
             Text(listOfNotNull(dayName(programme.start), "${hour(programme.start)} – ${hour(programme.stop)}", channel.title, programme.category).joinToString(" · "), color = Palette.secondary, style = Type.label)
             programme.about?.let { Text(it, maxLines = 8, overflow = TextOverflow.Ellipsis) }
             FlowRow(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) {
-                if (replays) ActionButton(stringResource(R.string.live_from_start), { onReplay(ReplayId(channel.replayId, programme.start, programme.stop, programme.title)) }, Modifier.focusRequester(focus), Icons.replay, main = true)
-                ActionButton(stringResource(R.string.live_watch_channel), onWatch, if (replays) Modifier else Modifier.focusRequester(focus), main = !replays)
+                // Once it is over, seeing it again is what the sheet was opened for.
+                val again = replays && isOver
+                val replay = { onReplay(ReplayId(channel.replayId, programme.start, programme.stop, programme.title)) }
+                if (again) ActionButton(stringResource(R.string.sport_again), replay, Modifier.focusRequester(focus), Icons.history, main = true)
+                ActionButton(stringResource(R.string.live_watch_channel), onWatch, if (again) Modifier else Modifier.focusRequester(focus), main = !again)
+                if (replays && !again) ActionButton(stringResource(R.string.live_from_start), replay, icon = Icons.history)
                 if (!isOver) ActionButton(stringResource(R.string.record), onRecord, icon = Icons.record)
                 else if (replays) ActionButton(stringResource(R.string.live_keep_copy), { app.recordings.copyReplay(channel, programme.title, programme.start, programme.stop); onClose() }, icon = Icons.download)
                 ActionButton(stringResource(R.string.cancel), onClose)

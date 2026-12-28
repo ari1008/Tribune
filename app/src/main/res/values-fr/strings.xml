@@ -325,7 +325,6 @@
     <string name="live_folder_code_about">De 4 à 8 chiffres. Ce code ouvre tous tes dossiers verrouillés. Ce n’est pas celui des contenus pornographiques. Si tu l’oublies, retire ton abonnement et ajoute-le de nouveau.</string>
     <string name="live_folder_code_type">Tape le code de tes dossiers verrouillés pour voir leurs chaînes.</string>
     <string name="live_catch_up">Replay</string>
-    <string name="live_catch_up_none">Rien à revoir sur cette chaîne pour l’instant.</string>
     <string name="live_from_start">Regarder depuis le début</string>
     <string name="live_keep_copy">Garder une copie</string>
     <string name="live_quality">Qualité</string>
@@ -1007,4 +1006,10 @@
     <string name="joined_rename_about">Laisse vide pour utiliser le nom donné par ton serveur.</string>
     <string name="joined_automatic">Utiliser le choix automatique</string>
     <string name="joined_absent">Pas de réponse de : %1$s.</string>
+    <string name="replay_days">%1$d derniers jours</string>
+    <string name="replay_one_day">Dernières 24 heures</string>
+    <string name="replay_yesterday">Hier</string>
+    <string name="replay_none">Aucune de tes chaînes ne garde ses programmes passés.</string>
+    <string name="replay_unknown">Ta source ne dit pas ce que cette chaîne a diffusé.</string>
+    <string name="replay_failed">Impossible de charger</string>
 </resources>

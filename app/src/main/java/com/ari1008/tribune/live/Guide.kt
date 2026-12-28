@@ -40,6 +40,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -226,13 +227,14 @@ fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channe
                             val programmes = rememberProgrammes(live, channel, state.guide)
                             val logo = @Composable { Logo(channel, programmes.firstOrNull { it.isOn(now) }?.progress(now), if (m.isPhone) 40.dp else 38.dp) }
                             val beside = Modifier.width(names).fillMaxHeight().clickable(enabled = !m.isTv) { onWatch(channel) }
-                            if (m.isPhone) Column(beside.padding(horizontal = 6.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                            Box { if (m.isPhone) Column(beside.padding(horizontal = 6.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
                                 logo()
                                 Text(channel.title, style = Type.note, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             } else Row(beside.padding(start = m.margin, end = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                                 logo()
                                 Text(channel.title, style = Type.note, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
+                            if (channel.archive != null) Icon(Icons.history, stringResource(R.string.live_catch_up), Modifier.align(Alignment.TopEnd).padding(4.dp).size(if (m.isTv) 11.dp else 13.dp), Palette.secondary) }
                             Programmes(programmes, first, last, width, perMinute, { scroll }, now, if (focused && i == row) at else null, !m.isTv, marks[channel.id].orEmpty(), { if (it != null) open = channel to it }) { press(channel, it) }
                         }
                     }

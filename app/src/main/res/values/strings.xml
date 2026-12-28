@@ -325,7 +325,6 @@
     <string name="live_folder_code_about">4 to 8 digits. This code opens all your locked folders. It isn’t the code for pornography. If you forget it, remove your subscription and add it again.</string>
     <string name="live_folder_code_type">Type the code of your locked folders to see their channels.</string>
     <string name="live_catch_up">Replay</string>
-    <string name="live_catch_up_none">Nothing to replay on this channel for now.</string>
     <string name="live_from_start">Watch from the Start</string>
     <string name="live_keep_copy">Keep a Copy</string>
     <string name="live_quality">Quality</string>
@@ -1004,4 +1003,10 @@
     <string name="joined_rename_about">Leave it empty to use the name from your server.</string>
     <string name="joined_automatic">Use the automatic choice</string>
     <string name="joined_absent">%1$s is not answering.</string>
+    <string name="replay_days">Last %1$d days</string>
+    <string name="replay_one_day">Last 24 hours</string>
+    <string name="replay_yesterday">Yesterday</string>
+    <string name="replay_none">None of your channels keeps its past programmes.</string>
+    <string name="replay_unknown">Your source does not say what this channel showed.</string>
+    <string name="replay_failed">Couldn’t load</string>
 </resources>

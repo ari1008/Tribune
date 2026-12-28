@@ -81,6 +81,7 @@ import com.ari1008.tribune.catalog.SagaPage
 import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.live.CatchUpPage
+import com.ari1008.tribune.live.ReplayPage
 import com.ari1008.tribune.live.LiveFoldersPage
 import com.ari1008.tribune.live.LivePage
 import com.ari1008.tribune.live.LiveSettingsPage
@@ -147,6 +148,7 @@ sealed interface Page {
     /** The code of the folders shut away. With a folder, the one to shut first. */
     @Serializable data class FolderCode(val folder: String? = null) : Page
     /** What a channel showed and can still be seen. */
+    @Serializable data object Replay : Page
     @Serializable data class CatchUp(val channel: String) : Page
     @Serializable data object LiveSettings : Page
     @Serializable data object LiveFolders : Page
@@ -376,6 +378,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                     is Page.JoinedLibrary -> JoinedLibraryPage(app, server, page.key, navigator)
                     Page.Adults -> AdultPage(app, navigator)
                     is Page.FolderCode -> FolderCodePage(app, page.folder, navigator)
+                    Page.Replay -> ReplayPage(app, navigator)
                     is Page.CatchUp -> CatchUpPage(app, page.channel, navigator)
                     Page.LiveSettings -> LiveSettingsPage(app, navigator)
                     Page.LiveFolders -> LiveFoldersPage(app, navigator)

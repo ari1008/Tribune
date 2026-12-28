@@ -28,7 +28,7 @@ data class Access(
     fun shows(tab: Tab): Boolean = allows(tab.page) && (tab != Tab.LIVE || hasSource)
 
     fun allows(page: Page): Boolean = when (page) {
-        Page.Live, is Page.Watch, is Page.Multiview, is Page.CatchUp, Page.Recordings -> hasLive
+        Page.Live, is Page.Watch, is Page.Multiview, is Page.CatchUp, Page.Replay, Page.Recordings -> hasLive
         is Page.Play -> allows(page.id)
         is Page.Detail -> allows(page.id)
         Page.Adults, is Page.FolderCode -> hasLive && !isChild
