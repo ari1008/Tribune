@@ -380,14 +380,14 @@ final class AllTitlesViewController: UIViewController {
                                               standaloneDetail: true, onDismiss: { _ in }), animated: true)
     }
 
-    private func play(_ item: MediaItem, fromBeginning: Bool = false) {
+    private func play(_ item: MediaItem, fromBeginning: Bool = false, sourceID: String? = nil) {
         Task {
             var target: MediaItem?
             if item.kind == .show, let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID) {
                 target = await EpisodePicker.resolvePlayTarget(for: item, provider: provider)
             }
             guard presentedViewController == nil, view.window != nil else { return }
-            ProviderPlayer.play(target ?? item, fromBeginning: fromBeginning, from: self, onDismiss: nil)
+            ProviderPlayer.play(target ?? item, fromBeginning: fromBeginning, sourceID: sourceID, from: self, onDismiss: nil)
         }
     }
 
@@ -396,14 +396,11 @@ final class AllTitlesViewController: UIViewController {
     }
 
     @objc private func gridHeld(_ recognizer: UILongPressGestureRecognizer) {
-        guard recognizer.state == .began, let indexPath = TileLongPress.focusedCell(in: grid), let item = title(at: indexPath),
-              let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID) else { return }
-        let sections = PlexHomeViewController.providerTileMenuSections(
-            for: item, provider: provider, isContinueWatching: false,
-            onWatchFromBeginning: { [weak self] in self?.play(item, fromBeginning: true) },
-            onMoreInfo: { [weak self] in self?.showDetail(item) })
-        let frame = grid.cellForItem(at: indexPath).map { $0.convert($0.bounds, to: nil) }
-        present(TileMenuPopupViewController(sections: sections, sourceFrame: frame), animated: false)
+        guard recognizer.state == .began, let indexPath = TileLongPress.focusedCell(in: grid), let item = title(at: indexPath) else { return }
+        guard let frame = grid.cellForItem(at: indexPath).map({ $0.convert($0.bounds, to: nil) }) else { return }
+        TitleMenu.present(for: item, from: self, sourceFrame: frame, offersDelete: false,
+                          play: { [weak self] in self?.play(item, fromBeginning: $1, sourceID: $0) },
+                          moreInfo: { [weak self] in self?.showDetail(item) })
     }
 
     // MARK: Focus
@@ -414,14 +411,15 @@ final class AllTitlesViewController: UIViewController {
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
-        guard let next = context.nextFocusedView else { return }
+        // A menu or a page over the posters: they stay as they were.
+        guard let next = context.nextFocusedView, presentedViewController == nil else { return }
         sortGuide.isEnabled = next.isDescendant(of: grid)
         if let indexPath = TileLongPress.focusedCell(in: grid), next.isDescendant(of: grid) {
             lastFocus = indexPath
             setBelowTop(indexPath.item >= Metrics.columns)
         } else {
             setBelowTop(false)
-            if context.previouslyFocusedView?.isDescendant(of: grid) == true, next.isDescendant(of: view.window ?? view), presentedViewController == nil {
+            if context.previouslyFocusedView?.isDescendant(of: grid) == true, next.isDescendant(of: view.window ?? view) {
                 grid.setContentOffset(CGPoint(x: 0, y: -gridTop), animated: true)
             }
         }

@@ -317,7 +317,7 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
         cell.episodeView.onShowDetails = { [weak self] in self?.presentEpisodePage(episode) }
         cell.episodeView.onLongPress = { [weak self] frame in
             guard let self else { return }
-            EpisodeMenu.present(for: episode, from: self, sourceFrame: frame,
+            TitleMenu.present(for: episode, from: self, sourceFrame: frame,
                                 play: { [weak self] sourceID, fromBeginning in
                                     self?.play(episode, sourceID: sourceID, fromBeginning: fromBeginning)
                                 },
@@ -572,42 +572,5 @@ private final class HostCell: UICollectionViewCell {
                        : view.trailingAnchor.constraint(lessThanOrEqualTo: contentView.trailingAnchor),
             view.bottomAnchor.constraint(equalTo: contentView.bottomAnchor),
         ])
-    }
-}
-
-/// The episode long-press menu on the show and season pages: Home's tile menu, less the Go to
-/// entries, which lead back to the page it opens on.
-@MainActor
-enum EpisodeMenu {
-    static func present(for episode: MediaItem, from host: UIViewController, sourceFrame: CGRect,
-                        play: @escaping (_ sourceID: String?, _ fromBeginning: Bool) -> Void,
-                        moreInfo: @escaping () -> Void) {
-        guard host.presentedViewController == nil,
-              let provider = MediaProviderRegistry.shared.provider(for: episode.ref.providerID) else { return }
-        Task { @MainActor [weak host] in
-            let refresh = await provider.canRefreshMetadata()
-            guard let host, host.presentedViewController == nil else { return }
-            var sections = PlexHomeViewController.providerTileMenuSections(
-                for: episode, provider: provider, isContinueWatching: false, canRefreshMetadata: refresh,
-                onWatchFromBeginning: { play(nil, true) },
-                onMoreInfo: moreInfo,
-                onPlayVersion: { [weak host] in
-                    Task { @MainActor in
-                        guard let host, let detail = try? await provider.fullDetail(for: episode.ref) else { return }
-                        VersionPicker.present(VersionPicker.versions(in: detail), from: host, sourceFrame: sourceFrame) {
-                            play($0, false)
-                        }
-                    }
-                },
-                onAddToPlaylist: { [weak host] in
-                    guard let host else { return }
-                    PlaylistMenus.presentAddToPlaylist(for: episode, from: host, sourceFrame: sourceFrame)
-                })
-            sections = await PlexHomeViewController.addingServerEntries(to: sections, for: episode,
-                                                                        provider: provider, from: host)
-            guard host.presentedViewController == nil else { return }
-            // animated: false; the popup runs its own entrance from the thumb.
-            host.present(TileMenuPopupViewController(sections: sections, sourceFrame: sourceFrame), animated: false)
-        }
     }
 }

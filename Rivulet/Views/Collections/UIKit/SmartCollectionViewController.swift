@@ -82,14 +82,14 @@ final class SmartCollectionViewController: UIViewController {
                                               standaloneDetail: true, onDismiss: { _ in }), animated: true)
     }
 
-    private func play(_ item: MediaItem, fromBeginning: Bool = false) {
+    private func play(_ item: MediaItem, fromBeginning: Bool = false, sourceID: String? = nil) {
         Task {
             var target: MediaItem?
             if item.kind == .show, let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID) {
                 target = await EpisodePicker.resolvePlayTarget(for: item, provider: provider)
             }
             guard presentedViewController == nil, view.window != nil else { return }
-            ProviderPlayer.play(target ?? item, fromBeginning: fromBeginning, from: self, onDismiss: nil)
+            ProviderPlayer.play(target ?? item, fromBeginning: fromBeginning, sourceID: sourceID, from: self, onDismiss: nil)
         }
     }
 
@@ -100,13 +100,10 @@ final class SmartCollectionViewController: UIViewController {
     @objc private func gridHeld(_ recognizer: UILongPressGestureRecognizer) {
         guard recognizer.state == .began, let indexPath = TileLongPress.focusedCell(in: grid) else { return }
         let item = items[indexPath.item]
-        guard let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID) else { return }
-        let sections = PlexHomeViewController.providerTileMenuSections(
-            for: item, provider: provider, isContinueWatching: false,
-            onWatchFromBeginning: { [weak self] in self?.play(item, fromBeginning: true) },
-            onMoreInfo: { [weak self] in self?.showDetail(item) })
-        let frame = grid.cellForItem(at: indexPath).map { $0.convert($0.bounds, to: nil) }
-        present(TileMenuPopupViewController(sections: sections, sourceFrame: frame), animated: false)
+        guard let frame = grid.cellForItem(at: indexPath).map({ $0.convert($0.bounds, to: nil) }) else { return }
+        TitleMenu.present(for: item, from: self, sourceFrame: frame, offersDelete: false,
+                          play: { [weak self] in self?.play(item, fromBeginning: $1, sourceID: $0) },
+                          moreInfo: { [weak self] in self?.showDetail(item) })
     }
 }
 

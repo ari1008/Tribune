@@ -4752,7 +4752,8 @@ final class PlexHomeViewController: UIViewController {
     /// Shared with the episode menu on the show and season pages.
     static func addingServerEntries(to sections: [[TileMenuAction]], for item: MediaItem,
                                     provider: any MediaProvider,
-                                    from presenter: UIViewController) async -> [[TileMenuAction]] {
+                                    from presenter: UIViewController,
+                                    offersDelete: Bool = true) async -> [[TileMenuAction]] {
         let isTitle = switch item.kind {
         case .movie, .show, .season, .episode: true
         default: false
@@ -4773,7 +4774,7 @@ final class PlexHomeViewController: UIViewController {
             let action = favoriteAction(for: item)
             if sections.count > 1 { sections[1].append(action) } else { sections.append([action]) }
         }
-        if await provider.canDeleteMedia() {
+        if offersDelete, await provider.canDeleteMedia() {
             sections.append([deleteAction(for: item, provider: provider, from: presenter)])
         }
         return sections
