@@ -751,6 +751,16 @@ when a channel has a `ChannelArchive`; both apps draw one `ReplayPageModel`.
   player's own request has failed: a panel counts it too, and a slow start would look like a full line.
 - Panels that answer a full line with a video of their own cannot be told apart. Casting does not say it yet.
 
+**Why Is It Stuttering?** (`RivuletCore/Streaming/WhyItStutters/`): `StutterCheck` gathers `StutterFacts`, `StutterDiagnosis`
+names one cause, `StutterReport` says it with what to do. Opened from both players and from settings.
+- **An IPTV provider is never asked anything**, not even its account page: a channel is judged by the running player's own
+  numbers, and only media servers at a home address are timed, to tell weak Wi-Fi from a bad channel.
+- A media server is timed with a small authenticated read (`BitrateTest` on Emby and Jellyfin, the start of a file on Plex).
+  Nothing goes to any other host.
+- On Aether's native route the engine's throughput is its own loopback: read what the demuxer fetched instead. A full buffer
+  fetches nothing, so little arriving is no trouble unless the picture waits.
+- `StallLog` counts pauses while playing only; the start, a seek and a pause by hand are left out.
+
 **A Dispatcharr source with a key is a recorder only** (`IPTVProvider.isRecorderOnly`): its playlist and guide are never
 asked for, and it records the channels of an Xtream subscription both know (`LiveTVDataStore.recorder(for:)`). Show Its
 Channels on the source's page brings its own channels back.
