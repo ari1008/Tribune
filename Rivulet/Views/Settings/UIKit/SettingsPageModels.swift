@@ -522,7 +522,11 @@ enum SettingsContent {
                             })),
             SettingsRowItem(id: "topShelfStyle", title: "Top Shelf",
                             kind: .cycle(value: { TopShelfCache.shared.fullScreen ? String(localized: "Full Screen") : String(localized: "Posters") },
-                                         next: { TopShelfCache.shared.fullScreen.toggle() })),
+                                         next: {
+                                             TopShelfCache.shared.fullScreen.toggle()
+                                             // The slides are only prepared while they are the choice.
+                                             Task { await TopShelfFeed.refresh() }
+                                         })),
             // Stored inverted: the key is from when this row was Skip Preview.
             SettingsRowItem(id: "previewCard", title: "Preview Card", kind: .toggle(
                 get: { !SettingsStore.bool("skipPreviewCarousel", default: false) },

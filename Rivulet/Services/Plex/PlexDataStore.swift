@@ -158,7 +158,10 @@ class PlexDataStore: ObservableObject {
 
     /// Cache hero items for a library
     func cacheHeroItems(_ items: [PlexMetadata], forLibrary libraryKey: String) {
+        let isNew = heroItemsCache[libraryKey]?.map(\.ratingKey) != items.map(\.ratingKey)
         heroItemsCache[libraryKey] = items
+        // Top Shelf suggests what Home's hero shows.
+        if isNew, libraryKey == "home" { refreshTopShelf() }
     }
 
     /// Clear hero cache (e.g., on sign out)

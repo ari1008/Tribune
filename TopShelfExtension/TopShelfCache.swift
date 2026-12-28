@@ -89,8 +89,10 @@ final class TopShelfCache: Sendable {
         }
     }
 
-    /// Full screen carousel instead of the default poster row; set in the app's Settings.
-    var fullScreen: Bool { sharedDefaults?.bool(forKey: "topShelfFullScreen") ?? false }
+    /// Full screen slides, unless the viewer chose the poster row in the app's Settings.
+    var fullScreen: Bool { sharedDefaults?.object(forKey: "topShelfFullScreen") as? Bool ?? true }
+
+    func readSlides() -> [TopShelfItem] { readItems(key: "topShelfSlides") }
 
     /// The poster row's Recently Added group, shown after Continue Watching.
     func readRecentItems() -> [TopShelfItem] { readItems(key: "topShelfRecentItems") }

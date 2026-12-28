@@ -183,7 +183,7 @@ enum SettingsDescriptorStore {
         ),
         "topShelfStyle": SettingDescriptor(
             icon: "tv",
-            description: "The top row of the Apple TV Home Screen. Posters shows a row of posters. Full Screen fills it with artwork from what you are watching."
+            description: "What the Home Screen shows above the apps. Full Screen presents your titles, new ones and suggestions. Posters shows a row of posters."
         ),
         "previewCard": SettingDescriptor(
             icon: "rectangle.expand.vertical",

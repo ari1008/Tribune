@@ -112,6 +112,13 @@ final class TopShelfImageCompositorTests: XCTestCase {
         }
     }
 
+    func testALongTitleStaysInItsBox() {
+        XCTAssertGreaterThan(TopShelfImageCompositor.titleImage("Heat").size.width, 100)
+        let long = TopShelfImageCompositor.titleImage(String(repeating: "Le Fabuleux Destin ", count: 12)).size
+        XCTAssertLessThanOrEqual(long.width, 1000)
+        XCTAssertLessThanOrEqual(long.height, 270)
+    }
+
     // MARK: File name
 
     func testFileNameChangesOnlyWithItsSources() {

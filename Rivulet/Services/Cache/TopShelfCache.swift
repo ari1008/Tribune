@@ -38,6 +38,7 @@ final class TopShelfCache: Sendable {
     }
 
     private let userDefaultsKey = "topShelfItems"
+    private let slidesKey = "topShelfSlides"
 
     // MARK: - Write (Main App)
 
@@ -76,12 +77,27 @@ final class TopShelfCache: Sendable {
 
     /// Read Top Shelf items from the shared container
     /// Called by TV Services Extension to display items
-    func readItems() -> [TopShelfItem] {
+    func readItems() -> [TopShelfItem] { read(userDefaultsKey) }
+
+    /// The full screen slides, written after the posters: they wait for the servers and for their artwork.
+    func readSlides() -> [TopShelfItem] { read(slidesKey) }
+
+    func writeSlides(_ slides: [TopShelfItem]) {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        encoder.outputFormatting = .sortedKeys
+        guard let defaults = sharedDefaults, let data = try? encoder.encode(slides),
+              defaults.data(forKey: slidesKey) != data else { return }
+        defaults.set(data, forKey: slidesKey)
+        TVTopShelfContentProvider.topShelfContentDidChange()
+    }
+
+    private func read(_ key: String) -> [TopShelfItem] {
         guard let defaults = sharedDefaults else {
             return []
         }
 
-        guard let data = defaults.data(forKey: userDefaultsKey) else {
+        guard let data = defaults.data(forKey: key) else {
             return []
         }
 
@@ -97,9 +113,9 @@ final class TopShelfCache: Sendable {
 
     // MARK: - Style
 
-    /// Full screen carousel instead of the default poster row. The extension reads the same key.
+    /// Full screen slides, unless the viewer chose the poster row. The extension reads the same key.
     var fullScreen: Bool {
-        get { sharedDefaults?.bool(forKey: "topShelfFullScreen") ?? false }
+        get { sharedDefaults?.object(forKey: "topShelfFullScreen") as? Bool ?? true }
         set {
             sharedDefaults?.set(newValue, forKey: "topShelfFullScreen")
             TVTopShelfContentProvider.topShelfContentDidChange()
@@ -110,9 +126,10 @@ final class TopShelfCache: Sendable {
 
     /// Remove all cached Top Shelf items
     func clear() {
-        guard sharedDefaults?.data(forKey: userDefaultsKey) != nil else { return }
+        guard sharedDefaults?.data(forKey: userDefaultsKey) != nil || sharedDefaults?.data(forKey: slidesKey) != nil else { return }
         sharedDefaults?.removeObject(forKey: userDefaultsKey)
         sharedDefaults?.removeObject(forKey: "topShelfRecentItems")
+        sharedDefaults?.removeObject(forKey: slidesKey)
         sharedDefaults?.set(Date().timeIntervalSince1970, forKey: "topShelfClearedAt")
         TVTopShelfContentProvider.topShelfContentDidChange()
     }
@@ -121,7 +138,8 @@ final class TopShelfCache: Sendable {
     func diagnostics() -> [String: Any] {
         guard let defaults = sharedDefaults else { return ["app_group": false] }
         let items = readItems()
-        let composites = items.compactMap(\.compositeFileName)
+        let slides = readSlides()
+        let composites = slides.compactMap(\.compositeFileName)
         func age(_ key: String) -> Any {
             let t = defaults.double(forKey: key)
             return t > 0 ? Int(Date().timeIntervalSince1970 - t) : "never"
@@ -130,6 +148,8 @@ final class TopShelfCache: Sendable {
             "app_group": containerURL != nil,
             "cached_items": items.count,
             "item_types": items.map(\.type),
+            "full_screen": fullScreen,
+            "slides": slides.compactMap(\.reason?.rawValue),
             "items_from_selected_plex": items.filter { $0.serverIdentifier.hasPrefix("http") }.count,
             "composites_named": composites.count,
             "composites_on_disk": composites.filter { name in
