@@ -75,6 +75,8 @@ nonisolated struct DownloadRecord: Codable, Sendable, Equatable, Identifiable {
     var track: MusicTrack?
     /// An IPTV title's place in its subscription. Nil until asked.
     var adultMark: AdultMark?
+    /// Fetched by the app itself (`SmartShow`), so never over cellular. Nil on what the user asked for.
+    var wifiOnly: Bool?
 }
 
 extension DownloadRecord {

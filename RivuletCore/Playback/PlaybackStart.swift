@@ -57,7 +57,8 @@ enum PlaybackStart {
         let backend = ProviderBackend(provider: provider, onWatchStateChange: { [weak plex] in
             await plex?.watchStateDidChange()
         })
-        backend.register(entries?.items ?? [])
+        // A download starts without `firstPlayback`, and its next episode is looked up from the item too.
+        backend.register((entries?.items ?? []) + [target])
         let request: PlexPlaybackRequest
         if var local = ClientHost.offline.localPlayback(for: target), sourceID == nil {
             if fromBeginning { local.startTime = nil }

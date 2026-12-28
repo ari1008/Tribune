@@ -10,6 +10,7 @@ extension PlexSession {
         guard let key = request.item.ratingKey else { return }
         let at = Date()
         if request.isLocal { ClientHost.offline.noteProgress(for: request, offsetMs: 0, watched: true, persist: true) }
+        else if let owner = plexProviderID(of: request) { ClientHost.offline.noteStreamed(providerID: owner, itemID: key) }
         guard !request.serverURL.isEmpty else { return }
         do {
             // The server usually counted the play itself as the timeline passed its threshold.

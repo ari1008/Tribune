@@ -214,6 +214,7 @@ final class ProviderBackend: PlayerBackend {
         try? await PlaybackReportTimeout.run(for: reportTimeout) { @MainActor in
             try await self.provider.markPlayed(ref)
         }
+        ClientHost.offline.noteStreamed(providerID: ref.providerID, itemID: ref.itemID)
     }
 
     func nextEpisode(after episode: PlexMetadata, in request: PlexPlaybackRequest) async -> PlexMetadata? {

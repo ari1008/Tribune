@@ -37,6 +37,8 @@ struct MacDownloadSettingsView: View {
                 Text("A downloaded episode is deleted from this device once you finish it. Movies stay, and nothing is deleted on the server.")
             }
 
+            SmartDownloadsSection()
+
             Section {
                 LabeledContent("Storage Used",
                                value: ByteCountFormatter.string(fromByteCount: downloads.storageUsed, countStyle: .file))
