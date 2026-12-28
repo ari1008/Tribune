@@ -248,12 +248,8 @@ final class RequestsViewController: SideListPageViewController {
 
     /// Where to ask for the title beside the request server: a film a server has is not asked of it again.
     private func places(for title: SeerrTitle, on servers: [(id: String, name: String)]) -> [TileMenuAction] {
-        RequestLinks.shared.places.filter { place in title.id.type == .tv || !servers.contains { $0.id == place.id } }.map { place in
-            TileMenuAction(verbatim: place.title, systemImage: "qrcode") { [weak self] in
-                let request = [title.title, title.year.map { "(\($0))" }].compactMap(\.self).joined(separator: " ")
-                self?.present(RequestPlaceViewController(place: place, request: request), animated: true)
-            }
-        }
+        let places = RequestLinks.shared.places.filter { place in title.id.type == .tv || !servers.contains { $0.id == place.id } }
+        return RequestTitleMenu.rows(for: places, title: title) { [weak self] in self?.present($0, animated: true) }
     }
 
     /// Opens your server's copy. The request server can have it on one that isn't signed in here.

@@ -13,6 +13,7 @@ struct IOSDetailMainActions: View {
     let isLoading: Bool
     /// Loaded, and the server holds no episode: said on the button instead of a mute grey Play.
     let nothingToPlay: Bool
+    let request: TitleRequest
     @EnvironmentObject private var browse: BrowseStore
     @Environment(\.plexActions) private var actions
     @Environment(\.horizontalSizeClass) private var sizeClass
@@ -24,15 +25,39 @@ struct IOSDetailMainActions: View {
             if IOSPlaybackGate.canPlay(item.ref) {
                 playButton
                 download
-            } else if item.isMetadataOnly, browse.supportsWatchlist(item) {
-                // A TMDB title (Discover) has nothing to play: the list is its main button, as on tvOS.
-                IOSWatchlistToggle(item: item) { isOn, toggle in
-                    Button(action: toggle) { Label("My List", systemImage: isOn ? "checkmark" : "plus").frame(maxWidth: .infinity) }
-                        .buttonStyle(.appProminent)
-                }
+            } else if item.isMetadataOnly {
+                catalogActions
             }
         }
         .frame(maxWidth: 620)
+    }
+
+    /// A TMDB title (Discover, the watchlist) has nothing to play: a server's copy is its main button, else asking for it,
+    /// else the list, as on tvOS.
+    @ViewBuilder
+    private var catalogActions: some View {
+        let copy = request.copies.first
+        if let copy {
+            NavigationLink(value: copy) {
+                Label("Watch on \(browse.provider(for: copy.ref.providerID)?.displayName ?? "")", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.appProminent)
+        } else if request.canRequest {
+            IOSTitleRequestButton(request: request).buttonStyle(.appProminent)
+        }
+        if browse.supportsWatchlist(item) {
+            IOSWatchlistToggle(item: item) { isOn, toggle in
+                let button = Button(action: toggle) {
+                    Label("My List", systemImage: isOn ? "checkmark" : "plus").frame(maxWidth: .infinity)
+                }
+                if copy == nil, !request.canRequest {
+                    button.buttonStyle(.appProminent)
+                } else {
+                    button.buttonStyle(.appRaised)
+                }
+            }
+        }
     }
 
     @ViewBuilder

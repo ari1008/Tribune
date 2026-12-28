@@ -70,7 +70,7 @@ struct IOSRequestTitleView: View {
         .task(id: browse.providerOrder) { await findCopy() }
         .task { ratings = await RatingsClient.shared.ratings(type: id.type == .movie ? "movie" : "show", tmdbID: "\(id.tmdbID)") }
         .sheet(isPresented: $choosingSeasons) {
-            IOSSeasonRequestSheet(title: title) { request(seasons: $0) }
+            IOSSeasonRequestSheet(title: title.title, seasons: title.requestableSeasons) { request(seasons: $0) }
         }
         .alert("Couldn't Request", isPresented: Binding(get: { requestFailure != nil }, set: { if !$0 { requestFailure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -141,45 +141,5 @@ struct IOSRequestTitleView: View {
             defer { isRequesting = false }
             do { try await session.request(id, seasons: seasons) } catch { requestFailure = error.localizedDescription }
         }
-    }
-}
-
-/// The seasons to ask for, all of them checked at first.
-private struct IOSSeasonRequestSheet: View {
-    let title: SeerrTitle
-    let request: ([Int]) -> Void
-    @Environment(\.dismiss) private var dismiss
-    @State private var chosen: Set<Int>
-
-    init(title: SeerrTitle, request: @escaping ([Int]) -> Void) {
-        self.title = title
-        self.request = request
-        _chosen = State(initialValue: Set(title.requestableSeasons.map(\.seasonNumber)))
-    }
-
-    var body: some View {
-        NavigationStack {
-            List(title.requestableSeasons) { season in
-                Toggle(isOn: Binding(get: { chosen.contains(season.seasonNumber) }, set: { on in
-                    if on { chosen.insert(season.seasonNumber) } else { chosen.remove(season.seasonNumber) }
-                })) {
-                    Text(verbatim: season.name ?? String(localized: "Season \(season.seasonNumber)"))
-                    if let count = season.episodeCount { Text("\(count) episodes") }
-                }
-            }
-            .navigationTitle(title.title)
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button(role: .cancel) { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Request") {
-                        request(chosen.sorted())
-                        dismiss()
-                    }
-                    .disabled(chosen.isEmpty)
-                }
-            }
-        }
-        .presentationDetents([.medium, .large])
     }
 }

@@ -36331,6 +36331,16 @@
         }
       }
     },
+    "Request More Seasons" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander d’autres saisons"
+          }
+        }
+      }
+    },
     "Request movies and TV shows from your Seerr or Silo server. Requests joins the sidebar once you are signed in." : {
       "localizations" : {
         "fr" : {
@@ -53050,6 +53060,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "立即觀看"
+          }
+        }
+      }
+    },
+    "Watch on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder sur %@"
           }
         }
       }

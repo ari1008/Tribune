@@ -358,6 +358,7 @@ final class MediaDetailChromeView: UIView {
         case .expandedDetail:
             actionAndCastRow.isUserInteractionEnabled = true
             isUserInteractionEnabled = true
+            offerRequest()
         }
     }
 
@@ -383,6 +384,7 @@ final class MediaDetailChromeView: UIView {
             prev.isActive = false
             logoAspectConstraint = nil
         }
+        requestButton = nil
         titleLogoImageView.image = nil
         titleFallbackLabel.text = nil
         titleLogoImageView.isHidden = false
@@ -658,6 +660,7 @@ final class MediaDetailChromeView: UIView {
             castLabel.attributedText = nil
         }
         refreshVersionsButton()
+        offerRequest()
     }
 
     private func renderDescription(item: MediaItem, detail: MediaItemDetail) {
@@ -776,6 +779,7 @@ final class MediaDetailChromeView: UIView {
 
     private func rebuildActionButtons(item: MediaItem) {
         actionButtonsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
+        requestButton = nil
 
         // Metadata-only items have no provider, so Play and Watched would no-op.
         if item.isMetadataOnly {
@@ -851,6 +855,23 @@ final class MediaDetailChromeView: UIView {
             actionButtonsStack.addArrangedSubview(goToShow)
         }
         playButton = play
+    }
+
+    /// Asks for the title when no server has it, or for a show's missing seasons.
+    private var requestButton: DetailRequestButton?
+
+    /// Only on an open page: a card passing by asks the servers nothing.
+    private func offerRequest() {
+        guard mode == .expandedDetail, requestButton == nil, let detail, detail.item.ref == item?.ref else { return }
+        var shown: UIView?
+        requestButton = DetailRequestButton(detail, host: { [weak self] in self?.hostViewController }, show: { [weak self] button in
+            shown?.removeFromSuperview()
+            shown = button
+            guard let self, let button else { return }
+            // Beside the pill, or after a show's own buttons. Nothing already there moves out from under the focus.
+            let stack = actionButtonsStack
+            stack.insertArrangedSubview(button, at: detail.item.isMetadataOnly ? min(1, stack.arrangedSubviews.count) : stack.arrangedSubviews.count)
+        })
     }
 
     private var hostViewController: UIViewController? {
