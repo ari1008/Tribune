@@ -167,12 +167,18 @@ final class TonightViewController: UIViewController {
             size = CGSize(width: TonightMovieCell.width, height: TonightMovieCell.height)
         }
         let item = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .absolute(size.width), heightDimension: .absolute(size.height)))
-        let group = NSCollectionLayoutGroup.horizontal(layoutSize: item.layoutSize, subitems: [item])
+        // The movie and its button stand side by side and never scroll: choosing another one keeps the movie in view.
+        let button = NSCollectionLayoutItem(layoutSize: .init(widthDimension: .absolute(Metrics.matchWidth), heightDimension: .absolute(size.height)))
+        let group = section == .movie
+            ? NSCollectionLayoutGroup.horizontal(layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(size.height)),
+                                                 subitems: [item, button])
+            : NSCollectionLayoutGroup.horizontal(layoutSize: item.layoutSize, subitems: [item])
+        if section == .movie { group.interItemSpacing = .fixed(gap) }
         let layout = NSCollectionLayoutSection(group: group)
         layout.contentInsetsReference = .none
         layout.interGroupSpacing = gap
         layout.contentInsets = .init(top: growth, leading: leading, bottom: Metrics.rowGap, trailing: leading)
-        layout.orthogonalScrollingBehavior = .continuous
+        if section != .movie { layout.orthogonalScrollingBehavior = .continuous }
         let header = NSCollectionLayoutBoundarySupplementaryItem(
             layoutSize: .init(widthDimension: .fractionalWidth(1), heightDimension: .absolute(Metrics.headerHeight)),
             elementKind: UICollectionView.elementKindSectionHeader, alignment: .top)
@@ -346,6 +352,9 @@ final class TonightViewController: UIViewController {
     // MARK: Focus
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] { [grid] }
+
+    /// The first row focus can land on: the one of matches is only a line of text while there are none.
+    private var topSection: Int { cells.itemIdentifier(for: IndexPath(item: 0, section: 0)) == .note ? 1 : 0 }
 }
 
 extension TonightViewController: UICollectionViewDelegate {
@@ -360,9 +369,10 @@ extension TonightViewController: UICollectionViewDelegate {
 
     func collectionView(_ collectionView: UICollectionView, didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
                         with coordinator: UIFocusAnimationCoordinator) {
-        if let next = context.nextFocusedIndexPath { lastFocus = next }
-        let isBelowTop = (context.nextFocusedIndexPath?.section ?? 0) > 0
-        NotificationCenter.default.post(name: .contentFocusBelowTopChanged, object: isBelowTop)
+        // A menu over the page takes focus without the page having moved.
+        guard let next = context.nextFocusedIndexPath else { return }
+        lastFocus = next
+        NotificationCenter.default.post(name: .contentFocusBelowTopChanged, object: next.section > topSection)
     }
 
     func indexPathForPreferredFocusedView(in collectionView: UICollectionView) -> IndexPath? {
@@ -376,7 +386,7 @@ extension TonightViewController: UICollectionViewDelegate {
               let header = grid.layoutAttributesForSupplementaryElement(ofKind: UICollectionView.elementKindSectionHeader,
                                                                         at: IndexPath(item: 0, section: section)) else { return }
         let bottom = max(-Metrics.top, grid.contentSize.height + grid.contentInset.bottom - grid.bounds.height)
-        targetContentOffset.pointee.y = section == 0 ? -Metrics.top : min(bottom, header.frame.minY - Metrics.top)
+        targetContentOffset.pointee.y = section <= topSection ? -Metrics.top : min(bottom, header.frame.minY - Metrics.top)
     }
 }
 
