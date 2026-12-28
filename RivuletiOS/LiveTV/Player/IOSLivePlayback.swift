@@ -12,6 +12,8 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
     /// Shown instead of the engine's failure: a refused tune or a busy tuner.
     @Published private(set) var notice: String?
     /// Start from Beginning or Watch Live, for a recording in progress (#444).
+    /// `notice` is about this: every stream of the source is in use.
+    @Published private(set) var busyLine: BusyLine?
     @Published private(set) var startQuestion: LiveStartQuestion?
     /// How far the session's edge trails live: nonzero only after a join at a
     /// recording's start, which then plays at 1x.
@@ -334,6 +336,7 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         isJoining = true
         defer { if !Task.isCancelled { isJoining = false } }
         notice = nil
+        busyLine = nil
         liveLag = 0
         recordingStart = nil
         windowSeeker.cancelPending()
@@ -394,8 +397,6 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
         } catch {
             guard !Task.isCancelled, !isCancellationError(error) else { return }
             keepalive.stop()
-            let isBusy = channel.sourceType != .plex ? await LiveTunerBusy.sourceIsBusy(url, headers: headers) : false
-            guard !Task.isCancelled else { return }
             if channel.sourceType != .plex, fromStart == nil, mayAskAgain,
                ProcessInfo.processInfo.systemUptime - asked < Self.quickRefusal {
                 mayAskAgain = false
@@ -403,10 +404,12 @@ final class IOSLivePlayback: ObservableObject, IOSPlaybackSession {
                 if !Task.isCancelled { await load() }
                 return
             }
-            if await moveToCopy(after: isBusy ? .sourceBusy : .stopped) { return }
-            if isBusy {
-                notice = String(localized: "All tuners are busy. Stop another stream and try again.")
-            }
+            let line = await store.busyLine(refusing: url, of: channel)
+            guard !Task.isCancelled else { return }
+            if await moveToCopy(after: line == nil ? .stopped : .sourceBusy) { return }
+            guard !Task.isCancelled else { return }
+            notice = line?.message
+            busyLine = line
         }
     }
 

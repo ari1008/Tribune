@@ -53,7 +53,19 @@ final class ReplaySession: ObservableObject {
 
     // MARK: Transport
 
-    func start() { open(at: 0) }
+    func start() {
+        opening += 1
+        let current = opening
+        Task {
+            let line = await LiveTVDataStore.shared.lineTaken(before: replay.title, on: replay.channel)
+            guard current == opening else { return }
+            if let line {
+                state = .failed(line.message + "\n\n" + String(localized: "Press Play to watch anyway."))
+            } else {
+                open(at: 0)
+            }
+        }
+    }
 
     func play() {
         wantsToPlay = true
@@ -81,6 +93,7 @@ final class ReplaySession: ObservableObject {
         startWatch?.cancel()
         startWatch = nil
         player.stop()
+        SubscriptionLine.shared.release(self)
     }
 
     // MARK: Opening
@@ -98,6 +111,8 @@ final class ReplaySession: ObservableObject {
             startFailed(isSecondTry: isSecondTry)
         }
         Task {
+            await SubscriptionLine.shared.take(for: self)
+            guard current == opening else { return }
             do {
                 try await player.loadArchive(url: url, headers: replay.channel.httpHeaders ?? [:],
                                              duration: replay.duration - start)
@@ -106,9 +121,20 @@ final class ReplaySession: ObservableObject {
                 if !wantsToPlay { player.pause() }
                 apply(player.playbackState)
             } catch {
-                if current == opening { startFailed(isSecondTry: isSecondTry) }
+                if current == opening { await refused(url, isSecondTry: isSecondTry) }
             }
         }
+    }
+
+    /// Says so when the line is full, rather than asking for the same stream again.
+    private func refused(_ url: URL, isSecondTry: Bool) async {
+        startWatch?.cancel()
+        let current = opening
+        let line = await LiveTVDataStore.shared.busyLine(refusing: url, of: replay.channel)
+        guard current == opening else { return }
+        guard let line else { return startFailed(isSecondTry: isSecondTry) }
+        stop()
+        state = .failed(line.message + "\n\n" + String(localized: "Press Play to try again."))
     }
 
     private func startFailed(isSecondTry: Bool) {

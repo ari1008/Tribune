@@ -12,6 +12,8 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
     let title: String
     let subtitle: String
     var onItemChange: (() -> Void)?
+    /// A replay found every stream of its subscription in use.
+    @Published private(set) var failure: IOSPlayerFailure?
     private let source: Source
     private var loadTask: Task<Void, Never>?
     private var seen: AnyCancellable?
@@ -60,11 +62,24 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
                 guard let url = request.url else { return }
                 try? await player.load(url: url, headers: request.allHTTPHeaderFields)
             case .replay(let replay):
-                await SubscriptionLine.shared.take(for: self)
-                if !Task.isCancelled { try? await player.load(replay) }
+                if let line = await LiveTVDataStore.shared.lineTaken(before: replay.title, on: replay.channel) {
+                    if !Task.isCancelled { failure = IOSPlayerFailure(line, isWarning: true) }
+                } else {
+                    await open(replay)
+                }
             }
         }
         await loadTask?.value
+    }
+
+    private func open(_ replay: ChannelReplay) async {
+        failure = nil
+        await SubscriptionLine.shared.take(for: self)
+        guard !Task.isCancelled else { return }
+        try? await player.load(replay)
+        guard !Task.isCancelled, case .failed = player.state,
+              let line = await LiveTVDataStore.shared.busyLine(refusing: replay.url, of: replay.channel), !Task.isCancelled else { return }
+        failure = IOSPlayerFailure(line)
     }
 
     func end() {
@@ -74,7 +89,9 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
 
     func retry() {
         loadTask?.cancel()
-        loadTask = Task { await player.retry() }
+        loadTask = Task {
+            if case .replay(let replay) = source, failure != nil { await open(replay) } else { await player.retry() }
+        }
     }
 
     func screen(_ controller: IOSPlaybackController) -> AnyView {
@@ -83,7 +100,7 @@ final class IOSVideoPlayback: ObservableObject, IOSPlaybackSession {
 }
 
 private struct IOSVideoPlayerScreen: View {
-    let session: IOSVideoPlayback
+    @ObservedObject var session: IOSVideoPlayback
     @ObservedObject var player: AetherPlayer
     @ObservedObject var controller: IOSPlaybackController
 
@@ -92,7 +109,7 @@ private struct IOSVideoPlayerScreen: View {
             title: session.title,
             subtitle: session.subtitle,
             isPlaying: player.state == .playing,
-            isBusy: player.state == .idle || player.state == .loading || player.isBuffering,
+            isBusy: failure == nil && (player.state == .idle || player.state == .loading || player.isBuffering),
             timeline: .vod(position: player.pendingSeekTarget ?? player.currentTime, duration: player.duration),
             rate: player.rate,
             audioTracks: player.audioTracks,
@@ -133,6 +150,7 @@ private struct IOSVideoPlayerScreen: View {
     }
 
     private var failure: IOSPlayerFailure? {
+        if let failure = session.failure { return failure }
         guard case .failed(let message) = player.state else { return nil }
         return IOSPlayerFailure(message: message, canRetry: player.canRetry)
     }

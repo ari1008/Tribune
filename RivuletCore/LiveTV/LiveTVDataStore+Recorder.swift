@@ -66,7 +66,7 @@ extension LiveTVDataStore {
     /// a channel it just left, a recording or a download.
     func isTakenElsewhere(_ channel: UnifiedChannel) async -> Bool {
         let source = channel.sourceId, line = SubscriptionLine.shared
-        guard !channel.sourceType.followsServer, !isPlayingHere(source), !line.isTaken,
+        guard !channel.sourceType.followsServer, !isPlayingHere(source), !line.mayBeOurs(),
               let use = await streamsInUse(ofSource: source) else { return false }
         let ours = DeviceRecorder.shared.runningSources.count { $0 == source } + (line.isLent() ? 1 : 0)
         return use.open - ours >= use.limit
@@ -77,12 +77,35 @@ extension LiveTVDataStore {
     func mayStart(_ channel: UnifiedChannel, ask: (LiveStartQuestion) async -> Bool) async -> Bool {
         guard let recording = await recordingAtRisk(watching: channel) else {
             guard await isTakenElsewhere(channel) else { return true }
-            let name = sources.first { $0.id == channel.sourceId }?.displayName ?? ""
-            return await ask(LiveStartQuestion(cuttingOthersOn: name, watching: channel))
+            return await ask(LiveStartQuestion(cutting: BusyLine(source: name(ofSource: channel.sourceId), beforeStarting: channel.plainName)))
         }
         guard await ask(LiveStartQuestion(risking: recording, watching: channel)) else { return false }
         recordingsPutAtRisk.insert(recording.id)
         return true
+    }
+
+    /// The same, for a player that shows it in place of the picture: nil when `title` can start at once.
+    func lineTaken(before title: String, on channel: UnifiedChannel) async -> BusyLine? {
+        guard await isTakenElsewhere(channel) else { return nil }
+        return BusyLine(source: name(ofSource: channel.sourceId), beforeStarting: title)
+    }
+
+    /// Asked once `url` has failed to play: the reason, when every stream of `channel`'s source is in use.
+    func busyLine(refusing url: URL, of channel: UnifiedChannel) async -> BusyLine? {
+        guard !channel.sourceType.followsServer else { return nil }
+        let holder: BusyLine.Holder = if DeviceRecorder.shared.runningSources.contains(channel.sourceId) {
+            .recordingHere
+        } else if let recording = running(on: channel) {
+            .recordingOnServer(title: recording.title, until: recording.endTime)
+        } else {
+            .anotherDevice
+        }
+        return await BusyLine.refusing(url, headers: LiveTVClientIdentity.streamHeaders(for: channel), panel: channel.streamURL,
+                                       source: name(ofSource: channel.sourceId), holder: holder)
+    }
+
+    private func name(ofSource id: String) -> String {
+        sources.first { $0.id == id }?.displayName ?? String(localized: "This subscription")
     }
 
     private func running(on channel: UnifiedChannel) -> LiveTVScheduledRecording? {

@@ -725,7 +725,7 @@ class LiveTVDataStore: ObservableObject {
 
     /// How many streams a source's subscription allows at a time; nil when it does not say.
     func streamLimit(ofSource id: String) async -> Int? { await providers[id]?.streamLimit() }
-    func streamsInUse(ofSource id: String) async -> (open: Int, limit: Int)? { await providers[id]?.streamsInUse() }
+    func streamsInUse(ofSource id: String) async -> StreamsInUse? { await providers[id]?.streamsInUse() }
 
     /// Installs the source that follows a signed-in server (Plex DVR, another
     /// kind's Live TV) in place of any of `type`, or just removes them. Never saved.

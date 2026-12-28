@@ -24,6 +24,10 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     @Published private(set) var queue: PlayQueue<PlexMetadata>?
     /// The server's reason when it ended this play session (dashboard Stop, paused too long; #403).
     @Published private(set) var serverStopReason: String?
+    /// The subscription a film comes from has every stream in use.
+    @Published private(set) var lineFailure: IOSPlayerFailure?
+    /// Nothing was started: `retry()` starts it anyway.
+    private var waitsForLine = false
     /// The server's refusal from its last decision (Plex Pass needed, no way to convert): shown when it
     /// blocks the stream, or when the load fails after it.
     @Published private(set) var serverRefusal: ServerRefusal?
@@ -125,7 +129,34 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
 
     func begin() async {
         lookUpNextEpisode()
+        if let line = await lineTaken() {
+            guard !ended else { return }
+            waitsForLine = true
+            lineFailure = IOSPlayerFailure(line, isWarning: true)
+            return
+        }
         await load(startsItem: true)
+    }
+
+    /// Whether another device has the subscription this film would play from.
+    private func lineTaken() async -> BusyLine? {
+        guard let provider = oneStreamProvider, !SubscriptionLine.shared.mayBeOurs(), let account = XtreamStream(live: request.url)?.account,
+              await XtreamService(account: account).streamsInUse()?.isFull == true else { return nil }
+        return BusyLine(source: provider.displayName, beforeStarting: request.item.displayTitle)
+    }
+
+    /// Says so when a film failed because every stream is in use.
+    private func explainRefusal() async {
+        guard let provider = oneStreamProvider, case .failed = player.state else { return }
+        let refused = request
+        let line = await BusyLine.refusing(refused.url, headers: refused.headers, panel: refused.url, source: provider.displayName,
+                                           holder: DeviceRecorder.shared.runningSources.isEmpty ? .anotherDevice : .recordingHere)
+        if let line, canLoad, request.url == refused.url, case .failed = player.state { lineFailure = IOSPlayerFailure(line) }
+    }
+
+    private var oneStreamProvider: (any MediaProvider)? {
+        guard !request.isLocal, let provider = request.providerPlayback?.provider, provider.opensOneStream else { return nil }
+        return provider
     }
 
     func end() {
@@ -245,6 +276,7 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
             await plex.discardPreparedPlayback(loadingRequest, replacing: playbackReports.session === session ? nil : request)
             return
         }
+        await explainRefusal()
         if player.audioIsDropped { fallBackToTranscode() }
         watchTranscodeStart(loadingRequest)
     }
@@ -265,7 +297,16 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
     }
 
     func retry() {
-        Task { await player.retry() }
+        lineFailure = nil
+        Task {
+            if waitsForLine {
+                waitsForLine = false
+                await load(startsItem: true)
+            } else {
+                await player.retry()
+                await explainRefusal()
+            }
+        }
     }
 
     // MARK: - Quality
@@ -1254,6 +1295,7 @@ private struct IOSPlexPlayerScreen: View {
         if let reason = session.serverStopReason {
             return IOSPlayerFailure(message: reason, canRetry: false, title: String(localized: "Playback Stopped"), systemImage: "stop.circle.fill")
         }
+        if let failure = session.lineFailure { return failure }
         if session.isFallingBack { return nil }
         let failed: String? = if case .failed(let message) = player.state { message } else { nil }
         if let refusal = ServerRefusal.shown(decision: session.serverRefusal, fileIsMissing: session.request.playingFileIsMissing,

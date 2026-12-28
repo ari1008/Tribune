@@ -24,18 +24,24 @@ nonisolated enum LiveTunerBusy {
         return message.localizedCaseInsensitiveContains("maximum connection limits")
     }
 
-    /// Asks the source once, after a live load failed, whether it refused for lack
-    /// of a free connection (Aether reports a 503 only as "never opened"). Reads the
-    /// status and at most 4 KB, then cancels, so it doesn't hold the slot.
-    static func sourceIsBusy(_ url: URL, headers: [String: String]) async -> Bool {
+    enum Refusal: Equatable, Sendable {
+        case noTuner
+        /// Any other answer without a stream, or none at all.
+        case other
+    }
+
+    /// Asks the source once, after a live load failed, whether it refuses the stream (Aether reports a 503 only as
+    /// "never opened"). Nil when it gives one. Reads the status and at most 4 KB, then cancels, so it doesn't hold the slot.
+    static func refusal(of url: URL, headers: [String: String], session: URLSession = .shared) async -> Refusal? {
         var request = URLRequest(url: url)
         request.timeoutInterval = 10
         for (name, value) in headers {
             request.setValue(value, forHTTPHeaderField: name)
         }
-        guard let (bytes, response) = try? await URLSession.shared.bytes(for: request) else { return false }
+        guard let (bytes, response) = try? await session.bytes(for: request) else { return Task.isCancelled ? nil : .other }
         defer { bytes.task.cancel() }
-        guard let status = (response as? HTTPURLResponse)?.statusCode, status == 503 else { return false }
+        guard let status = (response as? HTTPURLResponse)?.statusCode, status >= 400 else { return nil }
+        guard status == 503 else { return .other }
         var body = Data()
         do {
             for try await byte in bytes {
@@ -45,6 +51,6 @@ nonisolated enum LiveTunerBusy {
         } catch {
             // A truncated body still classifies on what arrived.
         }
-        return isBusyResponse(status: status, body: body)
+        return isBusyResponse(status: status, body: body) ? .noTuner : .other
     }
 }

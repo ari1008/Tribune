@@ -3,7 +3,8 @@
 
 import Foundation
 
-/// A live address of an XC panel, taken apart: `<server>/live/<user>/<pass>/<id>.<ext>`. Playlists often leave "live" out.
+/// An address of an XC panel, taken apart: `<server>/live/<user>/<pass>/<id>.<ext>`, or "movie" or "series" for "live".
+/// Playlists often leave "live" out.
 nonisolated struct XtreamStream: Equatable, Sendable {
     let account: XtreamAccount
     let id: String
@@ -13,7 +14,7 @@ nonisolated struct XtreamStream: Equatable, Sendable {
         var path = components.percentEncodedPath.split(separator: "/").map(String.init)
         guard path.count >= 3, let file = path.popLast(), let password = path.popLast()?.removingPercentEncoding,
               let user = path.popLast()?.removingPercentEncoding, let id = file.split(separator: ".").first else { return nil }
-        if path.last == "live" { path.removeLast() }
+        if let kind = path.last, ["live", "movie", "series"].contains(kind) { path.removeLast() }
         components.percentEncodedPath = path.map { "/" + $0 }.joined()
         components.query = nil
         guard let server = components.url else { return nil }

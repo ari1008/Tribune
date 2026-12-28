@@ -22,6 +22,16 @@
         }
       }
     },
+    "%@ allows %lld streams at a time, and all are in use. Stop one of them, then try again. If you have just closed a channel, wait a few seconds." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ permet %2$lld lectures à la fois, et toutes sont utilisées. Arrêtez-en une, puis réessayez. Si vous venez de fermer une chaîne, attendez quelques secondes."
+          }
+        }
+      }
+    },
     "%@ has no watchlist" : {
       "localizations" : {
         "de" : {
@@ -660,6 +670,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 已暫停"
+          }
+        }
+      }
+    },
+    "%@ plays on one device at a time, and it is in use. Stop it on the other device, then try again. If you have just closed a channel, wait a few seconds." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne se regarde que sur un appareil à la fois, et il est déjà utilisé. Arrêtez la lecture sur l’autre appareil, puis réessayez. Si vous venez de fermer une chaîne, attendez quelques secondes."
           }
         }
       }
@@ -3568,6 +3588,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Un film"
+          }
+        }
+      }
+    },
+    "A recording on this device is using %@. Wait for it to end or stop it, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un enregistrement sur cet appareil utilise %@. Attendez la fin ou arrêtez-le, puis réessayez."
           }
         }
       }
@@ -12962,6 +12992,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dispatcharr enregistre %1$@ jusqu’à %2$@. Regarder %3$@ peut l’interrompre."
+          }
+        }
+      }
+    },
+    "Dispatcharr is recording %@ with %@ until %@. Wait for it to end or stop it, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dispatcharr enregistre %1$@ avec %2$@ jusqu’à %3$@. Attendez la fin ou arrêtez l’enregistrement, puis réessayez."
           }
         }
       }
@@ -39733,6 +39773,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cette source est déjà dans l’app. Demandez à %@ de vous donner la TV en direct."
+          }
+        }
+      }
+    },
+    "This subscription" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet abonnement"
           }
         }
       }

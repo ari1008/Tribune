@@ -2509,6 +2509,21 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         if !Task.isCancelled { dismissPlayer() }
     }
 
+    /// Every stream of the source is in use. A copy elsewhere goes on by itself; otherwise the viewer says when to try again.
+    private func endJoin(busy line: BusyLine) async {
+        if await moveToCopy(after: .sourceBusy) { return }
+        guard !Task.isCancelled else { return }
+        loadingSpinner.stopAnimating()
+        let triesAgain = await ask(LiveStartQuestion(refusedBy: line))
+        guard !Task.isCancelled else { return }
+        if triesAgain {
+            failover.reset()
+            join(channel)
+        } else {
+            dismissPlayer()
+        }
+    }
+
     /// Follows the stream for a stall the engine keeps waiting on. Failures it reports go
     /// through the ladder above, which ends in `endJoin`.
     private func watchForOutage() {
@@ -2560,7 +2575,6 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private static let noStreamNotice = String(localized: "This channel has no stream.")
     private static let unplayableNotice = String(localized: "This channel couldn't be played.")
 
-    private static let tunersBusyNotice = String(localized: "All tuners are busy. Stop another stream and try again.")
     private static let sourceLostNotice = String(localized: "Lost this channel's signal.")
 
     /// A direct source with no free connection refuses in about 3 s, but the
@@ -2573,13 +2587,12 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         busyCheckTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(4))
             guard let self, !Task.isCancelled else { return }
-            let headers = LiveTVClientIdentity.streamHeaders(for: self.channel)
-            guard await LiveTunerBusy.sourceIsBusy(url, headers: headers), !Task.isCancelled else { return }
+            guard let line = await LiveTVDataStore.shared.busyLine(refusing: url, of: self.channel), !Task.isCancelled else { return }
             self.streamLoadTask?.cancel()
             self.streamLoadTask = nil
             self.aetherPlayer?.stop()
             self.finishJoinTelemetry { $0.failed(reason: "tuner_busy") }
-            await self.endJoin(notice: Self.tunersBusyNotice, cut: .sourceBusy)
+            await self.endJoin(busy: line)
         }
     }
 
@@ -2611,15 +2624,11 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             guard let freshURL = resolved else { await endJoin(notice: Self.noStreamNotice); return }
             // A raw source that never opened may be out of connections. Every
             // rung below would meet the same refusal, so ask once and stop.
-            // The engine reports a 503 on a live open as the source never
-            // opening; a typed 503 would arrive as rate limiting.
-            let kind = (failure as? PlayerError)?.engineKind
-            if channel.sourceType != .plex,
-               kind == EngineFailureKind.liveSourceUnavailable || kind == EngineFailureKind.sourceRateLimited,
-               await LiveTunerBusy.sourceIsBusy(freshURL, headers: LiveTVClientIdentity.streamHeaders(for: channel)) {
-                if !Task.isCancelled { await endJoin(notice: Self.tunersBusyNotice, cut: .sourceBusy) }
+            if stage == 1, let line = await LiveTVDataStore.shared.busyLine(refusing: freshURL, of: channel) {
+                if !Task.isCancelled { await endJoin(busy: line) }
                 return
             }
+            if Task.isCancelled { return }
             startLiveSessionKeepAlive(for: freshURL)
 
             if stage == 1 {

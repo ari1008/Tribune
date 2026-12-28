@@ -267,21 +267,9 @@ actor IPTVProvider: LiveTVProvider {
         return xtreamInfo?.maxConnections
     }
 
-    /// Asked each time. A panel slow to answer holds nothing up: the channel then starts as it always did.
-    func streamsInUse() async -> (open: Int, limit: Int)? {
+    func streamsInUse() async -> StreamsInUse? {
         guard let account = xtreamLogin else { return nil }
-        let service = xtreamService ?? XtreamService(account: account)
-        let info = await withTaskGroup(of: XtreamAccountInfo?.self) { group in
-            group.addTask { try? await service.verify() }
-            group.addTask {
-                try? await Task.sleep(for: .seconds(3))
-                return nil
-            }
-            defer { group.cancelAll() }
-            return await group.next() ?? nil
-        }
-        guard let info, let open = info.activeConnections, let limit = info.maxConnections, limit > 0 else { return nil }
-        return (open, limit)
+        return await (xtreamService ?? XtreamService(account: account)).streamsInUse()
     }
 
     func refreshChannels() async throws -> [UnifiedChannel] {

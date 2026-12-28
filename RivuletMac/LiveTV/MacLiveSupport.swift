@@ -55,9 +55,7 @@ final class MacLiveTuner: ObservableObject {
     /// Call when the engine could not load `stream`.
     func loadFailed(_ stream: Stream, channel: UnifiedChannel) async {
         keepalive.stop()
-        if channel.sourceType != .plex, await LiveTunerBusy.sourceIsBusy(stream.url, headers: stream.headers) {
-            notice = String(localized: "All tuners are busy. Stop another stream and try again.")
-        }
+        if let line = await LiveTVDataStore.shared.busyLine(refusing: stream.url, of: channel) { notice = line.message }
     }
 
     func stop() {
