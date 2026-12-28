@@ -95,8 +95,10 @@ struct IOSSportEventView: View {
                 IOSTeamLogo(team: side.team, size: 72)
                 Text(side.team.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
             }
+            .foregroundStyle(.white)
         }
-        .buttonStyle(.plain)
+        // Plain links sharing a list row all open at once.
+        .buttonStyle(.borderless)
         .navigationLinkIndicatorVisibility(.hidden)
         .disabled(event.competition?.sport == .tennis)
         // Room for the longest words, like "Timberwolves".
