@@ -43,10 +43,12 @@ struct IOSDownloadsView: View {
     var body: some View {
         List {
             ForEach(groups) { group in
-                Section(group.title) {
+                Section {
                     ForEach(group.records) { record in
                         row(record)
                     }
+                } header: {
+                    DownloadedSeasonHeader(title: group.title, record: group.records.first)
                 }
             }
         }

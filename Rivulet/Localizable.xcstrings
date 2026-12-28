@@ -36551,6 +36551,16 @@
         }
       }
     },
+    "Replaces each watched episode with the next" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplace chaque épisode vu par le suivant"
+          }
+        }
+      }
+    },
     "Request" : {
       "localizations" : {
         "fr" : {
@@ -43108,6 +43118,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "侮辱性字眼"
+          }
+        }
+      }
+    },
+    "Smart Downloads" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargements intelligents"
           }
         }
       }
@@ -51136,6 +51156,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先開啟另一台伺服器，或登出 Plex。"
+          }
+        }
+      }
+    },
+    "Turned on for a show from its Download Show menu. Once you finish a downloaded episode, it is deleted from this device and the next one is downloaded over Wi-Fi. Nothing is deleted on the server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "S’active pour une série depuis son menu « Télécharger la série ». Quand vous avez fini un épisode téléchargé, il est supprimé de cet appareil et le suivant est téléchargé en Wi-Fi. Rien n’est supprimé sur le serveur."
           }
         }
       }

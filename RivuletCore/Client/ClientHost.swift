@@ -14,6 +14,8 @@ protocol OfflineHost: AnyObject {
     func localPlayback(for item: PlexMetadata, serverID: String?) -> PlexPlaybackRequest?
     func localPlayback(for item: MediaItem) -> PlexPlaybackRequest?
     func noteProgress(for request: PlexPlaybackRequest, offsetMs: Int, watched: Bool, persist: Bool)
+    /// An item was watched to its end from its server.
+    func noteStreamed(providerID: String, itemID: String)
 
     var progressEntries: [OfflineProgressLog.Entry] { get }
     var isFlushing: Bool { get set }
@@ -32,6 +34,7 @@ final class NoOfflineHost: OfflineHost {
     func localPlayback(for item: PlexMetadata, serverID: String?) -> PlexPlaybackRequest? { nil }
     func localPlayback(for item: MediaItem) -> PlexPlaybackRequest? { nil }
     func noteProgress(for request: PlexPlaybackRequest, offsetMs: Int, watched: Bool, persist: Bool) {}
+    func noteStreamed(providerID: String, itemID: String) {}
     var progressEntries: [OfflineProgressLog.Entry] { [] }
     var isFlushing = false
     func recordProgress(providerID: String, itemID: String, offsetMs: Int, durationMs: Int?, watched: Bool, at: Date) {}

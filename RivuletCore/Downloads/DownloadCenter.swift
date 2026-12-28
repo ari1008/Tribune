@@ -25,6 +25,11 @@ final class DownloadCenter: ObservableObject {
     /// Playlists downloaded as a whole (see `DownloadCenter+Music`).
     @Published var musicPlaylists: [RememberedPlaylist] = []
 
+    /// The shows whose watched episodes give way to the next ones (see `DownloadCenter+SmartShows`).
+    @Published var smartShows: [SmartShow] = []
+    /// When each of them may next be asked for an episode to come.
+    var nextEpisodeAsks: [SmartShow.ID: Date] = [:]
+
     private let transfer = DownloadTransfer.shared
     let network = PlexNetworkManager.shared
     private let auth = PlexAuthManager.shared
@@ -123,6 +128,7 @@ final class DownloadCenter: ObservableObject {
         if checked != loaded || loaded.migratedFrom != nil { save() }
         pendingRemovals = DownloadsJSONFile.load([PendingRemoval].self, from: Self.removalsURL) ?? []
         musicPlaylists = DownloadsJSONFile.load([RememberedPlaylist].self, from: Self.playlistsURL) ?? []
+        smartShows = DownloadsJSONFile.load([SmartShow].self, from: Self.smartShowsURL) ?? []
         // A delete that raced a finishing transfer leaves a file named for no record. Never behind a
         // manifest that would not decode: those files are the only copy.
         if launch.safeToSweep {
@@ -177,7 +183,7 @@ final class DownloadCenter: ObservableObject {
     }
 
     /// The visible ones and those behind the adult lock, which go on downloading.
-    private var ownRecords: [DownloadRecord] {
+    var ownRecords: [DownloadRecord] {
         let accounts = Dictionary(uniqueKeysWithValues: registry.secondaryProviders.filter { $0.kind != .plex }
             .compactMap { provider in provider.serverUserID.map { (provider.id, $0) } })
         return DownloadRules.visible(records, profileID: currentProfileID,
@@ -290,7 +296,8 @@ final class DownloadCenter: ObservableObject {
         }
         if persist { save() }
         // Reported at the end or on leaving. A player still on the last frame keeps the file it has open.
-        if watched, DownloadRules.deletesAfterWatching(records[index], enabled: UserDefaults.standard.bool(forKey: Self.deleteWatchedKey)) {
+        guard watched, !replaceWatched(records[index]) else { return }
+        if DownloadRules.deletesAfterWatching(records[index], enabled: UserDefaults.standard.bool(forKey: Self.deleteWatchedKey)) {
             delete(recordID: id)
         }
     }
@@ -304,7 +311,8 @@ final class DownloadCenter: ObservableObject {
 
     /// Starts a download, or retries a failed one. `quality` (else the Download Quality setting) applies
     /// where the server converts: Plex, and Emby with Emby Premiere. Jellyfin always sends the original file.
-    func download(_ item: MediaItem, quality: StreamingQuality? = nil) {
+    /// `wifiOnly` is for what nobody pressed Download on: it waits for Wi-Fi whatever Download over Cellular says.
+    func download(_ item: MediaItem, quality: StreamingQuality? = nil, wifiOnly: Bool = false) {
         guard manifestReadable, IOSDownloadGate.canDownload(item.ref),
               let key = DownloadIdentity.providerID(for: item.ref, selectedPlexMachineID: currentServerID) else { return }
         let plexMachineID = DownloadIdentity.plexMachineID(of: key)
@@ -327,7 +335,8 @@ final class DownloadCenter: ObservableObject {
             providerID: key, profileID: currentProfileID, accountID: key.hasPrefix("plex:") ? nil : provider?.serverUserID,
             itemID: item.ref.itemID, quality: chosen.rawValue, state: .waitingForServer,
             item: item.storedForDownload(providerID: key),
-            metadata: key.hasPrefix("plex:") ? item.plexStub : ProviderPlaybackMetadata.listing(item: item)))
+            metadata: key.hasPrefix("plex:") ? item.plexStub : ProviderPlaybackMetadata.listing(item: item),
+            wifiOnly: wifiOnly ? true : nil))
         save()
         markAdults()
         ensureTicking()
@@ -422,6 +431,7 @@ final class DownloadCenter: ObservableObject {
     }
 
     func deleteAll() {
+        forgetNextEpisodes()
         for record in deleteAllRemovesEverything ? records : allVisibleRecords { delete(recordID: record.id) }
     }
 
@@ -559,7 +569,8 @@ final class DownloadCenter: ObservableObject {
                 Task { await advance(record.id) }
             }
         }
-        return !pending.isEmpty
+        let isLookingForNext = lookForNextEpisodes()
+        return !pending.isEmpty || isLookingForNext
     }
 
     /// One step for one record: plan it, poll its conversion, or start its transfer.
@@ -567,6 +578,8 @@ final class DownloadCenter: ObservableObject {
         guard busy.insert(id).inserted else { return }
         defer { busy.remove(id) }
         guard let record = record(id), !record.state.isSettled, activeTasks[id] == nil else { return }
+        // Not even a poster or a conversion over cellular for what the app fetches by itself.
+        if record.wifiOnly == true, NetworkPathMonitor.shared.isAwayPath { return set(id, .waitingForNetwork) }
         guard record.isPlex else { return await advanceProvider(id) }
         if currentServerID == nil { await refreshServerID() }
         // Another of the account's servers downloads from that server directly.
@@ -733,7 +746,7 @@ final class DownloadCenter: ObservableObject {
 
     /// Checks the file, space and network, then starts or resumes the background transfer.
     func startTransfer(_ id: String, request: URLRequest, fallbackSize: Int64?, ranged: Bool = false) async throws {
-        let cellular = UserDefaults.standard.bool(forKey: DownloadTransfer.cellularKey)
+        let cellular = record(id)?.mayUseCellular(UserDefaults.standard.bool(forKey: DownloadTransfer.cellularKey)) ?? false
         let away = NetworkPathMonitor.shared.isAwayPath
         if !cellular, away { return set(id, .waitingForNetwork) }
         let found = try await probeFile(request, ranged: ranged)
@@ -773,7 +786,7 @@ final class DownloadCenter: ObservableObject {
     /// Starts or resumes an IPTV transfer. The file is not probed first: that is a stream too, and the panel would
     /// refuse the next. The size comes with the first bytes, and the session itself checks a resumed file is the same.
     private func startOnTheLine(_ id: String, request: URLRequest) {
-        let cellular = UserDefaults.standard.bool(forKey: DownloadTransfer.cellularKey)
+        let cellular = record(id)?.mayUseCellular(UserDefaults.standard.bool(forKey: DownloadTransfer.cellularKey)) ?? false
         let away = NetworkPathMonitor.shared.isAwayPath
         if !cellular, away { return set(id, .waitingForNetwork) }
         // Playback may have begun while this was prepared.
@@ -983,12 +996,14 @@ final class DownloadCenter: ObservableObject {
     /// The path or the cellular setting changed: show or lift Waiting for Wi-Fi, and move
     /// transfers whose request can't use this path.
     private func networkChanged(away: Bool) async {
-        guard reconciled, !activeTasks.isEmpty else { return }
-        let cellular = UserDefaults.standard.bool(forKey: DownloadTransfer.cellularKey)
+        guard reconciled else { return }
+        // Wi-Fi is back: the next episodes may be asked for.
+        guard !activeTasks.isEmpty else { return ensureTicking() }
+        let setting = UserDefaults.standard.bool(forKey: DownloadTransfer.cellularKey)
         let tasks = await transfer.allTasks()
         for (id, taskID) in activeTasks {
             guard let record = record(id), let task = tasks.first(where: { $0.taskIdentifier == taskID }) else { continue }
-            switch DownloadRules.pathAction(away: away, cellularAllowed: cellular, taskAllowsCellular: record.cellularAllowed ?? false) {
+            switch DownloadRules.pathAction(away: away, cellularAllowed: record.mayUseCellular(setting), taskAllowsCellular: record.cellularAllowed ?? false) {
             case .run:
                 if record.state == .waitingForNetwork { set(id, .downloading) }
             case .wait:

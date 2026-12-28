@@ -460,6 +460,9 @@ struct IOSShowDownloadMenu: View {
             Section {
                 Button("All Episodes") { actions.download(show) }
             }
+            if let copy = DownloadCenter.shared.smartCopy(of: show) {
+                Section { SmartDownloadsToggle(copy: copy, title: show.title) }
+            }
         }
     }
 }

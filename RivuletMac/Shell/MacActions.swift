@@ -340,6 +340,9 @@ struct MacItemMenu: View {
                         Section {
                             Button("All Episodes") { actions.download(item) }
                         }
+                        if let copy = downloads.smartCopy(of: item) {
+                            Section { SmartDownloadsToggle(copy: copy, title: item.title) }
+                        }
                     }
                 }
             }

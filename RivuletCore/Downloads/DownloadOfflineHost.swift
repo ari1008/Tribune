@@ -85,6 +85,7 @@ final class DownloadOfflineHost: OfflineHost {
     func noteProgress(for request: PlexPlaybackRequest, offsetMs: Int, watched: Bool, persist: Bool) {
         center.noteProgress(for: request, offsetMs: offsetMs, watched: watched, persist: persist)
     }
+    func noteStreamed(providerID: String, itemID: String) { center.noteStreamed(providerID: providerID, itemID: itemID) }
 
     var progressEntries: [OfflineProgressLog.Entry] { OfflineProgress.log.entries }
     var isFlushing: Bool {

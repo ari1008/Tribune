@@ -1178,6 +1178,21 @@ An Xtream subscription's films and series are a fourth backend, `XtreamMediaProv
   viewer corrects it in Account > Live TV > Adult Content.
 - **A panel has no users**, so positions and watched marks are `XtreamWatchStore`'s, one set per person (`ViewerKeys`).
 
+### Smart Downloads (iOS, Mac)
+
+One switch per show, off by default (`SmartShow`, `DownloadCenter+SmartShows`): once a downloaded episode is watched, its copy
+leaves the device and the next one is fetched. Nothing changes on a server, and no other download is touched.
+
+- **It is apart from Delete Watched Episodes**, which covers every show and fetches nothing. Both are off by default.
+- **What the app fetches by itself is `wifiOnly`**, whatever Download over Cellular says: ask `DownloadRecord.mayUseCellular`,
+  never the setting, before a transfer.
+- An episode watched from its server counts too when its download is there or on its way: the player goes on to the next
+  episode before its file has arrived, and the chain would stop there.
+- `watched` keeps the episodes still to be replaced, so what is watched offline is made up for later, and a show that has
+  no next episode yet is asked again after 6 hours. The server may not know yet that they were seen: never trust it alone.
+- A show is followed on each server that has it (`copies`), as joined servers share its episodes.
+- The switch stays on its device, next to the downloads: it is not synced.
+
 ### Photos
 
 A photo library (Plex section type `photo`, Jellyfin `photos`, or `homevideos` holding at least
