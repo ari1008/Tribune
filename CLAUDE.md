@@ -751,6 +751,17 @@ when a channel has a `ChannelArchive`; both apps draw one `ReplayPageModel`.
   player's own request has failed: a panel counts it too, and a slow start would look like a full line.
 - Panels that answer a full line with a video of their own cannot be told apart. Casting does not say it yet.
 
+**Recorded teams** (`RivuletCore/Sports/TeamRecording/`): the coming matches of a team are set to record as the guide lists them.
+Off until a team is switched on, per device and not synced: two devices would take two streams.
+- `TeamRecordings` runs a pass (`refresh`) when the app comes back, the guide loads, and in iOS's background refresh. What it needs of
+  the app is its `Environment`; `TeamRecordings+App.swift` is the real one: Dispatcharr (or a server) when it can record, else this
+  device on iOS. An Apple TV never records by itself (`recordsHere`).
+- The loaded guide can stop a day ahead, so `MatchFinder` asks the sources for the hours of each later match alone.
+- `MatchSchedule` is pure: it counts streams per source. A match fetched from an archive takes none. On an overlap the one already
+  set stays, the other says so, and the viewer can swap them. A recording made by hand is never replaced.
+- A recording cancelled by hand is not set again; a source that does not answer changes nothing.
+- `MatchStartWatch` asks two minutes before a match when the stream is in use. No answer records.
+
 **A Dispatcharr source with a key is a recorder only** (`IPTVProvider.isRecorderOnly`): its playlist and guide are never
 asked for, and it records the channels of an Xtream subscription both know (`LiveTVDataStore.recorder(for:)`). Show Its
 Channels on the source's page brings its own channels back.
