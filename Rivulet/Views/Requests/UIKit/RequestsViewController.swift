@@ -11,6 +11,7 @@ final class RequestsViewController: SideListPageViewController {
     private enum Page: Hashable {
         case search, requested, account
         case shelf(SeerrClient.Shelf)
+        case place(RequestLinks.Place)
 
         var id: String {
             switch self {
@@ -18,6 +19,7 @@ final class RequestsViewController: SideListPageViewController {
             case .requested: "requested"
             case .account: "account"
             case .shelf(let shelf): shelf.rawValue
+            case .place(let place): "place|\(place.id)"
             }
         }
     }
@@ -95,7 +97,9 @@ final class RequestsViewController: SideListPageViewController {
     private func setPages() {
         pages = [:]
         guard session.isSignedIn else {
-            return setSections([SideListSection(id: "account", items: [item(.account, String(localized: "Sign In"), "person.crop.circle")])])
+            return setSections(placesSection + [
+                SideListSection(id: "account", items: [item(.account, String(localized: "Sign In"), "person.crop.circle")]),
+            ])
         }
         let count = feed.requested.isEmpty ? nil : feed.requested.count.formatted()
         setSections([
@@ -105,10 +109,18 @@ final class RequestsViewController: SideListPageViewController {
             ]),
             SideListSection(id: "shelves", title: String(localized: "Discover"),
                             items: (session.client?.shelves ?? []).map { item(.shelf($0), $0.title, $0.icon) }),
-        ] + (ViewerStore.shared.isManager ? [] : [
+        ] + placesSection + (ViewerStore.shared.isManager ? [] : [
             // The others have no Servers page to find their account in.
             SideListSection(id: "account", items: [item(.account, session.account?.userName ?? "", "person.crop.circle")]),
         ]))
+    }
+
+    /// The servers whose owners take requests elsewhere.
+    private var placesSection: [SideListSection] {
+        let places = RequestLinks.shared.places
+        return places.isEmpty ? [] : [SideListSection(id: "places", title: String(localized: "Ask Elsewhere"), items: places.map {
+            item(.place($0), $0.serverName, $0.isDiscord ? "bubble.left.and.text.bubble.right" : "qrcode")
+        })]
     }
 
     private func item(_ page: Page, _ title: String, _ symbol: String, detail: String? = nil) -> SideListItem {
@@ -121,6 +133,10 @@ final class RequestsViewController: SideListPageViewController {
     override func rowSelected(_ id: String) -> Bool {
         if id == Page.account.id {
             showAccount()
+            return true
+        }
+        if case .place(let place)? = pages[id] {
+            present(RequestPlaceViewController(place: place, request: nil), animated: true)
             return true
         }
         guard id == Page.search.id else { return false }
@@ -146,7 +162,7 @@ final class RequestsViewController: SideListPageViewController {
         case .search: results.map { Tile(title: updated[$0.id] ?? $0) }
         case .requested: feed.requested.map { Tile(title: updated[$0.title.id] ?? $0.title, request: $0.request) }
         case .shelf(let shelf): (feed.rows.first { $0.shelf == shelf }?.titles ?? []).map { Tile(title: updated[$0.id] ?? $0) }
-        case .account, nil: []
+        case .account, .place, nil: []
         }
         tiles = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
         var seen = Set<String>()
@@ -165,6 +181,7 @@ final class RequestsViewController: SideListPageViewController {
             return setMessage(session.isSignedIn ? String(localized: "Your account for requests.")
                 : String(localized: "Sign in with your own account, so your requests are in your name."))
         }
+        if case .place(let place) = page { return setMessage(place.title) }
         if case .search = page {
             if isSearching { return setMessage(nil, isLoading: true) }
             return setMessage(searchFailure ?? (query.isEmpty
@@ -211,17 +228,30 @@ final class RequestsViewController: SideListPageViewController {
         work?.cancel()
         work = Task { [weak self] in
             do {
+                async let owned = SignedInServers.names(having: tile.title)
                 let title = try await client.title(tile.title.id)
+                let servers = await owned
                 guard !Task.isCancelled, let self, presentedViewController == nil, view.window != nil else { return }
                 updated[title.id] = title
                 let status = tile.request?.availability ?? title.availability
                 let taken = tile.request.flatMap { $0.canCancel ? $0 : nil }
-                present(RequestTitleMenu.make(for: title, status: status, sourceFrame: frame,
+                present(RequestTitleMenu.make(for: title, status: status, servers: servers.map(\.name), places: places(for: title, on: servers),
+                                              sourceFrame: frame,
                                               watch: { [weak self] in self?.watch(title) },
                                               request: { [weak self] in self?.request(title.id, seasons: $0) },
                                               cancel: taken.map { request in { [weak self] in self?.cancel(request) } }), animated: false)
             } catch {
                 if !Task.isCancelled { self?.showFailure(String(localized: "Couldn't Load This Title"), error) }
+            }
+        }
+    }
+
+    /// Where to ask for the title beside the request server: a film a server has is not asked of it again.
+    private func places(for title: SeerrTitle, on servers: [(id: String, name: String)]) -> [TileMenuAction] {
+        RequestLinks.shared.places.filter { place in title.id.type == .tv || !servers.contains { $0.id == place.id } }.map { place in
+            TileMenuAction(verbatim: place.title, systemImage: "qrcode") { [weak self] in
+                let request = [title.title, title.year.map { "(\($0))" }].compactMap(\.self).joined(separator: " ")
+                self?.present(RequestPlaceViewController(place: place, request: request), animated: true)
             }
         }
     }

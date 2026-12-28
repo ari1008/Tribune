@@ -10,8 +10,8 @@ struct IOSRequestTitleView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// The list's entry until the title page answers with its seasons and genres.
     @State private var title: SeerrTitle
-    /// The title on one of your servers, once it has arrived there.
-    @State private var copy: MediaItem?
+    /// The title on each of your servers that has it.
+    @State private var copies: [MediaItem] = []
     @EnvironmentObject private var browse: BrowseStore
     @State private var hasDetail = false
     @State private var ratings: [MediaRating] = []
@@ -48,6 +48,7 @@ struct IOSRequestTitleView: View {
                         }
                         watchButton
                         requestButton
+                        placeButtons
                     }
                 }
                 if let loadFailure {
@@ -79,7 +80,7 @@ struct IOSRequestTitleView: View {
     }
 
     @ViewBuilder private var watchButton: some View {
-        if let copy {
+        ForEach(copies) { copy in
             NavigationLink(value: copy) {
                 Label("Watch on \(MediaProviderRegistry.shared.provider(for: copy.ref.providerID)?.displayName ?? "")",
                       systemImage: "play.fill")
@@ -105,6 +106,13 @@ struct IOSRequestTitleView: View {
         }
     }
 
+    /// A server that has the film is not asked for it again. A show can lack seasons.
+    @ViewBuilder private var placeButtons: some View {
+        ForEach(RequestLinks.shared.places.filter { place in id.type == .tv || !copies.contains { $0.ref.providerID == place.id } }) {
+            IOSRequestPlaceButton(place: $0, message: title.requestMessage).buttonStyle(.bordered)
+        }
+    }
+
     private func load() async {
         guard let client = session.client else { return }
         do {
@@ -117,8 +125,8 @@ struct IOSRequestTitleView: View {
     }
 
     private func findCopy() async {
-        let found = await title.copy(on: browse.allProviders, isShown: browse.isShownOnHome)
-        if !Task.isCancelled { copy = found }
+        let found = await title.copies(on: browse.allProviders, isShown: browse.isShownOnHome)
+        if !Task.isCancelled { copies = found }
     }
 
     private func request(seasons: [Int] = []) {

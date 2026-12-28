@@ -21,7 +21,7 @@ struct IOSMySpaceView: View {
         MySpaceSection.sections(MySpaceSection.Offer(
             kinds: Set((browse.shownLibraries + iptv.libraries).map(\.kind)), hasWatchlist: plex.isSignedIn,
             hasFavorites: showFavorites && browse.offersFavorites, hasLiveTV: liveTV.isInUse,
-            hasCollections: !browse.collectionLibraries.isEmpty, hasRequests: SeerrSession.shared.isOffered))
+            hasCollections: !browse.collectionLibraries.isEmpty, hasRequests: RequestLinks.isRequestingOffered))
     }
 
     var body: some View {

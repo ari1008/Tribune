@@ -86,14 +86,17 @@ struct IOSPlexSearchView: View {
 
     @ViewBuilder
     private var noResults: some View {
-        if SeerrSession.shared.isOffered {
+        if RequestLinks.isRequestingOffered {
             ContentUnavailableView {
                 Label("No Results for “\(trimmedQuery)”", systemImage: "magnifyingglass")
             } description: {
                 Text("Your servers don't have it. You can request it.")
             } actions: {
-                NavigationLink("Request a Movie or TV Show", value: IOSRequestSearch(query: trimmedQuery))
-                    .buttonStyle(.appProminent)
+                if SeerrSession.shared.isOffered {
+                    NavigationLink("Request a Movie or TV Show", value: IOSRequestSearch(query: trimmedQuery))
+                        .buttonStyle(.appProminent)
+                }
+                ForEach(RequestLinks.shared.places) { IOSRequestPlaceButton(place: $0, message: trimmedQuery).buttonStyle(.bordered) }
             }
         } else {
             ContentUnavailableView.search(text: trimmedQuery)
@@ -142,7 +145,8 @@ struct IOSPlexSearchView: View {
 
     /// By kind; with several servers, each server's own, under its name.
     private var groups: [SearchResults.Group] {
-        SearchResults.groups(results, scope: scope.scope, providerOrder: browse.providerOrder)
+        SearchResults.groups(results, scope: scope.scope, providerOrder: browse.providerOrder,
+                             joined: browse.registry.joinedServers)
     }
 
     private func title(of group: SearchResults.Group) -> String {

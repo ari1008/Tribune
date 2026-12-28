@@ -1141,7 +1141,7 @@ final class ShellSidebarViewController: UIViewController {
             hiddenKeys: LibrarySettingsManager.shared.hiddenLibraryKeys,
             profileName: profileName,
             pages: SidebarPage.offered(hasLiveTV: !LiveTVDataStore.shared.sources.isEmpty,
-                                       hasSeerr: SeerrSession.shared.isOffered,
+                                       hasSeerr: RequestLinks.isRequestingOffered,
                                        hasLibraries: !DeviceCatalog.shared.collectionLibraries.isEmpty))
     }
 

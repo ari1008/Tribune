@@ -15,6 +15,7 @@ struct IOSRequestsView: View {
     var showsAccount = false
     private let session = SeerrSession.shared
     private let ideas = RequestIdeas.shared
+    private var places: [RequestLinks.Place] { RequestLinks.shared.places }
     private var feed: SeerrFeed { session.feed }
     @State private var query: String
     @State private var results: [SeerrTitle] = []
@@ -32,7 +33,13 @@ struct IOSRequestsView: View {
 
     var body: some View {
         // The first person's server is known, and whoever is here has no account on it yet.
-        if session.isSignedIn { requests } else { IOSSeerrAccountView() }
+        if session.isSignedIn {
+            requests
+        } else if places.isEmpty {
+            IOSSeerrAccountView()
+        } else {
+            IOSRequestPlacesView(places: places)
+        }
     }
 
     private var requests: some View {
@@ -64,6 +71,12 @@ struct IOSRequestsView: View {
         } else {
             ScrollView {
                 VStack(alignment: .leading, spacing: 30) {
+                    if !places.isEmpty {
+                        VStack(alignment: .leading, spacing: 12) {
+                            ForEach(places) { IOSRequestPlaceButton(place: $0).buttonStyle(.bordered) }
+                        }
+                        .padding(.horizontal, IOSShelfGeometry.leading)
+                    }
                     if !feed.requested.isEmpty {
                         IOSShelfRow(kind: .poster, items: feed.requested) {
                             IOSPlexShelfHeader(title: String(localized: "Your Requests"))

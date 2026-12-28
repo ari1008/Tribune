@@ -7,20 +7,22 @@ import UIKit
 @MainActor
 enum RequestTitleMenu {
     /// `title` comes from its own page: a list's entry does not know the seasons.
-    static func make(for title: SeerrTitle, status: SeerrAvailability, sourceFrame: CGRect?,
+    static func make(for title: SeerrTitle, status: SeerrAvailability, servers: [String], places: [TileMenuAction], sourceFrame: CGRect?,
                      watch: @escaping () -> Void, request: @escaping ([Int]) -> Void, cancel: (() -> Void)?) -> UIViewController {
         var actions = [.available, .partiallyAvailable].contains(title.availability)
             ? [TileMenuAction(title: "Watch", systemImage: "play.fill", handler: watch)] : []
         if title.canRequest { actions += requests(for: title, request) }
+        actions += places
         if let cancel {
             actions.append(TileMenuAction(title: "Cancel Request", systemImage: "xmark.circle", destructive: true, handler: cancel))
         }
+        let owners = servers.isEmpty ? "" : String(localized: "On \(servers.formatted(.list(type: .and)))")
         // A menu needs a row to focus, even with nothing left to ask for.
         if actions.isEmpty { actions = [TileMenuAction(title: "Close", systemImage: "xmark", handler: {})] }
         return TileMenuPopupViewController(
             sections: [actions], sourceFrame: sourceFrame,
             header: TileMenuHeader(title: title.title,
-                                   detail: [title.facts, status.label ?? ""].filter { !$0.isEmpty }.joined(separator: " · "),
+                                   detail: [title.facts, status.label ?? "", owners].filter { !$0.isEmpty }.joined(separator: " · "),
                                    summary: title.overview))
     }
 
