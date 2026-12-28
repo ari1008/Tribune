@@ -143,17 +143,15 @@ final class IOSPlexPlayback: ObservableObject, IOSPlaybackSession {
 
     /// Whether another device has the subscription this film would play from.
     private func lineTaken() async -> BusyLine? {
-        guard let provider = oneStreamProvider, !SubscriptionLine.shared.mayBeOurs(), let account = XtreamStream(live: request.url)?.account,
-              await XtreamService(account: account).streamsInUse()?.isFull == true else { return nil }
-        return BusyLine(source: provider.displayName, beforeStarting: request.item.displayTitle)
+        guard let provider = oneStreamProvider else { return nil }
+        return await LiveTVDataStore.shared.lineTaken(beforeFilm: request.item.displayTitle, at: request.url, from: provider)
     }
 
     /// Says so when a film failed because every stream is in use.
     private func explainRefusal() async {
         guard let provider = oneStreamProvider, case .failed = player.state else { return }
         let refused = request
-        let line = await BusyLine.refusing(refused.url, headers: refused.headers, panel: refused.url, source: provider.displayName,
-                                           holder: DeviceRecorder.shared.runningSources.isEmpty ? .anotherDevice : .recordingHere)
+        let line = await LiveTVDataStore.shared.busyLine(refusingFilm: refused.url, headers: refused.headers, from: provider)
         if let line, canLoad, request.url == refused.url, case .failed = player.state { lineFailure = IOSPlayerFailure(line) }
     }
 

@@ -898,6 +898,8 @@ struct UniversalPlayerView: View {
             return "stop.circle.fill"
         case .serverRefused:
             return "exclamationmark.icloud.fill"
+        case .lineTaken:
+            return "person.2.wave.2.fill"
         case .engineFailure(let kind, _):
             // Reuse the one engine-kind taxonomy instead of opening a third
             // switch over the same strings. "Is this a network thing or a
@@ -937,6 +939,8 @@ struct UniversalPlayerView: View {
             return String(localized: "Playback Stopped")
         case .serverRefused:
             return String(localized: "Server Can't Play This")
+        case .lineTaken(let line, _):
+            return line.title
         case .engineFailure(let kind, _):
             switch DirectPlayFailureKind(engineKind: kind) {
             case .network: return String(localized: "Connection Problem")
@@ -980,7 +984,7 @@ private struct PlayerErrorOverlay: View {
 
             HStack(spacing: 32) {
                 if error.isRetryable {
-                    actionButton(label: String(localized: "Try Again"), field: .retry, action: onRetry)
+                    actionButton(label: retryLabel, field: .retry, action: onRetry)
                 }
 
                 actionButton(label: String(localized: "Dismiss"), field: .dismiss, action: onDismiss)
@@ -1004,6 +1008,15 @@ private struct PlayerErrorOverlay: View {
                 focused = error.isRetryable ? .retry : .dismiss
             }
         }
+        // The reason can come after the failure, and bring the button that was missing.
+        .onChange(of: error.isRetryable) { _, canRetry in
+            if canRetry { focused = .retry }
+        }
+    }
+
+    private var retryLabel: String {
+        if case .lineTaken(_, isWarning: true) = error { return String(localized: "Watch Anyway") }
+        return String(localized: "Try Again")
     }
 
     /// Focus-aware button for the error overlay. Mirrors the visual

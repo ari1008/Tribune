@@ -932,6 +932,9 @@ class LiveTVDataStore: ObservableObject {
     /// The same, without the moment a source needs to notice the end.
     func isPlayingNow(_ sourceID: String) -> Bool { playingHere[sourceID, default: 0] > 0 }
 
+    /// Whether any source plays here, or did a moment ago: a film's subscription can be the one of a playlist.
+    var hasPlayedHereLately: Bool { playingHere.keys.contains { isPlayingHere($0) } }
+
     private func stoppedPlaying(_ sourceID: String) {
         playingHere[sourceID, default: 1] -= 1
         stoppedHere[sourceID] = Date()

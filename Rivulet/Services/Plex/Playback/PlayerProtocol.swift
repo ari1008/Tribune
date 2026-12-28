@@ -70,6 +70,9 @@ enum PlayerError: Error, Equatable, Sendable {
     case serverTerminated(String)
     /// The server will not play it (Plex Pass needed, file gone, no stream to offer); carries the sentence to show.
     case serverRefused(String)
+    /// The IPTV subscription has no stream left. `isWarning`: nothing was started yet, and starting may stop what
+    /// plays on another device.
+    case lineTaken(BusyLine, isWarning: Bool)
 
     /// Technical description for logging and Sentry - includes internal details
     var technicalDescription: String {
@@ -90,6 +93,8 @@ enum PlayerError: Error, Equatable, Sendable {
             return "Server ended the session: \(reason)"
         case .serverRefused(let message):
             return "Server refused: \(message)"
+        case .lineTaken(_, let isWarning):
+            return isWarning ? "Subscription in use elsewhere, not started" : "Subscription has no stream left"
         }
     }
 
@@ -136,6 +141,8 @@ enum PlayerError: Error, Equatable, Sendable {
             return reason
         case .serverRefused(let message):
             return message
+        case .lineTaken(let line, _):
+            return line.message
         }
     }
 
@@ -150,7 +157,7 @@ enum PlayerError: Error, Equatable, Sendable {
     /// Whether the user should be offered a retry option
     var isRetryable: Bool {
         switch self {
-        case .loadFailed, .networkError, .unknown:
+        case .loadFailed, .networkError, .unknown, .lineTaken:
             return true
         case .invalidURL, .codecUnsupported, .serverTerminated, .serverRefused:
             return false
