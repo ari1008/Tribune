@@ -12,7 +12,7 @@ from html import escape
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import serveurs
-from menage import Coffre, Veilleur
+from menage import LECTURE_SEULE, ROBOT, Coffre, Veilleur
 from serveurs import Panne
 
 STYLE = """
@@ -134,26 +134,38 @@ class Site:
         if state.get("dernier"):
             block += f'<p class="doux">Dernière vérification : {quand(state["dernier"])}</p>'
         block += "".join(f'<p class="alerte" role="alert">{e(m)}</p>' for m in state.get("messages") or [])
+        if not c.get("tautulli"):
+            block += '<p class="alerte">Tautulli n\'est pas relié. Sans lui, je ne sais pas ce que la famille a regardé, donc rien n\'est effacé.</p>'
+        if state.get("lecture_seule"):
+            block += f'<p class="alerte" role="alert">{e(LECTURE_SEULE)}.</p>'
         out.append(f"<section>{block}</section>")
 
         missing = [(k, v) for k, v in collections.items() if not v["trouvee"] and k not in state["rien_a_garder"]]
         rows = [f'<li><span>{e(v["titre"])}</span><span class="doux">' + (f'{pluriel(v["nombre"], "titre")} à garder' if v["trouvee"] else "Pas de collection") + "</span></li>" for v in collections.values()]
-        block = f'<h2>À ne jamais effacer</h2><p class="doux">Dans Plex, mets un film ou une série dans une collection nommée «&nbsp;{e(options["collection"])}&nbsp;». Fais-le dans chaque bibliothèque.</p><ul>{"".join(rows)}</ul>'
+        block = f'<h2>À ne jamais effacer</h2><p class="doux">Dans Plex, mets un film ou une série dans une collection nommée «&nbsp;{e(options["collection"])}&nbsp;». Fais-le dans chaque bibliothèque. Une playlist Plex du même nom marche aussi, si c\'est le propriétaire du NAS qui la crée.</p><ul>{"".join(rows)}</ul>'
+        playlist = state.get("playlist")
+        if playlist and playlist["trouvee"]:
+            block += f'<p class="doux">Playlist : {pluriel(playlist["nombre"], "vidéo")} à garder</p>'
+        elif playlist:
+            block += '<p class="alerte">La playlist a disparu, donc rien n\'est effacé.</p>' + bouton("/playlist", "Je n'utilise plus la playlist")
         for key, value in missing:
             block += f'<p class="alerte">{e(value["titre"])} : collection absente, donc rien n\'y sera effacé.</p>' + bouton("/rien", f"Je n'ai rien à garder dans {value['titre']}", section=key)
         out.append(f"<section>{block}</section>")
 
         def rows_of(kinds):
             rows = []
-            for w in sorted((w for w in waiting if w["genre"] in kinds), key=lambda w: w["depuis"]):
+            for w in sorted((w for w in waiting if w["genre"] in kinds and not w.get("pas_fini")), key=lambda w: w["depuis"]):
                 start = max(w["depuis"], c.get("active_depuis") or 0)
                 when = f"à partir du {quand(start + options['delai'] * 86400, False)}" if on else "quand tu l'allumeras"
                 rows.append((w["nom"], w["taille"], when))
             return rows
-        files, total = rows_of(("movie", "episode")), sum(w["taille"] for w in waiting)
+        files, total = rows_of(("movie", "episode")), sum(w["taille"] for w in waiting if not w.get("pas_fini"))
         out.append(f'<section><h2>Bientôt effacés du NAS ({len(files)})</h2>' + (f'<p class="doux">{taille(total)} à gagner</p>' if files else "") + liste(par_serie(files), "Rien pour l'instant.") + "</section>")
         asked = rows_of(("demande",))
         out.append(f"<section><h2>Demandes bientôt retirées ({len(asked)})</h2>" + (liste(par_serie(asked), "Aucune pour l'instant.") if c.get("seerr") else '<p class="doux">Seerr n\'est pas relié.</p>') + "</section>")
+        robots = sum(k["raison"] == ROBOT for k in kept)
+        if robots:
+            out.append(f'<section><h2>Radarr et Sonarr</h2><p>{pluriel(robots, "fichier")} en double {"restent" if robots > 1 else "reste"} sur le NAS, car Radarr ou Sonarr les suit et les retéléchargerait. Si presque toutes les demandes passent par eux, le ménage effacera donc peu de choses.</p></section>')
         out.append(f"<section><details><summary>Gardés, même si le gros serveur les a ({len(kept)})</summary>" + liste(par_serie([(k["nom"], 0, k["raison"]) for k in kept]), "Aucun.") + "</details></section>")
         out.append(f"<section><details><summary>Déjà retirés ({len(state['journal'])})</summary>" + liste(
             par_serie([(j["nom"], j["taille"], quand(j["date"], False) + (", demande" if j["genre"] == "demande" else "")) for j in journal]), "Rien encore.") + "</details></section>")
@@ -172,13 +184,18 @@ class Site:
         out.append(f"<section><h2>1. Plex</h2>{block}</section>")
         if c.get("plex_jeton"):
             out.append(f"<section>{self._serveurs()}</section>")
+        saved = c.get("tautulli") or {}
+        out.append(f"""<section><h2>3. Tautulli</h2><p class="doux">{'Relié.' if saved else "Il dit ce que chaque personne a regardé. Sans lui, rien n'est effacé."}</p>
+<form method="post" action="/tautulli"><label for="tu">Adresse</label><input id="tu" name="url" value="{e(saved.get('url', ''))}" placeholder="http://192.168.1.20:8181" required>
+<label for="tk">Clé d'API (Tautulli, Settings, Web Interface)</label><input id="tk" name="cle" type="password" autocomplete="off" required><button>Relier Tautulli</button></form></section>""")
         saved = c.get("seerr") or {}
-        out.append(f"""<section><h2>3. Seerr</h2><p class="doux">{'Relié.' if saved else 'Pour retirer aussi les demandes. Tu peux passer cette étape.'}</p>
+        out.append(f"""<section><h2>4. Seerr</h2><p class="doux">{'Relié.' if saved else 'Pour retirer aussi les demandes. Tu peux passer cette étape.'}</p>
 <form method="post" action="/seerr"><label for="su">Adresse</label><input id="su" name="url" value="{e(saved.get('url', ''))}" placeholder="http://192.168.1.20:5055" required>
 <label for="sk">Clé d'API (Seerr, Paramètres, Général)</label><input id="sk" name="cle" type="password" autocomplete="off" required><button>Relier Seerr</button></form></section>""")
         check = lambda key: " checked" if options[key] else ""
-        out.append(f"""<section><h2>4. Règles</h2><form method="post" action="/options">
+        out.append(f"""<section><h2>5. Règles</h2><form method="post" action="/options">
 <label for="d">Jours d'attente avant d'effacer (3 à 60)</label><input id="d" name="delai" type="number" min="3" max="60" value="{e(options['delai'])}" required>
+<label for="v">Jours à garder un titre après l'avoir regardé (1 à 365)</label><input id="v" name="apres_vu" type="number" min="1" max="365" value="{e(options['apres_vu'])}" required>
 <label for="n">Fichiers effacés par nuit, au plus (1 à 200)</label><input id="n" name="max_par_nuit" type="number" min="1" max="200" value="{e(options['max_par_nuit'])}" required>
 <label for="h">Heure du passage (0 à 23)</label><input id="h" name="heure" type="number" min="0" max="23" value="{e(options['heure'])}" required>
 <label for="k">Collection à ne jamais effacer</label><input id="k" name="collection" value="{e(options['collection'])}" maxlength="80" required>
@@ -212,13 +229,13 @@ class Site:
         """A new server starts over: turned off, with nothing waiting."""
         with self.coffre.lock:
             self.coffre.config.update(changes, actif=False)
-            self.coffre.etat.update(attente={}, gardes=[], collections={}, rien_a_garder=[])
+            self.coffre.etat.update(attente={}, gardes=[], collections={}, rien_a_garder=[], playlist=None, lecture_seule=False)
             self.coffre.sauver()
 
     def agir(self, path, form):
         """Does what a button asks, and returns the page to show next."""
         c = self.coffre.config
-        if path in ("/plex/fini", "/nas", "/gros", "/emby", "/seerr", "/options") and self.veilleur.en_cours:
+        if path in ("/plex/fini", "/nas", "/gros", "/emby", "/seerr", "/tautulli", "/options") and self.veilleur.en_cours:
             raise Panne("une vérification est en cours, réessaie dans un moment")
         if path == "/allumer":
             if not self.pret():
@@ -240,6 +257,11 @@ class Site:
                 known = self.coffre.etat["collections"].get(key)
                 if known and not known["trouvee"] and key not in self.coffre.etat["rien_a_garder"]:
                     self.coffre.etat["rien_a_garder"].append(key)
+                    self.coffre.sauver()
+        elif path == "/playlist":
+            with self.coffre.lock:
+                if not (self.coffre.etat.get("playlist") or {"trouvee": True})["trouvee"]:
+                    self.coffre.etat["playlist"] = None
                     self.coffre.sauver()
         elif path == "/plex/code":
             self.pin = serveurs.plex_code(c["client"])
@@ -265,6 +287,17 @@ class Site:
         elif path == "/emby":
             self.changer_serveurs(gros=serveurs.emby_connexion(c["client"], form.get("url", ""), form.get("nom", ""), form.get("mot", "")))
             return "/reglages"
+        elif path == "/tautulli":
+            saved = {"url": form.get("url", "").strip().rstrip("/"), "cle": form.get("cle", "").strip()}
+            if not saved["url"].startswith(("http://", "https://")):
+                raise Panne("écris l'adresse de Tautulli en entier, avec http://")
+            if not c.get("nas"):
+                raise Panne("choisis d'abord le NAS")
+            serveurs.Tautulli(saved).verifier(c["nas"])
+            with self.coffre.lock:
+                c["tautulli"] = saved
+                self.coffre.sauver()
+            return "/reglages"
         elif path == "/seerr":
             saved = {"url": form.get("url", "").strip().rstrip("/"), "cle": form.get("cle", "").strip()}
             if not saved["url"].startswith(("http://", "https://")):
@@ -282,7 +315,7 @@ class Site:
         return "/"
 
     def _options(self, form):
-        limits = {"delai": (3, 60), "max_par_nuit": (1, 200), "heure": (0, 23)}
+        limits = {"delai": (3, 60), "apres_vu": (1, 365), "max_par_nuit": (1, 200), "heure": (0, 23)}
         try:
             new = {key: int(form.get(key, "")) for key in limits}
         except ValueError:
@@ -293,7 +326,7 @@ class Site:
         with self.coffre.lock:
             options = self.coffre.config["options"]
             if name != options["collection"]:
-                self.coffre.etat.update(collections={}, rien_a_garder=[])
+                self.coffre.etat.update(collections={}, rien_a_garder=[], playlist=None)
             options.update(new, collection=name, qualite="qualite" in form, langue="langue" in form)
             self.coffre.sauver()
 
@@ -358,7 +391,7 @@ def gestionnaire(site):
             except (Panne, KeyError, TypeError, ValueError) as error:
                 text = str(error) if isinstance(error, Panne) else "réponse inattendue"
                 note = f'<p class="alerte" role="alert">Ça n\'a pas marché : {e(text)}.</p>'
-                self._montrer(site.accueil(note) if path in ("/allumer", "/arreter", "/verifier", "/rien") else site.reglages(note), 400)
+                self._montrer(site.accueil(note) if path in ("/allumer", "/arreter", "/verifier", "/rien", "/playlist") else site.reglages(note), 400)
 
     return Page
 

@@ -13,11 +13,11 @@ from http.server import ThreadingHTTPServer
 sys.path[:0] = [os.path.dirname(os.path.abspath(__file__)), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
 import page
 import serveurs
-from faux import FauxEmby, FauxPlex, FauxPlexTV, FauxSeerr, demande, film, serie
+from faux import FauxEmby, FauxPlex, FauxPlexTV, FauxSeerr, FauxTautulli, demande, film, serie
 from menage import JOUR, Coffre, Passage, Veilleur
 from serveurs import Panne
 
-T0 = time.time()
+T0 = int(time.time())
 VRAIE_ADRESSE = serveurs.adresse_publique
 
 
@@ -30,15 +30,16 @@ class Monde(unittest.TestCase):
         items = gros if gros is not None else [film("90", "Dune", "1"), film("91", "Ailleurs", "3")]
         self.gros = FauxEmby(items) if emby else FauxPlex("gros", items, False)
         self.seerr = FauxSeerr(demandes)
+        self.tautulli = FauxTautulli("nas", T0)
         self.tv = FauxPlexTV([self.nas.resource("1.1.1.1")] + ([] if emby else [self.gros.resource("8.8.8.8")]))
-        for server in (self.nas, self.gros, self.seerr, self.tv):
+        for server in (self.nas, self.gros, self.seerr, self.tautulli, self.tv):
             self.addCleanup(server.fermer)
         self.addCleanup(self.dossier.cleanup)
         serveurs.PLEX_TV, serveurs.adresse_publique = self.tv.url, lambda host: {"8.8.8.8"}
         self.coffre = Coffre(self.dossier.name)
         c = self.coffre.config
         c.update(plex_jeton="compte", nas="nas", gros={"genre": "plex", "id": "gros", "nom": "gros"}, actif=True, active_depuis=T0,
-                 seerr={"url": self.seerr.url, "cle": "k"})
+                 seerr={"url": self.seerr.url, "cle": "k"}, tautulli={"url": self.tautulli.url, "cle": "t"})
         if emby:
             c["gros"] = serveurs.emby_connexion(c["client"], self.gros.url, "moi", "bon")
         self.coffre.etat["rien_a_garder"] = ["1", "2"]
@@ -136,7 +137,6 @@ class Garder(Monde):
     def test_sous_titres(self): self.garde("sous-titres", {"audio": ("eng",), "subs": ("fre",)}, {"audio": ("eng",)})
     def test_duree(self): self.garde("durée", {"minutes": 150})
     def test_edition(self): self.garde("édition", {"edition": "Director's Cut"})
-    def test_vu_recemment(self): self.garde("regardé", {"seen": T0 + 5 * JOUR})
     def test_fichier_absent_du_disque(self): self.garde("vient de changer", {"exists": False})
     def test_trop_petit(self): self.garde("ne se lit pas", None, {"size": 1000})
     def test_ids_contradictoires(self): self.garde("pas d'accord", {"ids": {"tmdb": "1", "imdb": "tt1"}}, {"ids": {"tmdb": "1", "imdb": "tt2"}})
@@ -171,6 +171,90 @@ class Garder(Monde):
         self.nuit(7)
         self.rien_efface()
         self.assertIn("ne se lit pas", self.raisons()["Dune"])
+
+
+class Regarder(Monde):
+    """The family's viewing, and the person's own table: a double for 8 days, finished 35 days ago, may go."""
+
+    def vu(self, *plays, jours=(0, 1, 8), **nas):
+        self.monter([film("10", "Dune", "1", **nas)])
+        self.tautulli.vues["10"] = [(T0 + int(day * JOUR), status) for day, status in plays]
+        self.nuits(*jours)
+        return len(self.nas.supprimes())
+
+    def test_jamais_regarde(self):
+        self.assertEqual(self.vu(), 0)
+        self.assertIn("jamais regardé", self.raisons()["Dune"])
+
+    def test_commence_jamais_fini(self):
+        self.assertEqual(self.vu((-300, 0.75)), 0)
+        self.assertIn("jamais terminé", self.raisons()["Dune"])
+
+    def test_termine_hier(self): self.assertEqual(self.vu((7, 1)), 0)
+    def test_termine_il_y_a_20_jours(self): self.assertEqual(self.vu((-12, 1)), 0)
+    def test_termine_il_y_a_35_jours(self): self.assertEqual(self.vu((-27, 1)), 1)
+    def test_quelqu_un_d_autre_vient_de_le_commencer(self): self.assertEqual(self.vu((-100, 1), (5, 0.25)), 0)
+
+    def test_marques_du_proprietaire(self):
+        self.assertEqual(self.vu(seen=T0 - 50 * JOUR, views=1), 1)
+        self.assertEqual(self.vu(seen=T0, views=1), 0)
+        self.assertEqual(self.vu(seen=T0 - 50 * JOUR), 0)
+
+    def test_l_attente_du_doublon_court_pendant_les_30_jours(self):
+        self.assertEqual(self.vu((0, 1), jours=(0, 1, 29)), 0)
+        self.assertIn("gardé jusqu'au", self.raisons()["Dune"])
+        self.nuit(30)
+        self.assertEqual(len(self.nas.supprimes()), 1)
+
+    def test_regarde_juste_avant_l_effacement(self):
+        self.monter()
+        self.nuits(0, 1)
+        passage = Passage(self.coffre, T0 + 7 * JOUR)
+        lisible = passage.lisible
+        def pendant(*args):
+            self.tautulli.vues["10"] = [(T0 + 7 * JOUR, 0.25)]
+            return lisible(*args)
+        passage.lisible = pendant
+        passage.lancer()
+        self.rien_efface()
+
+    def test_information_manquante(self):
+        self.monter()
+        del self.coffre.config["tautulli"]
+        self.nuits(0, 1, 7)
+        self.rien_efface()
+        self.monter()
+        self.tautulli.sections["1"] = 0
+        self.nuits(0, 1, 7)
+        self.rien_efface()
+        for change in ({"garde": 0}, {"ident": "un autre"}):
+            with self.subTest(change):
+                self.monter()
+                self.nuits(0, 1)
+                vars(self.tautulli).update(change)
+                with self.assertRaises(Panne):
+                    self.nuit(7)
+                self.rien_efface()
+
+
+class Playlist(Monde):
+    def test_protege_puis_disparait(self):
+        self.monter([film("10", "Dune", "1"), film("12", "Autre", "4")], [film("90", "Dune", "1"), film("92", "Autre", "4")])
+        self.nas.playlists = {"ne pas Supprimer": ["10"]}
+        self.nuits(0, 1, 7)
+        self.assertEqual(self.nas.supprimes(), ["/library/metadata/12"])
+        self.nas.playlists = {}
+        self.nuits(8, 9, 20)
+        self.assertEqual(len(self.nas.supprimes()), 1)
+        self.assertIn("disparu", self.raisons()["Dune"])
+
+    def test_illisible(self):
+        self.monter()
+        self.nuits(0, 1)
+        self.nas.muet = {"/playlists"}
+        with self.assertRaises(Panne):
+            self.nuit(7)
+        self.rien_efface()
 
 
 class Collection(Monde):
@@ -217,7 +301,7 @@ class Collection(Monde):
 
 class Pannes(Monde):
     def test_un_serveur_ne_repond_pas(self):
-        for name in ("gros", "nas", "seerr", "tv"):
+        for name in ("gros", "nas", "seerr", "tautulli", "tv"):
             with self.subTest(name):
                 self.monter()
                 self.nuits(0, 1, 2)
@@ -236,6 +320,21 @@ class Pannes(Monde):
         self.nas.permis, self.nas.menteur = 1, True
         self.assertIn("encore là", self.nuit(8)[0])
         self.assertEqual(self.coffre.etat["journal"], [])
+
+    def test_dossier_en_lecture_seule(self):
+        self.monter(demandes=[demande(1, "1")])
+        self.nas.lecture_seule = True
+        self.nuits(0, 1, 7)
+        self.assertIn("10", self.nas.items)
+        self.assertEqual((self.coffre.etat["journal"], self.seerr.supprimes()), ([], []))
+        text = page.Site(self.coffre, Veilleur(self.coffre), "motdepasse").accueil()
+        self.assertIn("lecture seule", text)
+        self.nas.lecture_seule = False
+        self.nuit(8)
+        self.assertNotIn("10", self.nas.items)
+        self.nas.items["12"], self.gros.items["92"] = film("12", "Autre", "4"), film("92", "Autre", "4")
+        self.nuit(9)
+        self.assertFalse(self.coffre.etat["lecture_seule"])
 
     def test_le_nas_vu_deux_fois(self):
         self.monter()
@@ -347,6 +446,9 @@ class Page(Monde):
         self.assertEqual(self.appeler("POST", "/gros", id="nas")[0], 400)
         self.assertEqual(self.appeler("POST", "/nas", id="nas")[0], 303)
         self.assertEqual(self.appeler("POST", "/gros", id="gros")[0], 303)
+        self.assertIn("Tautulli n'est pas relié", self.appeler("GET", "/")[1])
+        self.assertEqual(self.appeler("POST", "/tautulli", url=self.tautulli.url, cle="mauvaise")[0], 400)
+        self.assertEqual(self.appeler("POST", "/tautulli", url=self.tautulli.url, cle="t")[0], 303)
         self.assertEqual(self.appeler("POST", "/seerr", url=self.seerr.url, cle="mauvaise")[0], 400)
         self.assertEqual(self.appeler("POST", "/seerr", url=self.seerr.url, cle="k")[0], 303)
         self.veilleur.passer()
@@ -358,7 +460,7 @@ class Page(Monde):
         self.assertIn("Dune", self.appeler("GET", "/")[1])
         self.assertEqual(self.appeler("POST", "/allumer")[0], 303)
         self.assertIn("Allumé", self.appeler("GET", "/")[1])
-        self.assertEqual(self.appeler("POST", "/options", delai="1", max_par_nuit="5", heure="4", collection="x")[0], 400)
+        self.assertEqual(self.appeler("POST", "/options", delai="1", apres_vu="30", max_par_nuit="5", heure="4", collection="x")[0], 400)
         self.assertNotIn('value="k"', self.appeler("GET", "/reglages")[1])
         self.appeler("POST", "/arreter")
         self.assertFalse(self.coffre.config["actif"])

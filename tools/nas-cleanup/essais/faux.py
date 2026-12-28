@@ -66,6 +66,7 @@ class FauxPlex(Faux):
         super().__init__()
         self.ident, self.items, self.owned = ident, {i["key"]: i for i in items}, owned
         self.collections, self.lecture, self.permis, self.illisibles, self.menteur = {}, [], 1, set(), False
+        self.playlists, self.lecture_seule = {}, False
 
     def resource(self, ip):
         return {"clientIdentifier": self.ident, "name": self.ident, "provides": "server", "owned": self.owned, "accessToken": "t-" + self.ident,
@@ -80,7 +81,7 @@ class FauxPlex(Faux):
         if full:
             part |= {"exists": i.get("exists", True), "accessible": True, "Stream": [{"streamType": 2, "languageCode": a} for a in i["audio"]] + [{"streamType": 3, "languageCode": a} for a in i["subs"]]}
         m |= {"duration": i["s"] * 1000, "Media": [{"duration": i["s"] * 1000, "width": i["w"], "height": i["h"], "Part": [part]}]}
-        for ours, theirs in (("edition", "editionTitle"), ("seen", "lastViewedAt"), ("show", "grandparentRatingKey"), ("showtitle", "grandparentTitle"),
+        for ours, theirs in (("edition", "editionTitle"), ("seen", "lastViewedAt"), ("views", "viewCount"), ("show", "grandparentRatingKey"), ("showtitle", "grandparentTitle"),
                              ("season", "parentIndex"), ("number", "index"), ("seasonkey", "parentRatingKey")):
             if ours in i:
                 m[theirs] = i[ours]
@@ -96,6 +97,10 @@ class FauxPlex(Faux):
             return 200, {"MediaContainer": {"allowMediaDeletion": self.permis}}
         if path == "/library/sections":
             return 200, {"MediaContainer": {"Directory": [{"key": "1", "type": "movie", "title": "Films"}, {"key": "2", "type": "show", "title": "Séries"}]}}
+        if path == "/playlists":
+            return box([{"ratingKey": f"p{n}", "title": t, "leafCount": len(keys)} for n, (t, keys) in enumerate(self.playlists.items())])
+        if m := re.fullmatch(r"/playlists/p(\d)/items", path):
+            return box([{"ratingKey": k} for k in list(self.playlists.values())[int(m[1])]])
         if path == "/status/sessions":
             return box([{"ratingKey": k} for k in self.lecture])
         if m := re.fullmatch(r"/library/sections/(\d)/all", path):
@@ -113,6 +118,8 @@ class FauxPlex(Faux):
             if method == "DELETE":
                 if not self.permis:
                     return 403, {}
+                if self.lecture_seule:
+                    return 400, {}
                 if not self.menteur:
                     del self.items[m[1]]
                 return 200, {}
@@ -166,6 +173,29 @@ class FauxEmby(Faux):
         if m := re.fullmatch(r"/Users/u/Items/(\w+)", path):
             return (200, self.row(self.items[m[1]])) if m[1] in self.items else (404, {})
         return (206, VIDEO[:65536]) if path.startswith("/Videos/") else (404, {})
+
+
+class FauxTautulli(Faux):
+    """`vues` is {rating key: [(when it stopped, watched_status)]}; a key it doesn't name was finished long ago."""
+
+    def __init__(self, serveur, debut):
+        super().__init__()
+        self.ident, self.debut, self.vues, self.garde, self.sections = serveur, debut, {}, 1, {"1": 1, "2": 1}
+
+    def repondre(self, method, path, q, body, headers):
+        if headers.get("X-Api-Key") != "t":
+            return 401, {"response": {"result": "error", "message": "Invalid apikey", "data": {}}}
+        if q["cmd"] == "get_server_info":
+            return 200, {"response": {"result": "success", "data": {"pms_identifier": self.ident}}}
+        if q["cmd"] == "get_users_table":
+            rows = [{"user_id": 1, "friendly_name": "Maman", "keep_history": self.garde}]
+        elif q["cmd"] == "get_libraries_table":
+            rows = [{"section_id": int(k), "keep_history": v} for k, v in self.sections.items()]
+        else:
+            rows = [{"rating_key": int(q["rating_key"]), "date": when - 9, "stopped": when, "watched_status": status}
+                    for when, status in self.vues.get(q["rating_key"], [(self.debut - 40 * 86400, 1)])]
+        start = int(q["start"])
+        return 200, {"response": {"result": "success", "data": {"recordsFiltered": len(rows), "data": rows[start:start + int(q["length"])]}}}
 
 
 class FauxSeerr(Faux):

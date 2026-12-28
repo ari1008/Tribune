@@ -10,12 +10,14 @@ import uuid
 from datetime import date, datetime, timedelta
 
 from regles import est_video, manque, meme_episode, meme_titre, normalise
-from serveurs import Emby, Introuvable, NasPlex, Panne, Plex, Seerr, adresse_publique, plex_serveurs
+from serveurs import Emby, Introuvable, LectureSeule, NasPlex, Panne, Plex, Seerr, Tautulli, plex_serveurs
 
 JOUR = 86400
-DEFAUTS = {"delai": 7, "max_par_nuit": 20, "qualite": True, "langue": True, "collection": "Ne pas supprimer", "heure": 4}
-VU_RECEMMENT = 7 * JOUR
+DEFAUTS = {"delai": 7, "apres_vu": 30, "max_par_nuit": 20, "qualite": True, "langue": True, "collection": "Ne pas supprimer", "heure": 4}
 NUITS_MINIMUM = 3
+ROBOT = "suivi par Radarr ou Sonarr, qui le retéléchargerait"
+LECTURE_SEULE = ("Plex n'a pas pu effacer un fichier : le dossier des films est sans doute en lecture seule pour lui. "
+                 "Dans le fichier Docker, la ligne des films de Plex ne doit pas finir par « :ro », et Plex doit avoir le droit d'écrire dans ce dossier")
 
 
 class Coffre:
@@ -93,6 +95,7 @@ class Passage:
         if self.gros.id == self.nas.id or self.nas.adresse_box in addresses:
             raise Panne("le gros serveur et le NAS sont au même endroit")
         self.seerr = Seerr(config["seerr"]) if config.get("seerr") else None
+        self.tautulli = Tautulli(config["tautulli"]) if config.get("tautulli") else None
 
     def lire_nas(self):
         self.sections = self.nas.sections()
@@ -112,6 +115,19 @@ class Passage:
     def lire_collections(self):
         """What must stay, by library. `None` for a library that hasn't said, whose files all stay."""
         self.proteges = {s["cle"]: self._collection(s) for s in self.sections}
+        self.liste = self._playlist()
+
+    def _playlist(self):
+        """What the playlist keeps. It is optional, but once seen, its absence is a mistake: `None`, and all stays."""
+        kept = self.nas.playlist(normalise, self.options["collection"])
+        with self.coffre.lock:
+            if kept is not None:
+                self.etat["playlist"] = {"nombre": len(kept), "trouvee": True}
+                return kept
+            if self.etat.get("playlist"):
+                self.etat["playlist"]["trouvee"] = False
+                return None
+            return set()
 
     def _collection(self, section):
         name, known = self.options["collection"], self.etat["collections"]
@@ -130,7 +146,9 @@ class Passage:
         kept = self.proteges.get(item["section"])
         if kept is None:
             return f"la collection « {self.options['collection']} » manque dans cette bibliothèque"
-        if kept & {item["cle"], item["serie"], item["saison_cle"]}:
+        if self.liste is None:
+            return f"la playlist « {self.options['collection']} » a disparu"
+        if (kept | self.liste) & {item["cle"], item["serie"], item["saison_cle"]}:
             return f"dans « {self.options['collection']} »"
         return None
 
@@ -201,12 +219,10 @@ class Passage:
         if item["type"] == "movie" and item["edition"]:
             return f"édition spéciale ({item['edition']})", None
         if self.suivi_par_un_robot(item):
-            return "suivi par Radarr ou Sonarr, qui le retéléchargerait", None
+            return ROBOT, None
         mine = self.nas.fiche(item["cle"])
         if mine["fichiers"] != item["fichiers"] or not all(p["present"] for v in mine["versions"] for p in v["parts"]):
             return "le fichier du NAS vient de changer", mine
-        if self.maintenant - mine["vu_le"] < VU_RECEMMENT:
-            return "regardé ces 7 derniers jours", mine
         reasons = []
         for other in candidates:
             try:
@@ -219,6 +235,22 @@ class Passage:
                     return None, mine
                 reasons.append(why or "la copie du gros serveur ne se lit pas")
         return (reasons[0] if reasons else "la copie du gros serveur a disparu"), mine
+
+    def pas_fini(self, item, mine):
+        """Why a title still has to be watched, or was too lately. By anyone in the family; unknown keeps it."""
+        if not self.tautulli:
+            return "Tautulli n'est pas relié, impossible de savoir qui l'a vu"
+        if item["section"] not in self.suivies:
+            return "Tautulli ne garde pas l'historique de cette bibliothèque"
+        plays = self.tautulli.lectures(item["cle"])
+        # The owner can also mark a title watched without playing it.
+        ended = [when for when, whole in plays if whole] + ([mine["vu_le"]] if mine["vues"] and mine["vu_le"] else [])
+        if not ended:
+            return "commencé, jamais terminé" if plays or mine["vu_le"] else "jamais regardé"
+        free = max([when for when, _ in plays] + [mine["vu_le"]]) + self.options["apres_vu"] * JOUR
+        if self.maintenant < free:
+            return f"regardé il y a moins de {self.options['apres_vu']} jours, gardé jusqu'au {date.fromtimestamp(free):%d/%m/%Y}"
+        return None
 
     def suivi_par_un_robot(self, item):
         ids = item["ids"] if item["type"] == "movie" else self.series[item["serie"]]["ids"]
@@ -242,6 +274,9 @@ class Passage:
         """Adds tonight to a title's wait. A title that isn't found one night starts again."""
         old = self.avant.get(key)
         nights = old["nuits"] + (old["derniere"] != self.jour) if old else 1
+        # What Plex once refused to delete goes last, so it never holds back the rest.
+        if old and old.get("refus"):
+            entry |= {"refus": True}
         return entry | {"depuis": old["depuis"] if old else self.maintenant, "nuits": nights, "derniere": self.jour}
 
     def echeance(self, entry):
@@ -257,6 +292,9 @@ class Passage:
         if self.seerr:
             self.seerr.verifier()
             self.demandes = self.seerr.demandes()
+        if self.tautulli:
+            self.tautulli.verifier(self.nas.id)
+            self.suivies = self.tautulli.suivies()
         self.lire_nas()
         self.lire_collections()
         self.lire_gros()
@@ -275,9 +313,17 @@ class Passage:
                 continue
             size = sum(s or 0 for _, s in mine["fichiers"])
             waiting[key] = self.compter(key, {"nom": nom(item), "taille": size, "genre": item["type"]})
+            # The double's wait runs while the family finishes watching.
+            unseen = self.pas_fini(item, mine)
+            if unseen:
+                waiting[key]["pas_fini"] = True
+                kept.append({"nom": nom(item), "raison": unseen})
+                continue
             work.append((key, item, candidates))
         self.effaces, errors = set(), []
-        due = sorted((w for w in work if self.mur(waiting[w[0]])), key=lambda w: waiting[w[0]]["depuis"])
+        if work and not any(e.get("refus") for e in waiting.values()):
+            self.etat["lecture_seule"] = False
+        due = sorted((w for w in work if self.mur(waiting[w[0]])), key=lambda w: (waiting[w[0]].get("refus", False), waiting[w[0]]["depuis"]))
         self._noter(waiting | asked, kept)
         if due and not self.nas.suppression_permise():
             errors.append("Plex n'autorise pas la suppression : coche « Autoriser la suppression de médias » dans ses réglages, page Bibliothèque")
@@ -288,6 +334,9 @@ class Passage:
                 break
             try:
                 reason = self.effacer(item, candidates)
+            except LectureSeule:
+                self.etat["lecture_seule"] = waiting[key]["refus"] = True
+                continue
             except Panne as error:
                 # One failure may be the disk or the network: the rest waits for tomorrow.
                 errors.append(f"{nom(item)} : {error}")
@@ -308,7 +357,9 @@ class Passage:
         """Checks everything once more on the spot, then deletes. Returns why it stays, or None once gone."""
         section = next(s for s in self.sections if s["cle"] == item["section"])
         self.proteges[section["cle"]] = self._collection(section)
-        reason, _ = self.verdict(item, candidates, False)
+        self.liste = self._playlist()
+        reason, mine = self.verdict(item, candidates, False)
+        reason = reason or self.pas_fini(item, mine)
         if reason:
             return reason
         if item["cle"] in self.nas.en_lecture():

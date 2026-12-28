@@ -18,6 +18,10 @@ class Panne(Exception):
     """Something can't be read. Whatever was going to be deleted isn't."""
 
 
+class LectureSeule(Panne):
+    """Plex couldn't delete the file itself."""
+
+
 class Introuvable(Panne):
     """The server answered that the item doesn't exist."""
 
@@ -231,7 +235,7 @@ class Plex:
                 "saison_cle": str(m.get("parentRatingKey") or "") or None if episode else None,
                 "serie_titre": m.get("grandparentTitle"), "saison": m.get("parentIndex") if episode else None,
                 "numero": m.get("index") if episode else None, "edition": m.get("editionTitle"),
-                "vu_le": m.get("lastViewedAt") or 0, "section": section["cle"] if section else str(m.get("librarySectionID") or ""),
+                "vu_le": m.get("lastViewedAt") or 0, "vues": m.get("viewCount") or 0, "section": section["cle"] if section else str(m.get("librarySectionID") or ""),
                 "fichiers": [[p.get("file"), p.get("size")] for media in m.get("Media") or [] for p in media.get("Part") or []]}
 
     @staticmethod
@@ -277,15 +281,21 @@ class NasPlex(Plex):
     def collection(self, section, normalise, nom):
         """The keys kept by the collection of that name in a library, or None when it has none."""
         rows = self._tout(f"/library/sections/{section['cle']}/collections")
+        return self._contenu(rows, "/library/collections/{}/children", "childCount", normalise, nom)
+
+    def playlist(self, normalise, nom):
+        """The keys kept by the owner's playlist of that name, or None. Plex shows nobody else's playlists."""
+        return self._contenu(self._tout("/playlists", playlistType="video"), "/playlists/{}/items", "leafCount", normalise, nom)
+
+    def _contenu(self, rows, path, count, normalise, nom):
         kept = [r for r in rows if normalise(r.get("title") or "") == normalise(nom)]
         if not kept:
             return None
         keys = set()
         for row in kept:
-            children = self._tout(f"/library/collections/{row['ratingKey']}/children")
-            announced = row.get("childCount")
-            if announced is not None and len(children) < int(announced):
-                raise Panne(f"la collection « {nom} » n'a pas pu être lue en entier")
+            children = self._tout(path.format(row["ratingKey"]))
+            if row.get(count) is not None and len(children) < int(row[count]):
+                raise Panne(f"« {nom} » n'a pas pu être lu en entier")
             keys |= {str(c["ratingKey"]) for c in children}
         return keys
 
@@ -300,6 +310,9 @@ class NasPlex(Plex):
         status, _, _ = appel("DELETE", f"{self._base}/library/metadata/{urllib.parse.quote(cle, safe='')}", self._headers, timeout=120)
         if status == 403:
             raise Panne("Plex refuse la suppression : autorise-la dans ses réglages")
+        if status in (400, 500):
+            # What Plex answers when the disk refuses, a read-only folder above all.
+            raise LectureSeule("Plex n'a pas pu effacer le fichier")
         if not 200 <= status < 300:
             raise Panne(f"Plex n'a pas supprimé (erreur {status})")
         try:
@@ -379,6 +392,46 @@ class Emby:
     def extrait(self, item, ver, part, start):
         query = urllib.parse.urlencode({"static": "true", "MediaSourceId": part["cle"] or ""})
         return Plex._octets(f"{self._base}/Videos/{urllib.parse.quote(item['cle'], safe='')}/stream?{query}", self._headers, start)
+
+
+# --- Tautulli: who watched what, for the whole family -------------------------------------------------------------------
+
+class Tautulli:
+    def __init__(self, saved):
+        self._base, self._headers = saved["url"].rstrip("/") + "/api/v2", {"X-Api-Key": saved["cle"]}
+
+    def _get(self, command, **query):
+        answer = lire_json("GET", f"{self._base}?" + urllib.parse.urlencode({"cmd": command} | query), self._headers).get("response") or {}
+        if answer.get("result") != "success":
+            raise Panne("Tautulli refuse de répondre")
+        return answer.get("data")
+
+    def _table(self, command, **query):
+        rows = []
+        while True:
+            page = self._get(command, start=len(rows), length=PAGE, **query)
+            found = page["data"]
+            rows += found
+            if len(rows) >= page["recordsFiltered"]:
+                return rows
+            if not found:
+                raise Panne("l'historique de Tautulli est incomplet")
+
+    def verifier(self, nas):
+        if (self._get("get_server_info") or {}).get("pms_identifier") != nas:
+            raise Panne("Tautulli suit un autre serveur que le NAS")
+
+    def suivies(self):
+        """The libraries whose history is kept for everyone, by key."""
+        for user in self._table("get_users_table"):
+            if int(user["keep_history"]) != 1:
+                raise Panne(f"Tautulli ne garde pas l'historique de {user.get('friendly_name') or 'quelqu’un'}")
+        return {str(s["section_id"]) for s in self._table("get_libraries_table") if int(s["keep_history"]) == 1}
+
+    def lectures(self, cle):
+        """Each time anyone played an item: (when it stopped, whether it was watched to the end)."""
+        rows = self._table("get_history", rating_key=cle, grouping=0, include_activity=0, include_archived=1)
+        return [(int(r.get("stopped") or r["date"]), float(r["watched_status"]) == 1) for r in rows if str(r["rating_key"]) == cle]
 
 
 # --- Seerr ------------------------------------------------------------------------------------------------------------
