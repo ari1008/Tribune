@@ -353,6 +353,16 @@ final class TonightViewController: UIViewController {
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] { [grid] }
 
+    /// Back leads from any row to the bar, which needs its place on top of the page.
+    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
+        super.didUpdateFocus(in: context, with: coordinator)
+        guard presentedViewController == nil, let next = context.nextFocusedView, !next.isDescendant(of: grid),
+              context.previouslyFocusedView?.isDescendant(of: grid) == true else { return }
+        lastFocus = nil
+        grid.setContentOffset(CGPoint(x: 0, y: -Metrics.top), animated: true)
+        NotificationCenter.default.post(name: .contentFocusBelowTopChanged, object: false)
+    }
+
     /// The first row focus can land on: the one of matches is only a line of text while there are none.
     private var topSection: Int { cells.itemIdentifier(for: IndexPath(item: 0, section: 0)) == .note ? 1 : 0 }
 }
