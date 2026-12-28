@@ -111,7 +111,12 @@ struct RivuletApp: App {
         // Shown until the app is left, as on iPhone and iPad.
         AdultLock.shared.isActive = true
         NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in
-            MainActor.assumeIsolated { _ = AdultLock.shared.lockAgain() }
+            MainActor.assumeIsolated {
+                guard AdultLock.shared.lockAgain() else { return }
+                // What it hides may be on an open page, or playing.
+                TitleMemory.shared.forget()
+                TVSidebarView.rootViewController()?.dismiss(animated: false)
+            }
         }
         // After the lock, which decides what is in their lists.
         _ = LiveTVDataStore.shared

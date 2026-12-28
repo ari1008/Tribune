@@ -879,7 +879,7 @@ struct TVSidebarView: View {
         top.present(popup, animated: true)
     }
 
-    private static func rootViewController() -> UIViewController? {
+    static func rootViewController() -> UIViewController? {
         guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
               let window = scene.windows.first(where: { $0.isKeyWindow }) ?? scene.windows.first else { return nil }
         return window.rootViewController
