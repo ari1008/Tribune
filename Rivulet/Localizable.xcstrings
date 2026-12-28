@@ -1,6 +1,16 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ converts this video more slowly than it plays (%@)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ convertit cette vidéo moins vite qu’elle ne se lit (%2$@)."
+          }
+        }
+      }
+    },
     "%@ Account" : {
       "localizations" : {
         "fr" : {
@@ -17,6 +27,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ permet %2$lld lectures à la fois, et toutes sont utilisées. Arrêtez-en une, puis réessayez. Si vous venez de fermer une chaîne, attendez quelques secondes."
+          }
+        }
+      }
+    },
+    "%@ can only be reached through Plex's relay, which is slow." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’est joignable que par le relais de Plex, qui est lent."
+          }
+        }
+      }
+    },
+    "%@ converts this video more slowly than it plays." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ convertit cette vidéo moins vite qu’elle ne se lit."
           }
         }
       }
@@ -371,6 +401,16 @@
         }
       }
     },
+    "%@ is not answering." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne répond pas."
+          }
+        }
+      }
+    },
     "%@ is too slow. Now on %@, from %@." : {
       "localizations" : {
         "fr" : {
@@ -555,6 +595,16 @@
         }
       }
     },
+    "%@ Mbps" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Mbit/s"
+          }
+        }
+      }
+    },
     "%@ paused" : {
       "localizations" : {
         "de" : {
@@ -633,6 +683,16 @@
         }
       }
     },
+    "%@ sends the video in bursts, although the connection is fast enough." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ envoie la vidéo par à-coups, alors que la connexion est assez rapide."
+          }
+        }
+      }
+    },
     "%@ Server" : {
       "localizations" : {
         "fr" : {
@@ -693,6 +753,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ a coupé. Vous regardez maintenant %2$@."
+          }
+        }
+      }
+    },
+    "%@ takes a long time to answer." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ met longtemps à répondre."
           }
         }
       }
@@ -5713,6 +5783,16 @@
         }
       }
     },
+    "Ahead of the picture" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En avance sur l’image"
+          }
+        }
+      }
+    },
     "Airing Today" : {
       "localizations" : {
         "de" : {
@@ -6207,6 +6287,16 @@
         }
       }
     },
+    "Answers in %lld ms" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Répond en %lld ms"
+          }
+        }
+      }
+    },
     "API Key" : {
       "localizations" : {
         "fr" : {
@@ -6333,6 +6423,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "外觀"
+          }
+        }
+      }
+    },
+    "Arriving Now" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reçu en ce moment"
           }
         }
       }
@@ -7959,6 +8059,16 @@
         }
       }
     },
+    "Bitrate of This Video" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Débit de cette vidéo"
+          }
+        }
+      }
+    },
     "Blasphemy" : {
       "localizations" : {
         "de" : {
@@ -8753,6 +8863,16 @@
         }
       }
     },
+    "Cellular" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réseau mobile"
+          }
+        }
+      }
+    },
     "Champions League" : {
       "localizations" : {
         "fr" : {
@@ -9237,6 +9357,26 @@
         }
       }
     },
+    "Check that the server is on and connected to the Internet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez que le serveur est allumé et relié à Internet."
+          }
+        }
+      }
+    },
+    "Check that the server is on, and that this device is on the same network." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez que le serveur est allumé et que cet appareil est sur le même réseau."
+          }
+        }
+      }
+    },
     "Check the connection to your server and try again." : {
       "localizations" : {
         "de" : {
@@ -9287,6 +9427,16 @@
         }
       }
     },
+    "Check the network cables and the router, or choose a lower quality." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez les câbles réseau et la box, ou choisissez une qualité plus basse."
+          }
+        }
+      }
+    },
     "Check the server and sign in." : {
       "localizations" : {
         "de" : {
@@ -9323,6 +9473,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "檢查伺服器並登入。"
+          }
+        }
+      }
+    },
+    "Check the Wi-Fi or the network cable, then test again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérifiez le Wi-Fi ou le câble réseau, puis relancez le test."
           }
         }
       }
@@ -9451,6 +9611,26 @@
         }
       }
     },
+    "Choose a lower quality, or restart the device." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une qualité plus basse, ou redémarrez l’appareil."
+          }
+        }
+      }
+    },
+    "Choose a lower quality. The limit is often the upload speed where the server is." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une qualité plus basse. La limite est souvent le débit d’envoi de la connexion du serveur."
+          }
+        }
+      }
+    },
     "Choose a Server" : {
       "localizations" : {
         "de" : {
@@ -9487,6 +9667,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇伺服器"
+          }
+        }
+      }
+    },
+    "Choose another quality of this channel, or restart the device." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez une autre qualité de cette chaîne, ou redémarrez l’appareil."
           }
         }
       }
@@ -9555,6 +9745,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇照片資料庫中幻燈片的播放方式。"
+          }
+        }
+      }
+    },
+    "Choose Original quality, which needs no conversion, or a lower one." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez la qualité Original, qui ne demande aucune conversion, ou une qualité plus basse."
+          }
+        }
+      }
+    },
+    "Choose Original quality, which needs no conversion, or a lower one. Hardware acceleration on the server helps too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez la qualité Original, qui ne demande aucune conversion, ou une qualité plus basse. L’accélération matérielle du serveur aide aussi."
           }
         }
       }
@@ -17486,6 +17696,16 @@
         }
       }
     },
+    "Ethernet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Câble réseau"
+          }
+        }
+      }
+    },
     "Every day" : {
       "localizations" : {
         "de" : {
@@ -17676,6 +17896,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "來自你伺服器的所有列恢復為原始順序。收藏和播放列表將被關閉。"
+          }
+        }
+      }
+    },
+    "Everything is fine right now." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout va bien en ce moment."
           }
         }
       }
@@ -22024,6 +22254,16 @@
         }
       }
     },
+    "In progress" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En cours"
+          }
+        }
+      }
+    },
     "In Seerr, open Settings > General. The key acts as the server's owner." : {
       "localizations" : {
         "fr" : {
@@ -25467,6 +25707,16 @@
         }
       }
     },
+    "Move closer to the router, use a network cable, or choose a lower quality." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rapprochez-vous de la box, branchez un câble réseau, ou choisissez une qualité plus basse."
+          }
+        }
+      }
+    },
     "Move Down" : {
       "localizations" : {
         "de" : {
@@ -26081,6 +26331,16 @@
         }
       }
     },
+    "Network" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réseau"
+          }
+        }
+      }
+    },
     "Network connection was lost" : {
       "localizations" : {
         "de" : {
@@ -26597,6 +26857,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未偵測到輔助使用功能。"
+          }
+        }
+      }
+    },
+    "No answer" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de réponse"
           }
         }
       }
@@ -31246,6 +31516,16 @@
         }
       }
     },
+    "Play the film or channel that stutters, and run the test from the player." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancez le film ou la chaîne qui rame, puis faites le test depuis le lecteur."
+          }
+        }
+      }
+    },
     "Play Version" : {
       "localizations" : {
         "de" : {
@@ -32887,6 +33167,16 @@
         }
       }
     },
+    "Press Select to test the network, the server and what is playing." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez pour tester le réseau, le serveur et la lecture en cours."
+          }
+        }
+      }
+    },
     "Press Up" : {
       "localizations" : {
         "de" : {
@@ -34075,6 +34365,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "最近"
+          }
+        }
+      }
+    },
+    "Recent Pauses" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Coupures récentes"
           }
         }
       }
@@ -37777,6 +38077,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "執行輸入測試"
+          }
+        }
+      }
+    },
+    "Run the test again while the picture stutters." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relancez le test pendant que l’image rame."
           }
         }
       }
@@ -42978,6 +43288,16 @@
         }
       }
     },
+    "Skipped Pictures per Second" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Images sautées par seconde"
+          }
+        }
+      }
+    },
     "Skips frightening or intense scenes. Needs a filter list: set Filter List URL below." : {
       "localizations" : {
         "de" : {
@@ -45311,6 +45631,16 @@
         }
       }
     },
+    "Switch to Wi-Fi, or choose a lower quality." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Passez en Wi-Fi, ou choisissez une qualité plus basse."
+          }
+        }
+      }
+    },
     "Switch When a Channel Stops" : {
       "localizations" : {
         "fr" : {
@@ -45447,6 +45777,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tennis"
+          }
+        }
+      }
+    },
+    "Test Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Relancer le test"
+          }
+        }
+      }
+    },
+    "Testing… This takes a few seconds." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Test en cours… Cela prend quelques secondes."
+          }
+        }
+      }
+    },
+    "Tests the network and your servers, then says in one sentence what slows playback down and what to do about it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teste le réseau et vos serveurs, puis dit en une phrase ce qui ralentit la lecture et quoi faire."
           }
         }
       }
@@ -46165,6 +46525,26 @@
         }
       }
     },
+    "The channel arrives with gaps." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La chaîne arrive par à-coups."
+          }
+        }
+      }
+    },
+    "The channel arrives with gaps: %lld pauses in the last few minutes." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La chaîne arrive par à-coups : %lld coupures ces dernières minutes."
+          }
+        }
+      }
+    },
     "The channel didn't send this program. Press Play to try again." : {
       "localizations" : {
         "fr" : {
@@ -46175,12 +46555,52 @@
         }
       }
     },
+    "The channel has stopped sending pictures." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La chaîne n’envoie plus d’images."
+          }
+        }
+      }
+    },
+    "The channel is not opened a second time: the test reads the stream already playing." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La chaîne n’est pas ouverte une deuxième fois : le test regarde le flux déjà en cours."
+          }
+        }
+      }
+    },
     "The code must have 4 to 8 digits." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le code doit avoir 4 à 8 chiffres."
+          }
+        }
+      }
+    },
+    "The connection to %@ is too slow for HD: %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion à %1$@ est trop lente pour la HD : %2$@."
+          }
+        }
+      }
+    },
+    "The connection to %@ is too slow for this video: %@, and it takes %@ to play well." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion à %1$@ est trop lente pour cette vidéo : %2$@, alors qu’il en faut %3$@."
           }
         }
       }
@@ -46693,6 +47113,16 @@
         }
       }
     },
+    "The mobile connection is too slow for this video: %@, and it takes %@ to play well." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion mobile est trop lente pour cette vidéo : %1$@, alors qu’il en faut %2$@."
+          }
+        }
+      }
+    },
     "The name of a Dispatcharr channel profile, to show only its channels. Leave it empty for every channel." : {
       "localizations" : {
         "de" : {
@@ -46749,6 +47179,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le nom avec lequel cette personne se connectera."
+          }
+        }
+      }
+    },
+    "The network and the servers are doing well." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le réseau et les serveurs vont bien."
           }
         }
       }
@@ -47493,6 +47933,16 @@
         }
       }
     },
+    "The server is probably busy. Let it finish its other tasks, or restart it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur est sans doute occupé. Laissez-le finir ses autres tâches, ou redémarrez-le."
+          }
+        }
+      }
+    },
     "The server no longer has this conversion" : {
       "localizations" : {
         "de" : {
@@ -48183,6 +48633,26 @@
         }
       }
     },
+    "The Wi-Fi is too slow for this video: %@, and it takes %@ to play well." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Wi-Fi est trop lent pour cette vidéo : %1$@, alors qu’il en faut %2$@."
+          }
+        }
+      }
+    },
+    "The Wi-Fi is weak here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le Wi-Fi est faible ici."
+          }
+        }
+      }
+    },
     "There are no seasons left to request." : {
       "localizations" : {
         "fr" : {
@@ -48219,6 +48689,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Il n’y a rien dans cette liste pour le moment."
+          }
+        }
+      }
+    },
+    "There is nothing to test yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il n’y a encore rien à tester."
           }
         }
       }
@@ -48507,6 +48987,16 @@
         }
       }
     },
+    "This device is not connected to any network." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil n’est connecté à aucun réseau."
+          }
+        }
+      }
+    },
     "This Device Only" : {
       "localizations" : {
         "de" : {
@@ -48537,6 +49027,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "僅此裝置"
+          }
+        }
+      }
+    },
+    "This device struggles to show the video." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil a du mal à afficher la vidéo."
           }
         }
       }
@@ -48831,6 +49331,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這可能需要片刻"
+          }
+        }
+      }
+    },
+    "This most likely comes from the provider. Choose another quality of this channel, or another channel." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela vient très probablement du fournisseur. Choisissez une autre qualité de cette chaîne, ou une autre chaîne."
           }
         }
       }
@@ -51180,6 +51690,26 @@
         }
       }
     },
+    "Try another channel. If it is fine, the problem is this channel. If not, it is the Internet connection or the provider." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayez une autre chaîne. Si elle marche bien, le souci vient de cette chaîne. Sinon, c’est la connexion Internet ou le fournisseur."
+          }
+        }
+      }
+    },
+    "Try on Wi-Fi. If nothing changes, choose another quality of this channel." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essayez en Wi-Fi. Si rien ne change, choisissez une autre qualité de cette chaîne."
+          }
+        }
+      }
+    },
     "Tune failed: %@" : {
       "localizations" : {
         "de" : {
@@ -51256,6 +51786,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先開啟另一台伺服器，或登出 Plex。"
+          }
+        }
+      }
+    },
+    "Turn on Remote Access in the server's settings, or choose a lower quality." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez l’accès à distance dans les réglages du serveur, ou choisissez une qualité plus basse."
           }
         }
       }
@@ -53052,6 +53592,16 @@
         }
       }
     },
+    "Video Conversion" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conversion vidéo"
+          }
+        }
+      }
+    },
     "Video only (audio dropped)" : {
       "localizations" : {
         "de" : {
@@ -54591,6 +55141,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "À qui sont les chaînes favorites et les listes affichées. Ajoutez des personnes dans Rivulet sur iPhone ou iPad."
+          }
+        }
+      }
+    },
+    "Why Is It Stuttering?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pourquoi ça rame ?"
+          }
+        }
+      }
+    },
+    "Wi-Fi" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wi-Fi"
           }
         }
       }
