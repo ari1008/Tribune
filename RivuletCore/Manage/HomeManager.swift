@@ -4,7 +4,7 @@
 import Foundation
 import Observation
 
-/// The Manage page of whoever runs the Emby server: who is watching, the requests to answer, and what each user may do.
+/// The Manage page of whoever runs an Emby server: who is watching, the requests to answer, and what each user may do.
 @Observable @MainActor
 final class HomeManager {
     /// A request someone else made, and what it asks for.
@@ -26,15 +26,17 @@ final class HomeManager {
     @ObservationIgnored private let admin: EmbyAdmin
     @ObservationIgnored private let seerr: SeerrSession
     var serverName: String { admin.serverName }
+    var serverID: String { admin.id }
 
     init(admin: EmbyAdmin, seerr: SeerrSession) {
         self.admin = admin
         self.seerr = seerr
     }
 
-    /// Nil when `EmbyAdmin.signedIn` is.
-    convenience init?() {
-        guard let admin = EmbyAdmin.signedIn else { return nil }
+    /// For the server with this provider id, or the first one administered here. Nil when there is none.
+    convenience init?(server: String? = nil) {
+        let admins = EmbyAdmin.signedIn
+        guard let admin = server.map({ id in admins.first { $0.id == id } }) ?? admins.first else { return nil }
         self.init(admin: admin, seerr: .shared)
     }
 
@@ -44,7 +46,7 @@ final class HomeManager {
         return EmbySession.failureMessage(for: error)
     }
 
-    static var isOffered: Bool { EmbyAdmin.signedIn != nil }
+    static var isOffered: Bool { !EmbyAdmin.signedIn.isEmpty }
 
     func load() async {
         async let requests: Void = loadRequests()

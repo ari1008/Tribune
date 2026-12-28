@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-/// Account > Manage, for the administrator of the Emby server: who is watching, the requests to answer, the users.
+/// Account > Manage, for the administrator of an Emby server: who is watching, the requests to answer, the users.
 struct IOSManageView: View {
     @State private var manager: HomeManager?
     @State private var isAdding = false
@@ -15,13 +15,19 @@ struct IOSManageView: View {
         // Someone else can come back to the app with this page still open.
         if HomeManager.isOffered {
             Form {
+                let admins = EmbyAdmin.signedIn
+                if admins.count > 1 {
+                    Picker("Server", selection: Binding(get: { manager?.serverID ?? "" }, set: { manager = HomeManager(server: $0) })) {
+                        ForEach(admins) { Text(verbatim: $0.serverName).tag($0.id) }
+                    }
+                }
                 if let manager, manager.hasLoaded { sections(manager) }
             }
             .overlay { if manager?.hasLoaded != true { ProgressView() } }
             .navigationTitle("Manage")
             .navigationBarTitleDisplayMode(.inline)
             .refreshable { await manager?.load() }
-            .task {
+            .task(id: manager?.serverID) {
                 if manager == nil { manager = HomeManager() }
                 await manager?.load()
                 while !Task.isCancelled {

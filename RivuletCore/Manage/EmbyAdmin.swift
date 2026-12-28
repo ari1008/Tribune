@@ -67,18 +67,24 @@ nonisolated struct ManagedSession: Identifiable, Equatable, Sendable {
     let isPaused: Bool
 }
 
-/// What only an administrator of the signed-in Emby server may ask it. The server checks every call itself.
-struct EmbyAdmin {
+/// What only an administrator of a signed-in Emby server may ask it. The server checks every call itself.
+struct EmbyAdmin: Identifiable {
     let client: EmbyClient
     let userID: String
     let serverName: String
+    /// The server's provider id.
+    var id = ""
 
-    /// Nil unless the first person is here, and their Emby user is an administrator.
-    @MainActor static var signedIn: EmbyAdmin? {
-        guard ViewerStore.shared.isManager, !PlexUserProfileManager.shared.isRestrictedProfile,
-              let account = EmbySession.account, account.policy.isAdministrator,
-              let token = CredentialRegistry.shared.token(for: .server(providerID: account.providerID)) else { return nil }
-        return EmbyAdmin(client: EmbyClient(baseURL: account.serverURL, token: token), userID: account.userID, serverName: account.serverName)
+    /// One per server whose user is an administrator there, and none unless the first person is here. Each talks to its
+    /// own server only, with that server's token.
+    @MainActor static var signedIn: [EmbyAdmin] {
+        guard ViewerStore.shared.isManager, !PlexUserProfileManager.shared.isRestrictedProfile else { return [] }
+        return EmbySession.accounts.filter(\.policy.isAdministrator).compactMap { account in
+            CredentialRegistry.shared.token(for: .server(providerID: account.providerID)).map {
+                EmbyAdmin(client: EmbyClient(baseURL: account.serverURL, token: $0), userID: account.userID,
+                          serverName: account.serverName, id: account.providerID)
+            }
+        }
     }
 
     func users() async throws -> [ManagedUser] {

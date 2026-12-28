@@ -3,7 +3,7 @@
 
 import UIKit
 
-/// Settings > Manage, for the administrator of the Emby server: who is watching, the requests to answer, the users.
+/// Settings > Manage, for the administrator of an Emby server: who is watching, the requests to answer, the users.
 extension SettingsContent {
     private static var manager: HomeManager?
     private static var openedUserID: String?
@@ -30,7 +30,7 @@ extension SettingsContent {
             // Selectable, not .info: focus needs somewhere to be until the page is loaded.
             return [SettingsRowItem(id: "manageLoading", title: "Loading…", kind: .action(destructive: false, handler: { _ in }))]
         }
-        var rows = [SettingsRowItem]()
+        var rows = manageServerRow(manager)
         if let failure = manager.failure { rows.append(SettingsRowItem(id: "manageFailure", verbatim: failure, kind: .info(value: { "" }))) }
         rows.append(.header("Watching Now"))
         rows += manager.sessions.map { session in
@@ -54,6 +54,19 @@ extension SettingsContent {
         rows.append(SettingsRowItem(id: "manageAddUser", title: "Add User", kind: .navigationAction(
             .manageAddUser, value: nil, prepare: { addSourceDraft = AddSourceDraft() })))
         return rows
+    }
+
+    /// Which server the page is about, when more than one is administered from here.
+    private static func manageServerRow(_ manager: HomeManager) -> [SettingsRowItem] {
+        let admins = EmbyAdmin.signedIn
+        guard admins.count > 1, let index = admins.firstIndex(where: { $0.id == manager.serverID }) else { return [] }
+        return [SettingsRowItem(id: "manageServer", title: "Server", kind: .selectable(
+            isSelected: { false }, value: { manager.serverName }, handler: { vc in
+                Self.manager = HomeManager(server: admins[(index + 1) % admins.count].id)
+                let page = vc as? SettingsPageViewController
+                page?.reloadRows()
+                loadManager { page?.reloadRows() }
+            }))]
     }
 
     private static func pendingRow(_ pending: HomeManager.Pending) -> SettingsRowItem {
