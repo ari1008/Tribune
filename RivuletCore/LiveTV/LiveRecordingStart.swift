@@ -113,7 +113,6 @@ final class LiveStartQuestion: Identifiable {
     private var continuation: CheckedContinuation<Bool, Never>?
     private var answer: Bool?
 
-
     /// Yes starts from the beginning of `recording`.
     init(recording: LiveTVScheduledRecording) {
         title = String(localized: "Recording in Progress")
@@ -131,12 +130,20 @@ final class LiveStartQuestion: Identifiable {
         no = String(localized: "Cancel")
     }
 
-    /// Yes watches `channel` even if that stops someone else's.
-    init(cuttingOthersOn sourceName: String, watching channel: UnifiedChannel) {
-        title = String(localized: "The Line Is Taken")
-        message = String(localized: "\(sourceName) is already playing on another device, and that is all it allows. Starting \(channel.name) may stop it there.")
+    /// Yes starts even if that stops someone else's screen.
+    init(cutting line: BusyLine) {
+        title = line.title
+        message = line.message
         yes = String(localized: "Watch Anyway")
         no = String(localized: "Cancel")
+    }
+
+    /// The source refused. Yes tries again.
+    init(refusedBy line: BusyLine) {
+        title = line.title
+        message = line.message
+        yes = String(localized: "Try Again")
+        no = String(localized: "Close")
     }
 
     /// Shown in place of the picture after a no to Watch Anyway.

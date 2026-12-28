@@ -65,13 +65,20 @@ actor XMLTVParser {
         /// Each playlist channel's guide candidates (tvg-id, tvg-name, name), as `guideIds` takes.
         let candidates: [String: [String]]
         let notBefore: Date
+        /// Playlist channels whose past can be replayed, and how far back to keep it.
+        var replayedSince: [String: Date] = [:]
 
+        /// From when on a guide channel's programmes are kept; nil for one the playlist does not have.
         /// Built once the `<channel>` list is read; XMLTV puts every channel before any programme.
-        func keeps(channels: [String: ParsedXMLTVChannel]) -> @Sendable (String) -> Bool {
+        func start(channels: [String: ParsedXMLTVChannel]) -> @Sendable (String) -> Date? {
             let matcher = GuideMatcher(channels: channels)
-            let matched = Set(candidates.values.lazy.flatMap(matcher.guideIds(for:)))
-            let names = Set(candidates.values.joined().map { $0.lowercased() })
-            return { matched.contains($0) || names.contains($0.lowercased()) }
+            var matched: [String: Date] = [:], named: [String: Date] = [:]
+            for (channelId, names) in candidates {
+                let start = replayedSince[channelId] ?? notBefore
+                for id in matcher.guideIds(for: names) { matched[id] = min(matched[id] ?? start, start) }
+                for name in names { named[name.lowercased(), default: start] = min(named[name.lowercased()] ?? start, start) }
+            }
+            return { [matched, named] id in [matched[id], named[id.lowercased()]].compactMap(\.self).min() }
         }
     }
 
@@ -179,7 +186,7 @@ private nonisolated final class XMLTVInternalParser: NSObject, XMLParserDelegate
     private var programs: [String: [XMLTVParser.ParsedProgram]] = [:]
     private var packed: [String: PackedProgrammes] = [:]
     private let filter: XMLTVParser.GuideFilter?
-    private var keeps: ((String) -> Bool)?
+    private var start: ((String) -> Date?)?
 
     init(filter: XMLTVParser.GuideFilter?) {
         self.filter = filter
@@ -405,14 +412,17 @@ private nonisolated final class XMLTVInternalParser: NSObject, XMLParserDelegate
     }
 
     private func isWanted(_ channelId: String) -> Bool {
-        if let filter, let stop = currentProgramStop, stop < filter.notBefore { return false }
-        return channelWanted(channelId)
+        guard filter != nil else { return true }
+        guard let start = keptSince(channelId) else { return false }
+        return currentProgramStop.map { $0 >= start } ?? true
     }
 
-    private func channelWanted(_ channelId: String) -> Bool {
-        guard let filter else { return true }
-        if keeps == nil { keeps = filter.keeps(channels: channels) }
-        return keeps?(channelId) ?? true
+    private func channelWanted(_ channelId: String) -> Bool { filter == nil || keptSince(channelId) != nil }
+
+    private func keptSince(_ channelId: String) -> Date? {
+        guard let filter else { return nil }
+        if start == nil { start = filter.start(channels: channels) }
+        return start?(channelId)
     }
 
     func parser(_ parser: XMLParser, parseErrorOccurred parseError: Error) {

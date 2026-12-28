@@ -17,6 +17,9 @@ struct IOSPlayerDetailsPane: View {
         NavigationStack {
             TimelineView(.periodic(from: Self.clockStart, by: 1)) { _ in
                 List {
+                    Section {
+                        NavigationLink { IOSStutterTestView() } label: { Label("Why Is It Stuttering?", systemImage: "stethoscope") }
+                    }
                     ForEach(sections, id: \.title) { section in
                         Section(section.title) {
                             ForEach(Array(section.rows.enumerated()), id: \.offset) { _, row in

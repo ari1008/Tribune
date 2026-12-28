@@ -759,6 +759,8 @@ final class PlayerDetailsPaneView: UIView {
 
     private let media: [Section]
     private let statsProvider: (() -> AetherAdvancedStats?)?
+    /// The box's first column when set: Select opens the "Why Is It Stuttering?" test.
+    private let onStutterTest: (() -> Void)?
     private let scrollView = UIScrollView()
     private var columns: [DetailsColumnView] = []
     private var shownSections: [Section] = []
@@ -767,9 +769,10 @@ final class PlayerDetailsPaneView: UIView {
     private var focusedColumn = 0
     private var tick: Timer?
 
-    init(media: [Section], statsProvider: (() -> AetherAdvancedStats?)?) {
+    init(media: [Section], statsProvider: (() -> AetherAdvancedStats?)?, onStutterTest: (() -> Void)? = nil) {
         self.media = media
         self.statsProvider = statsProvider
+        self.onStutterTest = onStutterTest
         super.init(frame: .zero)
         let glass = makePaneGlass(cornerRadius: Metrics.radius)
         scrollView.isScrollEnabled = false
@@ -865,6 +868,17 @@ final class PlayerDetailsPaneView: UIView {
             y += height
         }
 
+        if let onStutterTest {
+            let header = PlayerInfoSheetStyle.sectionLabel(StutterReport.title)
+            let hint = PlayerInfoSheetStyle.bodyLabel(
+                String(localized: "Press Select to test the network, the server and what is playing."), secondary: false)
+            hint.numberOfLines = 0
+            place(header, height: height(of: header))
+            y += Metrics.headerGap
+            place(hint, height: height(of: hint))
+            column.onSelect = onStutterTest
+            closeColumn()
+        }
         for section in shownSections {
             let isStats = !media.contains(section)
             let header = PlayerInfoSheetStyle.sectionLabel(section.title)
@@ -940,6 +954,18 @@ private final class DetailsColumnView: UIView {
     let content = UIView()
     private let plate = UIView()
     var onFocus: (() -> Void)?
+    /// Set on a column that does something; Select is ignored on the others.
+    var onSelect: (() -> Void)? {
+        didSet {
+            guard onSelect != nil, oldValue == nil else { return }
+            let tap = UITapGestureRecognizer(target: self, action: #selector(selected))
+            tap.allowedPressTypes = [NSNumber(value: UIPress.PressType.select.rawValue)]
+            addGestureRecognizer(tap)
+            accessibilityTraits.insert(.button)
+        }
+    }
+
+    @objc private func selected() { onSelect?() }
 
     override init(frame: CGRect) {
         super.init(frame: frame)

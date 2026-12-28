@@ -21,6 +21,15 @@ final class SubscriptionLine {
 
     init(settling: Duration = .seconds(1)) { self.settling = settling }
 
+    /// When this device last let go of it. A panel can go on counting that stream for a while.
+    var freedAt: Date?
+    private static let counted: TimeInterval = 45
+
+    /// Whether a stream the panel counts can be this device's own.
+    func mayBeOurs(at now: Date = Date()) -> Bool {
+        isTaken || freedAt.map { now.timeIntervalSince($0) < Self.counted } ?? false
+    }
+
     var isTaken: Bool { !users.allObjects.isEmpty }
 
     /// Returns once the stream can be opened.
@@ -32,6 +41,7 @@ final class SubscriptionLine {
     func release(_ user: AnyObject) {
         guard users.contains(user) else { return }
         users.remove(user)
+        freedAt = Date()
         if !isTaken { freed() }
     }
 }

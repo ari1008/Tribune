@@ -922,6 +922,10 @@ enum SettingsDescriptorStore {
             description: "Asks you to press a few buttons and records what your remote sent, for Rivulet's diagnostics. Nothing about what you watch is included."
         ),
 
+        "stutterTest": SettingDescriptor(
+            icon: "speedometer",
+            description: "Tests the network and your servers, then says in one sentence what slows playback down and what to do about it."
+        ),
         "sendDiagnostics": SettingDescriptor(
             icon: "stethoscope",
             description: "Sends a snapshot of Rivulet's setup and recent logs, and gives you a code to quote in a report. No titles, servers, addresses or passwords."

@@ -725,7 +725,7 @@ class LiveTVDataStore: ObservableObject {
 
     /// How many streams a source's subscription allows at a time; nil when it does not say.
     func streamLimit(ofSource id: String) async -> Int? { await providers[id]?.streamLimit() }
-    func streamsInUse(ofSource id: String) async -> (open: Int, limit: Int)? { await providers[id]?.streamsInUse() }
+    func streamsInUse(ofSource id: String) async -> StreamsInUse? { await providers[id]?.streamsInUse() }
 
     /// Installs the source that follows a signed-in server (Plex DVR, another
     /// kind's Live TV) in place of any of `type`, or just removes them. Never saved.
@@ -2002,6 +2002,20 @@ class LiveTVDataStore: ObservableObject {
         return (epg[channel.id] ?? [])
             .filter { $0.endTime <= now && !$0.id.contains(":placeholder:") && archive.covers($0.startTime, now: now) }
             .sorted { $0.startTime > $1.startTime }
+    }
+
+    /// All `channel` can play again, what is on now included, oldest first. The guide on screen adds what its source leaves out.
+    func replayablePrograms(on channel: UnifiedChannel, now: Date = Date()) async throws -> [UnifiedProgram] {
+        guard let archive = channel.archive else { return [] }
+        let since = now.addingTimeInterval(-TimeInterval(archive.days) * 86_400)
+        let onScreen = (epg[channel.id] ?? []).filter { $0.startTime < now && $0.isRealProgramme }
+        do {
+            let listed = try await (providers[channel.sourceId] as? IPTVProvider)?.pastPrograms(on: channel, since: since, now: now) ?? []
+            return GuideBlend.blending(listed, with: onScreen, on: channel)
+        } catch {
+            guard onScreen.isEmpty else { return onScreen }
+            throw error
+        }
     }
 
     // MARK: - DVR

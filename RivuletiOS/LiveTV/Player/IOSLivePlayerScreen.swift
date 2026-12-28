@@ -12,6 +12,7 @@ struct IOSLivePlayerScreen: View {
     @State private var captionStyle = CaptionAppearance.current()
     @State private var showsChannels = false
     @State private var showsVariants = false
+    @State private var showsStutterTest = false
     @State private var recordingDraft: IOSRecordingDraft?
     @State private var info: LiveProgrammeSelection?
     @State private var sheetCount = 0
@@ -89,6 +90,10 @@ struct IOSLivePlayerScreen: View {
             IOSLiveQualityPicker(variants: session.copies, current: session.channel) { session.switchChannel(to: $0) }
                 .coversPlayer($sheetCount)
         }
+        .sheet(isPresented: $showsStutterTest) {
+            IOSStutterTestSheet()
+                .coversPlayer($sheetCount)
+        }
         .sheet(item: $info) { selection in
             IOSLiveProgrammeSheet(selection: selection, onWatch: nil)
                 .coversPlayer($sheetCount)
@@ -148,6 +153,7 @@ struct IOSLivePlayerScreen: View {
     }
 
     private var failure: IOSPlayerFailure? {
+        if let line = session.busyLine { return IOSPlayerFailure(line) }
         if let notice = session.notice { return IOSPlayerFailure(message: notice, canRetry: true) }
         guard case .failed(let message) = player.state else { return nil }
         return IOSPlayerFailure(message: message, canRetry: player.canRetry)
@@ -211,13 +217,16 @@ struct IOSLivePlayerScreen: View {
             quality: session.copies.count > 1 ? ChannelVariants.label(for: session.channel).title : nil,
             showChannels: { showsChannels = true },
             showQuality: { showsVariants = true },
+            programmeID: programme?.id,
             showInfo: programme.map { programme in { showInfo(programme) } },
             openMultiview: { controller.openMultiview() },
             pictureInPicture: controller.isPictureInPicturePossible ? { controller.startPictureInPicture() } : nil,
-            toggleMute: { player.setMuted(!player.isMuted) }
+            toggleMute: { player.setMuted(!player.isMuted) },
+            testStutter: { showsStutterTest = true }
         ) {
             glassLabel(systemImage: "ellipsis")
         }
+        .equatable()
     }
 
     @ViewBuilder

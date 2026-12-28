@@ -393,6 +393,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private func startPlayback() {
         loadingSpinner.startAnimating()
         isUserPaused = false
+        StallLog.shared.beginPlay()
 
         // Sticky per-channel subtitle delay (OSD stepper). Re-read per channel:
         // the key is derived from the channel id.
@@ -2115,8 +2116,17 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         source.append(.init(label: String(localized: "Route"), value: route))
         let stats: (() -> AetherAdvancedStats?)? = aetherPlayer.map { player in { player.advancedStats() } }
         let pane = PlayerDetailsPaneView(
-            media: [.init(title: String(localized: "SOURCE"), rows: source)], statsProvider: stats)
+            media: [.init(title: String(localized: "SOURCE"), rows: source)], statsProvider: stats,
+            onStutterTest: { [weak self] in
+                self?.present(StutterTestViewController { self?.stutterSubject }, animated: true)
+            })
         presentPane(content: pane, pill: railView.detailsButton)
+    }
+
+    private var stutterSubject: StutterSubject {
+        .channel(channel) { [weak self] in
+            StutterSubject.Sample(self?.aetherPlayer?.advancedStats(), isWaiting: self?.streamHealth == .waiting)
+        }
     }
 
     private static let timeFormatter: DateFormatter = {
@@ -2509,6 +2519,21 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         if !Task.isCancelled { dismissPlayer() }
     }
 
+    /// Every stream of the source is in use. A copy elsewhere goes on by itself; otherwise the viewer says when to try again.
+    private func endJoin(busy line: BusyLine) async {
+        if await moveToCopy(after: .sourceBusy) { return }
+        guard !Task.isCancelled else { return }
+        loadingSpinner.stopAnimating()
+        let triesAgain = await ask(LiveStartQuestion(refusedBy: line))
+        guard !Task.isCancelled else { return }
+        if triesAgain {
+            failover.reset()
+            join(channel)
+        } else {
+            dismissPlayer()
+        }
+    }
+
     /// Follows the stream for a stall the engine keeps waiting on. Failures it reports go
     /// through the ladder above, which ends in `endJoin`.
     private func watchForOutage() {
@@ -2518,7 +2543,12 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !Task.isCancelled else { return }
-                switch watch.sample(self.streamHealth, position: self.aetherPlayer?.currentTime, at: ProcessInfo.processInfo.systemUptime) {
+                let health = self.streamHealth
+                // A seek waits too, and says nothing of the stream.
+                if health == .playing || (health == .waiting && !self.windowSeeker.isLanding) {
+                    StallLog.shared.note(waiting: health == .waiting)
+                }
+                switch watch.sample(health, position: self.aetherPlayer?.currentTime, at: ProcessInfo.processInfo.systemUptime) {
                 case .steady: self.failover.reset()
                 case .stopped: if await self.moveToCopy(after: .stopped) { return }
                 case .tooSlow: if await self.moveToCopy(after: .tooSlow) { return }
@@ -2560,7 +2590,6 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private static let noStreamNotice = String(localized: "This channel has no stream.")
     private static let unplayableNotice = String(localized: "This channel couldn't be played.")
 
-    private static let tunersBusyNotice = String(localized: "All tuners are busy. Stop another stream and try again.")
     private static let sourceLostNotice = String(localized: "Lost this channel's signal.")
 
     /// A direct source with no free connection refuses in about 3 s, but the
@@ -2573,13 +2602,12 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         busyCheckTask = Task { @MainActor [weak self] in
             try? await Task.sleep(for: .seconds(4))
             guard let self, !Task.isCancelled else { return }
-            let headers = LiveTVClientIdentity.streamHeaders(for: self.channel)
-            guard await LiveTunerBusy.sourceIsBusy(url, headers: headers), !Task.isCancelled else { return }
+            guard let line = await LiveTVDataStore.shared.busyLine(refusing: url, of: self.channel), !Task.isCancelled else { return }
             self.streamLoadTask?.cancel()
             self.streamLoadTask = nil
             self.aetherPlayer?.stop()
             self.finishJoinTelemetry { $0.failed(reason: "tuner_busy") }
-            await self.endJoin(notice: Self.tunersBusyNotice, cut: .sourceBusy)
+            await self.endJoin(busy: line)
         }
     }
 
@@ -2611,15 +2639,11 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             guard let freshURL = resolved else { await endJoin(notice: Self.noStreamNotice); return }
             // A raw source that never opened may be out of connections. Every
             // rung below would meet the same refusal, so ask once and stop.
-            // The engine reports a 503 on a live open as the source never
-            // opening; a typed 503 would arrive as rate limiting.
-            let kind = (failure as? PlayerError)?.engineKind
-            if channel.sourceType != .plex,
-               kind == EngineFailureKind.liveSourceUnavailable || kind == EngineFailureKind.sourceRateLimited,
-               await LiveTunerBusy.sourceIsBusy(freshURL, headers: LiveTVClientIdentity.streamHeaders(for: channel)) {
-                if !Task.isCancelled { await endJoin(notice: Self.tunersBusyNotice, cut: .sourceBusy) }
+            if stage == 1, let line = await LiveTVDataStore.shared.busyLine(refusing: freshURL, of: channel) {
+                if !Task.isCancelled { await endJoin(busy: line) }
                 return
             }
+            if Task.isCancelled { return }
             startLiveSessionKeepAlive(for: freshURL)
 
             if stage == 1 {

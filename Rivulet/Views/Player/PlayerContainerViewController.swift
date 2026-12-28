@@ -1331,7 +1331,10 @@ class PlayerContainerViewController: UIViewController {
             host.picture = vm.pictureSummary
             let details = PlayerDetailsPaneView(
                 media: PlaybackDetails.mediaSections(metadata: vm.metadata, modes: vm.streamingModeInfo, host: host),
-                statsProvider: statsProvider)
+                statsProvider: statsProvider,
+                onStutterTest: { [weak self, weak vm] in
+                    self?.present(StutterTestViewController { vm?.stutterSubject }, animated: true)
+                })
             return (details, nil)
 
         case .playbackOptions:

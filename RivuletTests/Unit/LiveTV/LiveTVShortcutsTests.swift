@@ -22,8 +22,14 @@ final class LiveTVShortcutsTests: XCTestCase {
     }
 
     func test_sportFollowsTheViewersPage() {
-        let all = LiveTVShortcuts.all(countries: lineup.countries, lists: lists, current: .allChannels)
+        let all = LiveTVShortcuts.all(countries: lineup.countries, lists: lists, current: .allChannels, hasReplay: false)
         XCTAssertEqual(Array(all.prefix(3)), [.page(.mine), .sport, .page(.allChannels)])
+    }
+
+    func test_replayFollowsSport_whereAChannelKeepsItsProgrammes() {
+        let all = LiveTVShortcuts.all(countries: lineup.countries, lists: lists, current: .mine, hasReplay: true)
+        XCTAssertEqual(Array(all.prefix(3)), [.page(.mine), .sport, .replay])
+        XCTAssertFalse(ChannelCatalog(channels: channels, sourceNames: []).hasReplay)
     }
 
     func test_aCountryPageHoldsItsStations_eachOnce() {

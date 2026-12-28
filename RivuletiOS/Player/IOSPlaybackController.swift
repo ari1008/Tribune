@@ -107,10 +107,14 @@ final class IOSPlaybackController: NSObject, ObservableObject {
         session = newSession
         self.surface = surface
         history.begin(kind: Self.historyKind(newSession))
+        StallLog.shared.beginPlay()
         // A Live session's item changes with each programme; only Plex's next item is a new play.
         let itemIsPlay = newSession is IOSPlexPlayback
         newSession.onItemChange = { [weak self] in
-            if itemIsPlay { self?.history.begin(kind: "vod") }
+            if itemIsPlay {
+                self?.history.begin(kind: "vod")
+                StallLog.shared.beginPlay()
+            }
             self?.startNowPlaying()
         }
         observe(newSession.player)
@@ -289,7 +293,10 @@ final class IOSPlaybackController: NSObject, ObservableObject {
         player.$isStalled
             .removeDuplicates()
             .receive(on: DispatchQueue.main)
-            .sink { [weak self] in self?.history.stalled($0) }
+            .sink { [weak self] in
+                self?.history.stalled($0)
+                StallLog.shared.note(waiting: $0)
+            }
             .store(in: &cancellables)
 
         player.$pictureInPictureSource

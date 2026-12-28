@@ -38,6 +38,16 @@ struct IOSPlayerFailure: Equatable {
     let canRetry: Bool
     var title = String(localized: "Couldn't Play")
     var systemImage = "exclamationmark.triangle.fill"
+    /// The button that goes on.
+    var retryTitle = String(localized: "Retry")
+}
+
+extension IOSPlayerFailure {
+    /// `isWarning`: nothing was started yet, and starting may stop what plays elsewhere.
+    init(_ line: BusyLine, isWarning: Bool = false) {
+        self.init(message: line.message, canRetry: true, title: line.title, systemImage: "person.2.wave.2.fill")
+        if isWarning { retryTitle = String(localized: "Watch Anyway") }
+    }
 }
 
 /// Everything the chrome can ask its host to do. Plain closures, so Plex VOD
@@ -756,7 +766,7 @@ struct IOSPlayerChrome<Video: View, Heading: View, Trailing: View, Footer: View>
                 Button("Close", action: actions.close)
                     .buttonStyle(.glass)
                 if failure.canRetry {
-                    Button("Retry", action: actions.retry)
+                    Button(failure.retryTitle, action: actions.retry)
                         .buttonStyle(.appProminent)
                 }
             }
