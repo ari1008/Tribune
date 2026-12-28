@@ -104,6 +104,15 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
         userItems, "SearchTerm" to text, "Recursive" to "true", "IncludeItemTypes" to "Movie,Series,Episode", "Limit" to "60", FIELDS,
     ).items.map(map::title)
 
+    /** Emby finds a title by its numbers, whatever language it is named in. Jellyfin and Silo do not. */
+    override suspend fun matching(title: Title): List<Title> {
+        if (isJellyfin || account.kind == ServerKind.SILO) return super.matching(title)
+        val ids = listOfNotNull(title.ids.tmdb?.let { "tmdb.$it" }, title.ids.imdb?.let { "imdb.$it" }, title.ids.tvdb?.let { "tvdb.$it" }).ifEmpty { return emptyList() }
+        return client.get<ItemsResult>(
+            userItems, "Recursive" to "true", "IncludeItemTypes" to if (title.kind == Kind.SERIES) "Series" else "Movie", "AnyProviderIdEquals" to ids.joinToString(","), "Limit" to "10", FIELDS,
+        ).items.map(map::title).filter { TitleCopies.isSame(it, title) }
+    }
+
     override suspend fun liked(): List<LikedTitle> = client.get<ItemsResult>(
         userItems, "Filters" to "IsFavorite", "Recursive" to "true", "IncludeItemTypes" to "Movie,Series", "Limit" to "200", "Fields" to "ProviderIds",
     ).items.mapNotNull { item -> Ids.of(item.providerIds).imdb?.let { LikedTitle(item.type == "Series", item.name.orEmpty(), it) } }
@@ -211,6 +220,6 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
     }
 
     private companion object {
-        val FIELDS = "Fields" to "ProductionYear,PremiereDate,ChildCount,CommunityRating,OfficialRating,Overview,Genres"
+        val FIELDS = "Fields" to "ProductionYear,PremiereDate,ChildCount,CommunityRating,OfficialRating,Overview,Genres,ProviderIds,SortName,DateCreated,DateLastMediaAdded"
     }
 }

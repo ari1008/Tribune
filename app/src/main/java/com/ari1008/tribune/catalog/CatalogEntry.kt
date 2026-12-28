@@ -8,6 +8,7 @@ import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Library
 import com.ari1008.tribune.data.Picture
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.data.TitleCopies
 import kotlinx.serialization.Serializable
 
 enum class CreditJob {
@@ -43,8 +44,8 @@ data class CatalogEntry(
     val countries: List<String> = emptyList(),
     val ids: Ids = Ids.NONE,
 ) {
-    /** One title kept twice, in two libraries or on two servers, has the same key. */
-    val key: String get() = "${title.kind}|" + (ids.imdb ?: ids.tmdb?.toString() ?: "${SearchRank.normalized(title.name)}|${title.year}")
+    /** One title kept twice, in two libraries or on two servers, has the same key. Never by its name, which two films can share. */
+    val key: String get() = TitleCopies.keys(title.copy(ids = ids)).firstOrNull() ?: title.id
 
     companion object {
         /** Billing beyond this is extras: it would grow the index more than it helps a search. */
@@ -54,7 +55,7 @@ data class CatalogEntry(
 }
 
 /** One page of a library, and how many titles it holds in all. */
-class CatalogPage(val entries: List<CatalogEntry>, val total: Int, /** How many the server sent, some of which may not be films or series. */ val read: Int)
+class CatalogPage(val entries: List<CatalogEntry>, val total: Int, /** How many the server sent, some of which may not be films or series. */ val read: Int, /** What names those too old for the child here. */ val refused: Set<String> = emptySet())
 
 /** A server whose libraries can be read whole. */
 interface CatalogSource {

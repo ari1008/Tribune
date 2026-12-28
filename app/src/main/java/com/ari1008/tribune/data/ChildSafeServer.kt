@@ -19,9 +19,9 @@ import kotlinx.coroutines.sync.withPermit
 
 /**
  * A server as a child sees it: the films and series rated for their age. Every list goes through [kept]. A title with no
- * known rating stays out, and so do music and photos.
+ * known rating stays out, and so do music and photos. What is rated above their age here is told to [refusals].
  */
-class ChildSafeServer(private val inner: MediaServer, private val age: Int) : MediaServer by inner {
+class ChildSafeServer(private val inner: MediaServer, private val age: Int, /** Shared with the child's other servers. */ private val refusals: Refusals = Refusals()) : MediaServer by inner {
     override val parts: List<MediaServer> get() = listOf(this)
     override fun of(id: String): MediaServer = this
     /** The same server user seen by an adult has pages of their own, which must not show here. */
@@ -43,7 +43,7 @@ class ChildSafeServer(private val inner: MediaServer, private val age: Int) : Me
     /** The title, or null when it is not for them. An episode or a season follows its series: a mild episode of one for adults stays out. */
     private suspend fun suited(title: Title): Title? {
         val own = AgeRating.of(title.ageRating)
-        if (own != null && own > age) return null
+        if (own != null && own > age) { refusals.add(title); return null }
         if (title.kind != Kind.EPISODE && title.kind != Kind.SEASON) return title.takeIf { own != null }
         val rating = title.seriesId?.let { rating(it) }?.takeIf { AgeRating.of(it) != null } ?: title.ageRating
         // Kept with it, for a copy on the device to be judged without its server.
@@ -93,12 +93,15 @@ class ChildSafeServer(private val inner: MediaServer, private val age: Int) : Me
     }
 
     override suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage = inner.entries(library, start, limit).let { page ->
-        CatalogPage(page.entries.filter { AgeRating.suits(it.title.ageRating, age) }, page.total, page.read)
+        val tooOld = page.entries.filter { (AgeRating.of(it.title.ageRating) ?: 0) > age }.map { it.title }
+        tooOld.forEach(refusals::add)
+        CatalogPage(page.entries.filter { AgeRating.suits(it.title.ageRating, age) }, page.total, page.read, tooOld.flatMapTo(HashSet()) { TitleCopies.keys(it) })
     }
     override suspend fun sagas() = kept(inner.sagas())
     override suspend fun saga(id: String) = kept(inner.saga(id))
     override suspend fun liked() = emptyList<LikedTitle>()
     override suspend fun search(text: String) = kept(inner.search(text))
+    override suspend fun matching(title: Title) = kept(inner.matching(title))
     override suspend fun favorites() = kept(inner.favorites())
     override suspend fun withPerson(id: String) = kept(inner.withPerson(id))
     override suspend fun similar(id: String) = kept(inner.similar(id))

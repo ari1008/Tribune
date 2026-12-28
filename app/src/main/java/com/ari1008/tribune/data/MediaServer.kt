@@ -26,6 +26,10 @@ interface MediaServer : TitleSource, CatalogSource {
     fun label(of: MediaServer): String = of.account.serverName
     /** The servers that did not answer last time, when others did. */
     val silent: StateFlow<List<String>> get() = NONE_SILENT
+    /** Films or series of this server that carry one of the numbers of [title]. */
+    suspend fun matching(title: Title): List<Title> = search(title.name).filter { TitleCopies.isSame(it, title) }
+    /** Each title a single time, when several servers have it. */
+    fun once(titles: List<Title>): List<Title> = titles.distinctBy { it.id }
     /** The same title on the other servers. */
     suspend fun copies(title: Title): List<TitleCopy> = emptyList()
 

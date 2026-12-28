@@ -109,12 +109,12 @@ class PlexServer(
     /** A row that fails is left out; only a server that does not answer at all is an error. */
     override suspend fun home(): Home = coroutineScope {
         // The server keeps this answer for an address it has already seen, even after something was watched.
-        val resume = async { runCatching { get("hubs/continueWatching", START, "X-Plex-Container-Size" to "24", "_" to "${System.currentTimeMillis()}").let { box -> box.hubs.flatMap { it.items } + box.items }.titles() }.getOrDefault(emptyList()) }
+        val resume = async { runCatching { get("hubs/continueWatching", START, GUIDS, "X-Plex-Container-Size" to "24", "_" to "${System.currentTimeMillis()}").let { box -> box.hubs.flatMap { it.items } + box.items }.titles() }.getOrDefault(emptyList()) }
         val libraries = libraries()
         val rows = libraries.map { library ->
             async {
                 Row(library, runCatching {
-                    get("library/sections/${library.id}/all", "type" to type(library), "sort" to if (library.kind == Kind.SERIES) "episode.addedAt:desc" else "addedAt:desc", START, "X-Plex-Container-Size" to "24").items.titles()
+                    get("library/sections/${library.id}/all", "type" to type(library), "sort" to if (library.kind == Kind.SERIES) "episode.addedAt:desc" else "addedAt:desc", START, GUIDS, "X-Plex-Container-Size" to "24").items.titles()
                 }.getOrDefault(emptyList()))
             }
         }.awaitAll().filter { it.titles.isNotEmpty() }
@@ -128,13 +128,13 @@ class PlexServer(
             "library/sections/${library.id}/all", "type" to type(library), "sort" to when (sort) {
                 Sort.TITLE -> "titleSort"; Sort.ADDED -> "addedAt:desc"; Sort.RELEASED -> "originallyAvailableAt:desc"; Sort.RATING -> "audienceRating:desc"
             },
-            (if (library.kind == Kind.SERIES) "unwatchedLeaves" else "unwatched") to "1".takeIf { unwatchedOnly }, "X-Plex-Container-Start" to "$start", "X-Plex-Container-Size" to "$limit",
+            (if (library.kind == Kind.SERIES) "unwatchedLeaves" else "unwatched") to "1".takeIf { unwatchedOnly }, GUIDS, "X-Plex-Container-Start" to "$start", "X-Plex-Container-Size" to "$limit",
         )
         return TitlePage(box.items.titles(), box.totalSize ?: box.items.size)
     }
 
     override suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage {
-        val box = get("library/sections/${library.id}/all", "type" to type(library), "sort" to "titleSort", "includeGuids" to "1", "X-Plex-Container-Start" to "$start", "X-Plex-Container-Size" to "$limit")
+        val box = get("library/sections/${library.id}/all", "type" to type(library), "sort" to "titleSort", GUIDS, "X-Plex-Container-Start" to "$start", "X-Plex-Container-Size" to "$limit")
         return CatalogPage(box.items.mapNotNull(PlexMapper::entry), box.totalSize ?: box.items.size, box.items.size)
     }
 
@@ -144,13 +144,13 @@ class PlexServer(
     }
 
     override suspend fun sagas(): List<Title> = everywhere { get("library/sections/${it.id}/collections", START, "X-Plex-Container-Size" to "300").items }.titles().sortedBy { it.name.lowercase() }
-    override suspend fun saga(id: String): List<Title> = get("library/collections/$id/children").items.titles()
+    override suspend fun saga(id: String): List<Title> = get("library/collections/$id/children", GUIDS).items.titles()
 
-    private suspend fun likedItems() = everywhere { get("library/sections/${it.id}/all", "type" to type(it), "userRating>>" to "${PlexMapper.LIKED.toInt()}", "sort" to "titleSort", "includeGuids" to "1", START, "X-Plex-Container-Size" to "200").items }
+    private suspend fun likedItems() = everywhere { get("library/sections/${it.id}/all", "type" to type(it), "userRating>>" to "${PlexMapper.LIKED.toInt()}", "sort" to "titleSort", GUIDS, START, "X-Plex-Container-Size" to "200").items }
     override suspend fun favorites(): List<Title> = likedItems().titles()
     override suspend fun liked(): List<LikedTitle> = likedItems().mapNotNull { item -> PlexMapper.ids(item).imdb?.let { LikedTitle(item.type == "show", item.title, it) } }
 
-    override suspend fun search(text: String): List<Title> = get("hubs/search", "query" to text, "limit" to "30").hubs
+    override suspend fun search(text: String): List<Title> = get("hubs/search", "query" to text, "limit" to "30", GUIDS).hubs
         .filter { it.type == "movie" || it.type == "show" || it.type == "episode" }.flatMap { it.items }.titles().distinctBy { it.id }
 
     /** [id] is a filter such as "actor=49", or "actor=" and a name where the server gave no number. */
@@ -160,7 +160,7 @@ class PlexServer(
             if (known.toLongOrNull() != null) known
             else get("hubs/search", "query" to known, "limit" to "10").hubs.filter { it.type == job }.flatMap { it.folders }.firstOrNull { it.tag.equals(known, true) }?.id ?: return@coroutineScope emptyList()
         }
-        listOf("1", "2").map { type -> async { runCatching { get("library/all", "type" to type, job to who).items }.getOrDefault(emptyList()) } }.awaitAll().flatten().titles().sortedByDescending { it.year ?: 0 }
+        listOf("1", "2").map { type -> async { runCatching { get("library/all", "type" to type, job to who, GUIDS).items }.getOrDefault(emptyList()) } }.awaitAll().flatten().titles().sortedByDescending { it.year ?: 0 }
     }
 
     internal suspend fun item(id: String): PlexItem =
@@ -284,6 +284,8 @@ class PlexServer(
 
     private companion object {
         val START = "X-Plex-Container-Start" to "0"
+        /** What the big databases call each title, which a list leaves out unless it is asked. */
+        val GUIDS = "includeGuids" to "1"
         val LIBRARY = "identifier" to "com.plexapp.plugins.library"
         const val SEARCH_EVERY_MS = 20_000L
     }

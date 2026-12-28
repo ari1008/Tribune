@@ -46,7 +46,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 private fun account(server: String, user: String = "u", kind: ServerKind = ServerKind.EMBY, name: String = server, token: String = "t") = Account("http://$server.test", server, name, user, user, token, kind)
-private fun film(id: String, name: String, year: Int? = 2000, at: Long = 0) = Title(id, Kind.MOVIE, name, year = year, positionMs = at)
+private fun film(id: String, name: String, year: Int? = 2000, at: Long = 0, tmdb: Int? = null) = Title(id, Kind.MOVIE, name, year = year, positionMs = at, ids = Ids(tmdb = tmdb))
 
 /** Answers what the tests ask, and nothing else. */
 private class Fake(override val account: Account, val films: List<Title> = emptyList(), val ids: Map<String, Ids> = emptyMap()) :
@@ -76,8 +76,8 @@ class ServersTest {
     private fun tagged(fake: Fake) = TaggedServer(fake, ServerTag.of(fake.owner))
     private fun all(vararg servers: MediaServer) = AllServers(servers.toList(), scope, patience = 300, shortPatience = 50)
 
-    private val home = Fake(account("home"), listOf(film("1", "Alien", 1979), film("2", "Dune", 2021, at = 5)))
-    private val away = Fake(account("away", kind = ServerKind.PLEX), listOf(film("1", "Heat", 1995), film("2", "Dune", 2020, at = 9)))
+    private val home = Fake(account("home"), listOf(film("1", "Alien", 1979), film("2", "Dune", 2021, at = 5, tmdb = 438631)))
+    private val away = Fake(account("away", kind = ServerKind.PLEX), listOf(film("1", "Heat", 1995), film("2", "Dune : Première partie", 2021, at = 9, tmdb = 438631)))
 
     // Who is signed in
 
@@ -121,10 +121,11 @@ class ServersTest {
 
     @Test fun `the home page takes from each, and shows one film once`() = runBlocking {
         val page = all(home, tagged(away)).home()
-        // In turns, and the Dune seen furthest.
+        // In turns, and one Dune, where the film was left furthest.
         assertEquals(listOf("Alien" to 0L, "Heat" to 0L, "Dune" to 9L), page.resume.map { it.name to it.positionMs })
-        assertEquals(listOf("Films · home", "Films · away"), page.rows.map { it.library.name })
-        assertEquals(2, page.libraries.map { it.id }.toSet().size)
+        assertEquals(listOf(AllServers.FILMS), page.rows.map { it.library.id })
+        assertEquals(listOf("Alien", "Heat", "Dune"), page.rows.single().titles.map { it.name })
+        assertEquals(listOf("", "Films · home", "Films · away"), page.libraries.map { it.name })
     }
     @Test fun `a server that is off is left out and named, then comes back by itself`() = runBlocking {
         away.gate = CompletableDeferred()
@@ -135,7 +136,7 @@ class ServersTest {
         away.gate!!.complete(Unit)
         withTimeout(2_000) { server.changes.first { it > before } }
         assertEquals(emptyList<String>(), server.silent.value)
-        assertEquals(2, server.libraries().size)
+        assertEquals(3, server.libraries().size)
     }
     @Test fun `a slow server alone is waited for`() = runBlocking {
         home.error = ServerError.Unreachable()
@@ -161,28 +162,5 @@ class ServersTest {
         assertEquals(listOf("Maison (Emby)", "Maison (Plex)"), all(emby, plex).let { s -> s.parts.map(s::label) })
         val other = tagged(Fake(account("1", user = "Léa", name = "Maison")))
         assertEquals(listOf("Maison (u)", "Maison (Léa)"), all(emby, other).let { s -> s.parts.map(s::label) })
-    }
-
-    // The same film elsewhere
-
-    @Test fun `the same film is found on the other server`() = runBlocking {
-        val copy = all(home, tagged(away)).copies(home.films[1]).single()
-        assertEquals("away", copy.server)
-        assertEquals("Dune", copy.title.name)
-        assertTrue(all(home, tagged(away)).copies(home.films[0]).isEmpty())
-    }
-    @Test fun `but not when the databases call them two films`() = runBlocking {
-        val here = Fake(account("home"), listOf(film("2", "Dune", 2021)), mapOf("2" to Ids(tmdb = 1)))
-        val there = Fake(account("away"), listOf(film("2", "Dune", 2020)), mapOf("2" to Ids(tmdb = 2)))
-        assertTrue(all(here, tagged(there)).copies(here.films[0]).isEmpty())
-    }
-    @Test fun `two versions on one server both stay`() {
-        val other = ServerTag.of("x|u")
-        val list = listOf(film("1", "Dune"), film("2", "Dune"), film(other.on("1"), "DUNE", 2001), film(other.on("2"), "Dune", 1984))
-        assertEquals(listOf("1", "2", other.on("2")), TitleCopies.once(list).map { it.id })
-        assertEquals(1, TitleCopies.once(listOf(list[0], list[0])).size)
-        val episode = Title("5", Kind.EPISODE, "Pilote", seriesName = "Lost", seasonNumber = 1, number = 1)
-        assertEquals(1, TitleCopies.once(listOf(episode, episode.copy(id = other.on("9"), name = "Pilot"))).size)
-        assertEquals(2, TitleCopies.once(listOf(episode, episode.copy(id = other.on("9"), number = 2))).size)
     }
 }

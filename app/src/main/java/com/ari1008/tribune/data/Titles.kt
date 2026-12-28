@@ -49,11 +49,23 @@ data class Title(
     val logo: Picture? = null,
     /** A downloaded song, which has an artist and an album that a title has no place for. */
     val song: Song? = null,
+    /** What TMDB, IMDb and TVDB call it: all that says two servers have the same one. */
+    val ids: Ids = Ids.NONE,
+    val stamps: Stamps = Stamps.NONE,
 ) {
     /** The name a card shows: the series', for an episode. */
     val headline get() = if (kind == Kind.EPISODE) seriesName ?: name else name
     val progress: Float get() = if (runtimeMs > 0) (positionMs.toFloat() / runtimeMs).coerceIn(0f, 1f) else 0f
     val remainingMs get() = (runtimeMs - positionMs).coerceAtLeast(0)
+}
+
+/** What places a title among those of another server. The moments are in milliseconds, 0 when the server does not say. */
+@Serializable
+data class Stamps(val added: Long = 0, val seen: Long = 0, /** A day, "2021-09-15". */ val released: String? = null, /** The name without its article. */ val sorted: String? = null) {
+    companion object {
+        val NONE = Stamps()
+        fun moment(text: String?): Long = text?.let { runCatching { java.time.Instant.parse(it).toEpochMilli() }.getOrNull() } ?: 0
+    }
 }
 
 data class Person(val id: String, val name: String, val role: String?, val picture: Picture?)
@@ -113,12 +125,14 @@ class TitleMapper(private val client: EmbyClient) {
             backdrop = backdrop,
             still = if (kind == Kind.EPISODE) primary ?: backdrop else picture(item.id, "Thumb", item.imageTags?.get("Thumb")) ?: backdrop,
             logo = picture(item.id, "Logo", item.imageTags?.get("Logo")) ?: picture(item.parentLogoItemId, "Logo", item.parentLogoImageTag),
+            ids = Ids.of(item.providerIds),
+            stamps = Stamps(maxOf(Stamps.moment(item.dateCreated), Stamps.moment(item.dateLastMediaAdded)), Stamps.moment(item.userData?.lastPlayedDate), item.premiereDate?.take(10), item.sortName),
         )
     }
 
     /** A title as the whole library is read: light, since there can be tens of thousands. */
     fun entry(item: EmbyItem): CatalogEntry = CatalogEntry(
-        title(item).copy(overview = null, still = null, logo = null),
+        title(item).copy(overview = null, still = null, logo = null, stamps = Stamps.NONE),
         CatalogEntry.capped(item.people.orEmpty().mapNotNull { p ->
             Credit(CreditedPerson(p.id ?: return@mapNotNull null, p.name ?: return@mapNotNull null, picture(p.id, "Primary", p.primaryImageTag)), CreditJob.of(p.type) ?: return@mapNotNull null)
         }),

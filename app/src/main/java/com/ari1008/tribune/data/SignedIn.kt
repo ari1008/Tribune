@@ -13,13 +13,14 @@ val Account.owner get() = "$serverId|$userId"
  * what was downloaded before there could be several is still found. It keeps that place even once signed out.
  */
 @Serializable
-data class SignedIn(val accounts: List<Account> = emptyList(), val plain: String? = null) {
+data class SignedIn(val accounts: List<Account> = emptyList(), val plain: String? = null, /** The server whose copy plays when several have a title. */ val first: String? = null) {
     /** Signing in again to a server takes the place of the old sign-in. */
-    fun with(account: Account) = SignedIn(if (accounts.any { it.owner == account.owner }) accounts.map { if (it.owner == account.owner) account else it } else accounts + account, plain ?: account.owner)
+    fun with(account: Account) = copy(accounts = if (accounts.any { it.owner == account.owner }) accounts.map { if (it.owner == account.owner) account else it } else accounts + account, plain = plain ?: account.owner)
     fun without(owner: String) = copy(accounts = accounts.filter { it.owner != owner })
     /** One that moved, unless it was signed out meanwhile. */
     fun updated(account: Account) = copy(accounts = accounts.map { if (it.owner == account.owner) account else it })
-    /** The servers as one person has them: with their own user where they have one. */
-    fun seenBy(own: List<Account>): List<Account> = accounts.map { home -> own.firstOrNull { it.serverId == home.serverId } ?: home }.distinctBy { it.owner }
+    /** The servers as one person has them, the preferred one first: with their own user where they have one, and only those [given] to a child. */
+    fun seenBy(own: List<Account>, given: Set<String>? = null): List<Account> = accounts.filter { given == null || it.serverId in given }
+        .map { home -> own.firstOrNull { it.serverId == home.serverId } ?: home }.distinctBy { it.owner }.sortedBy { it.serverId != first }
     fun tag(owner: String): ServerTag? = if (owner == plain) null else ServerTag.of(owner)
 }

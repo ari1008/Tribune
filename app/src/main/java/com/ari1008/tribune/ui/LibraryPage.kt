@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.catalog.PersonCard
@@ -57,12 +56,13 @@ import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Slice
 import com.ari1008.tribune.data.Sort
 import com.ari1008.tribune.data.Title
-import com.ari1008.tribune.data.TitleCopies
 import com.ari1008.tribune.data.TitlePage
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.live.SheetLine
 import com.ari1008.tribune.music.MusicLibrary
+import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.photos.PhotoLibrary
+import com.ari1008.tribune.requests.placesHere
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 
@@ -113,12 +113,15 @@ private fun LibraryContent(app: TribuneApp, server: MediaServer, libraries: List
     var sort by rememberSaveable { mutableStateOf(Sort.TITLE) }
     var unwatched by rememberSaveable { mutableStateOf(false) }
     val library = libraries.firstOrNull { it.id == chosen }
+    val all by server.silent.collectAsStateWithLifecycle()
+    // A list of several servers is read again once one of them is back.
+    val silent = if (library?.name?.isEmpty() == true) all else emptyList()
 
     val panel = if (peopleHere(app).childAge != null) emptyList() else listOfNotNull(PANEL_FILMS.takeIf { films.films > 0 }, PANEL_SERIES.takeIf { films.series > 0 })
     val names = mapOf(FAVORITES to stringResource(R.string.my_list), PANEL_FILMS to stringResource(R.string.iptv_films), PANEL_SERIES to stringResource(R.string.iptv_series), COLLECTIONS to stringResource(R.string.collections))
 
     Column(Modifier.fillMaxSize().underBar(), Arrangement.spacedBy(10.dp)) {
-        ChipRow(libraries.map { it.id } + FAVORITES + panel + COLLECTIONS, chosen, { id -> libraries.firstOrNull { it.id == id }?.name ?: names[id].orEmpty() }, { it }) { if (it == COLLECTIONS) navigator.open(Page.Collections) else chosen = it }
+        ChipRow(libraries.map { it.id } + FAVORITES + panel + COLLECTIONS, chosen, { id -> libraries.firstOrNull { it.id == id }?.title() ?: names[id].orEmpty() }, { it }) { if (it == COLLECTIONS) navigator.open(Page.Collections) else chosen = it }
         if (chosen == PANEL_FILMS || chosen == PANEL_SERIES) {
             // Its own state, so that one does not open on the other's folder.
             key(chosen) { PanelLibrary(app, chosen == PANEL_SERIES, navigator) }
@@ -136,8 +139,9 @@ private fun LibraryContent(app: TribuneApp, server: MediaServer, libraries: List
             items(SORTS.size) { i -> Chip(stringResource(SORTS[i].second), SORTS[i].first == sort, { sort = SORTS[i].first }) }
             item { Chip(stringResource(R.string.unwatched_only), unwatched, { unwatched = !unwatched }) }
         }
+        if (silent.isNotEmpty()) Text(stringResource(R.string.server_silent, silent.joinToString(", ")), Modifier.padding(horizontal = LocalMetrics.current.margin), Palette.secondary, style = Type.small)
         if (library == null) FavoritesGrid(server, navigator)
-        else ListingGrid(server, "library:$chosen:$sort:$unwatched", navigator) { server.titles(library, sort, unwatched, it) }
+        else ListingGrid(server, "library:$chosen:$sort:$unwatched" + silent.joinToString("") { ":$it" }, navigator) { server.titles(library, sort, unwatched, it) }
     }
 }
 
@@ -200,6 +204,7 @@ fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     var scope by rememberSaveable { mutableStateOf(SearchScope.ALL) }
     var hits by remember { mutableStateOf(SearchHits()) }
     val seerr by app.requests.account.collectAsStateWithLifecycle()
+    val places = placesHere(app, server)
     // What was asked, once the server has answered.
     var answered by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<Throwable?>(null) }
@@ -212,13 +217,13 @@ fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
         val asked = text.trim()
         error = null
         if (asked.isEmpty()) { hits = SearchHits(); panel = emptyList(); answered = null; return@LaunchedEffect }
-        val instant = app.catalog.search(asked).once()
+        val instant = app.catalog.search(asked).once(server::once)
         if (!instant.isEmpty || asked != answered) hits = instant
         panel = if (asked.length < 2 || app.people.state.value.childAge != null) emptyList() else runCatching { app.films.search(asked) }.getOrDefault(emptyList())
         if (asked.length < 2) { answered = asked; return@LaunchedEffect }
         // Not one request per letter.
         delay(300)
-        try { hits = instant.merging(server.search(asked)) } catch (e: CancellationException) { throw e } catch (e: Exception) {
+        try { hits = instant.merging(server.search(asked), server::once) } catch (e: CancellationException) { throw e } catch (e: Exception) {
             // Out of reach of the server, the device's answer stands.
             if (instant.isEmpty) error = e
         }
@@ -233,7 +238,7 @@ fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
                 error != null -> Message(explain(error!!))
                 text.trim().length < 2 -> Unit
                 // What the server lacks can be asked for.
-                answered == text.trim() -> if (seerr == null) Message(stringResource(R.string.nothing_found, text.trim())) else Message(stringResource(R.string.nothing_found, text.trim()), action = stringResource(R.string.requests_look), onAction = { navigator.open(Page.Requests(text.trim())) })
+                answered == text.trim() -> if (seerr == null && places.isEmpty()) Message(stringResource(R.string.nothing_found, text.trim())) else Message(stringResource(R.string.nothing_found, text.trim()), action = stringResource(R.string.requests_look), onAction = { navigator.open(Page.Requests(text.trim())) })
                 else -> Waiting()
             }
             else -> {
@@ -300,7 +305,7 @@ fun PersonPage(app: TribuneApp, server: MediaServer, page: Page.Person, navigato
     val titles = rememberLoaded(server, "person:${page.id}") {
         // The other servers know them by another number.
         val others = if (server.parts.size > 1) app.catalog.withPerson(page.name).filter { server.of(it.id) !== server.of(page.id) } else emptyList()
-        TitleCopies.once(server.withPerson(page.id) + others).let { all -> if (others.isEmpty()) all else all.sortedByDescending { it.year ?: 0 } }
+        server.once(server.withPerson(page.id) + others).let { all -> if (others.isEmpty()) all else all.sortedByDescending { it.year ?: 0 } }
     }
     Column(Modifier.fillMaxSize().openedPage(), Arrangement.spacedBy(12.dp)) {
         PageHeader(page.name, navigator::back)

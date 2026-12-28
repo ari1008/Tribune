@@ -64,7 +64,7 @@ object PlexYes : KSerializer<Boolean> {
     val index: Int? = null, val parentIndex: Int? = null, val childCount: Int? = null, val leafCount: Int? = null, val viewedLeafCount: Int? = null,
     val parentRatingKey: String? = null, val parentTitle: String? = null, val parentThumb: String? = null, val parentYear: Int? = null,
     val grandparentRatingKey: String? = null, val grandparentTitle: String? = null, val grandparentThumb: String? = null, val grandparentArt: String? = null,
-    val thumb: String? = null, val art: String? = null, val studio: String? = null, val originalTitle: String? = null,
+    val thumb: String? = null, val art: String? = null, val studio: String? = null, val originalTitle: String? = null, val titleSort: String? = null,
     @SerialName("Genre") val genres: List<PlexTag> = emptyList(), @SerialName("Country") val countries: List<PlexTag> = emptyList(),
     @SerialName("Role") val roles: List<PlexTag> = emptyList(), @SerialName("Director") val directors: List<PlexTag> = emptyList(),
     @SerialName("Writer") val writers: List<PlexTag> = emptyList(),

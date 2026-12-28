@@ -6,7 +6,6 @@ package com.ari1008.tribune.catalog
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.ServerTag
 import com.ari1008.tribune.data.Title
-import com.ari1008.tribune.data.TitleCopies
 
 /** What a search finds. */
 data class SearchHits(
@@ -20,13 +19,13 @@ data class SearchHits(
     val isEmpty get() = titles.isEmpty() && people.isEmpty() && genres.isEmpty()
 
     /** These, then what only the server knows. A title in both is the server's copy, whose marks are fresher, in the place it already had on screen. */
-    fun merging(answer: List<Title>): SearchHits {
+    fun merging(answer: List<Title>, once: (List<Title>) -> List<Title> = { all -> all.distinctBy { it.id } }): SearchHits {
         val fresh = answer.associateBy { it.id }
         val here = titles.mapTo(HashSet()) { it.id }
-        return copy(titles = titles.map { fresh[it.id] ?: it } + answer.filter { it.id !in here }).once()
+        return copy(titles = titles.map { fresh[it.id] ?: it } + answer.filter { it.id !in here }).once(once)
     }
     /** With what several servers have shown a single time. */
-    fun once() = copy(titles = TitleCopies.once(titles), people = people.filterIndexed { i, one -> people.take(i).none { it.name == one.name && ServerTag.nameOn(it.id) != ServerTag.nameOn(one.id) } }, genres = genres.map { it.copy(titles = TitleCopies.once(it.titles)) })
+    fun once(once: (List<Title>) -> List<Title>) = copy(titles = once(titles), people = people.filterIndexed { i, one -> people.take(i).none { it.name == one.name && ServerTag.nameOn(it.id) != ServerTag.nameOn(one.id) } }, genres = genres.map { it.copy(titles = once(it.titles)) })
 }
 
 /** One server's titles, ready to search without asking it. */

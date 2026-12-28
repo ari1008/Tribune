@@ -20,6 +20,7 @@ class CatalogSnapshot(val libraries: List<Shelf> = emptyList()) {
         val id: String, val fetchedAt: Long,
         /** Where the reading goes on; null once it is whole. */
         val next: Int?, val total: Int, val entries: List<CatalogEntry>,
+        /** What names the titles too old for the child who has this. */ val refused: Set<String> = emptySet(),
     ) { val isWhole get() = next == null }
     val entries: List<CatalogEntry> get() = libraries.flatMap { it.entries }
 }
@@ -41,7 +42,7 @@ class CatalogFiles(private val folder: File, private val now: () -> Long = Syste
         val shelf: ShelfLine? = null, val person: CreditedPerson? = null,
         val title: Title? = null, val credits: List<Int> = emptyList(), val studios: List<String> = emptyList(), val countries: List<String> = emptyList(), val ids: Ids = Ids.NONE,
     )
-    @Serializable private class ShelfLine(val id: String, val fetchedAt: Long, val next: Int? = null, val total: Int)
+    @Serializable private class ShelfLine(val id: String, val fetchedAt: Long, val next: Int? = null, val total: Int, val refused: Set<String> = emptySet())
 
     /** The name says nothing of the server nor of who is on it. */
     private fun file(owner: String) = folder.resolve(MessageDigest.getInstance("SHA-256").digest(owner.toByteArray()).take(12).joinToString("") { "%02x".format(it) } + ".v1.gz")
@@ -51,10 +52,10 @@ class CatalogFiles(private val folder: File, private val now: () -> Long = Syste
             fun line(line: Line) { writer.write(ServiceJson.encodeToString(line)); writer.write("\n") }
             val people = HashMap<CreditedPerson, Int>()
             for (shelf in snapshot.libraries) {
-                line(Line(ShelfLine(shelf.id, shelf.fetchedAt, shelf.next, shelf.total)))
+                line(Line(ShelfLine(shelf.id, shelf.fetchedAt, shelf.next, shelf.total, shelf.refused)))
                 for (entry in shelf.entries) {
                     val credits = entry.credits.map { (person, job) -> people.getOrPut(person) { line(Line(person = person)); people.size } * JOBS + job.ordinal }
-                    line(Line(title = entry.title, credits = credits, studios = entry.studios, countries = entry.countries, ids = entry.ids))
+                    line(Line(title = entry.title.copy(ids = Ids.NONE), credits = credits, studios = entry.studios, countries = entry.countries, ids = entry.ids))
                 }
             }
             line(Line())
@@ -74,9 +75,9 @@ class CatalogFiles(private val folder: File, private val now: () -> Long = Syste
         while (true) {
             val line = ServiceJson.decodeFromString<Line>(reader.readLine() ?: return null)
             when {
-                line.shelf != null -> { entries = ArrayList(); shelves += CatalogSnapshot.Shelf(line.shelf.id, line.shelf.fetchedAt, line.shelf.next, line.shelf.total, entries) }
+                line.shelf != null -> { entries = ArrayList(); shelves += CatalogSnapshot.Shelf(line.shelf.id, line.shelf.fetchedAt, line.shelf.next, line.shelf.total, entries, line.shelf.refused) }
                 line.person != null -> people += line.person
-                line.title != null -> entries += pool.share(CatalogEntry(line.title, line.credits.map { Credit(people[it / JOBS], CreditJob.entries[it % JOBS]) }, line.studios, line.countries, line.ids))
+                line.title != null -> entries += pool.share(CatalogEntry(line.title.copy(ids = line.ids), line.credits.map { Credit(people[it / JOBS], CreditJob.entries[it % JOBS]) }, line.studios, line.countries, line.ids))
                 else -> return CatalogSnapshot(shelves)
             }
         }

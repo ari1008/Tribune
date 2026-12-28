@@ -50,6 +50,7 @@ import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Person
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.data.TitleCopy
 import com.ari1008.tribune.data.TitleDetail
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.services.Rating
@@ -78,7 +79,7 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
     val nextUp = if (seriesId != null) rememberLoaded(source, "next:$seriesId") { listOfNotNull(source.nextUp(seriesId)) }.value?.firstOrNull() else null
     var season by rememberSaveable(title.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(seasons, nextUp) {
-        if (season == null) season = seasons.firstOrNull { it.id == nextUp?.seasonId }?.id ?: seasons.firstOrNull()?.id
+        if (season == null) season = (seasons.firstOrNull { it.id == nextUp?.seasonId } ?: seasons.firstOrNull { nextUp != null && it.seasonNumber == nextUp.seasonNumber })?.id ?: seasons.firstOrNull()?.id
     }
     val seasonId = season
     val episodes = if (seriesId != null && seasonId != null) rememberLoaded(source, "episodes:$seasonId") { source.episodes(seriesId, seasonId) }.value.orEmpty() else emptyList()
@@ -89,9 +90,15 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
         if (title.kind == Kind.MOVIE || title.kind == Kind.SERIES) value = runCatching { source.identity(title) }.getOrNull()?.let { app.ratings.of(title.kind == Kind.MOVIE, it.ids) }.orEmpty()
     }
     val similar = rememberLoaded(source, "similar:${title.id}") { if (title.kind == Kind.EPISODE) emptyList() else source.similar(title.id) }.value.orEmpty()
-    val copies = rememberLoaded(source, "copies:${title.id}") { (source as? MediaServer)?.copies(title).orEmpty() }.value.orEmpty()
+    val server = source as? MediaServer
+    // Every server that has it, this one among them, in the order they are preferred.
+    val places = rememberLoaded(source, "copies:${title.id}") {
+        if (server == null || server.parts.size < 2) emptyList() else (server.copies(title) + TitleCopy(server.label(server.of(title.id)), title)).sortedBy { server.parts.indexOf(server.of(it.title.id)) }
+    }.value.orEmpty()
     var version by rememberSaveable(title.id) { mutableStateOf<String?>(null) }
     val list = rememberLazyListState()
+    // An episode this page's server lacks says which one plays it.
+    val elsewhere = { episode: Title -> server?.takeIf { it.parts.size > 1 }?.let { all -> all.of(episode.id).takeIf { it !== all.of(title.id) }?.let(all::label) } }
 
     Box(Modifier.fillMaxSize()) {
         PageScroll { LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 32.dp)) {
@@ -103,11 +110,12 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
                     ChipRow(detail.versions, detail.versions.firstOrNull { it.id == version } ?: detail.versions.first(), { v -> listOfNotNull(v.quality, "HDR".takeIf { v.hdr }, v.name.ifEmpty { null }).joinToString(" · ") }, { it.id }) { version = it.id }
                 }
             }
-            if (copies.isNotEmpty()) item("copies") {
+            if (places.size == 1) item("place") { Text(stringResource(R.string.only_on, places[0].server), Modifier.padding(horizontal = m.margin).padding(top = 12.dp), Palette.secondary, style = Type.small) }
+            if (places.size > 1) item("copies") {
                 Column(Modifier.padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-                    SectionTitle(stringResource(R.string.also_on))
+                    SectionTitle(stringResource(R.string.play_from))
                     // It takes the place of this page: Back must not go through each server's.
-                    ChipRow(copies, null, { it.server }, { it.title.id }) { navigator.replace(Page.Detail(it.title.id)) }
+                    ChipRow(places, places.firstOrNull { it.title.id == title.id }, { it.server }, { it.title.id }) { if (it.title.id != title.id) navigator.replace(Page.Detail(it.title.id)) }
                 }
             }
             if (seasons.isNotEmpty()) item("seasons") {
@@ -117,8 +125,8 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
                     if (!m.isTv && episodes.isNotEmpty()) DownloadSeveral(app, source, title.id, episodes)
                 }
             }
-            if (m.isPhone) items(episodes, key = { "episode:${it.id}" }) { EpisodeLine(app, it, navigator) { navigator.open(Page.Play(it.id)) } }
-            else if (episodes.isNotEmpty()) item("episodes") { EpisodeRow(app, episodes, nextUp, navigator) }
+            if (m.isPhone) items(episodes, key = { "episode:${it.id}" }) { EpisodeLine(app, it, elsewhere(it), navigator) { navigator.open(Page.Play(it.id)) } }
+            else if (episodes.isNotEmpty()) item("episodes") { EpisodeRow(app, episodes, nextUp, elsewhere, navigator) }
             if (detail.cast.isNotEmpty() || detail.directors.isNotEmpty()) item("names") {
                 Column(Modifier.padding(horizontal = m.margin, vertical = 18.dp).widthIn(max = 720.dp), Arrangement.spacedBy(6.dp)) {
                     if (detail.directors.isNotEmpty()) Text(stringResource(R.string.directed_by, detail.directors.joinToString(", ")), color = Palette.secondary, style = Type.small)
@@ -232,7 +240,7 @@ private fun RateButton(app: TribuneApp, title: Title) {
 }
 
 @Composable
-private fun EpisodeLine(app: TribuneApp, episode: Title, navigator: Navigator, onPlay: () -> Unit) {
+private fun EpisodeLine(app: TribuneApp, episode: Title, server: String?, navigator: Navigator, onPlay: () -> Unit) {
     Pressable(onPlay, Modifier.fillMaxWidth().padding(horizontal = LocalMetrics.current.margin, vertical = 6.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -242,7 +250,7 @@ private fun EpisodeLine(app: TribuneApp, episode: Title, navigator: Navigator, o
                 }
                 Column(Modifier.weight(1f)) {
                     Text(numbered(episode), style = Type.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(episodeState(episode), color = Palette.secondary, style = Type.small)
+                    Text(episodeState(episode, server), color = Palette.secondary, style = Type.small)
                 }
                 DownloadIcon(app, episode, navigator)
             }
@@ -256,13 +264,14 @@ private fun EpisodeLine(app: TribuneApp, episode: Title, navigator: Navigator, o
 private fun numbered(episode: Title): String = if (episode.name.isEmpty()) episodeName(episode) else listOfNotNull(episode.number?.toString(), episode.name).joinToString(". ")
 
 @Composable
-private fun episodeState(episode: Title): String = listOfNotNull(
+private fun episodeState(episode: Title, server: String?): String = listOfNotNull(
     duration(episode.runtimeMs).takeIf { episode.runtimeMs > 0 },
     if (episode.positionMs > 0) stringResource(R.string.time_left, duration(episode.remainingMs)) else if (episode.played) stringResource(R.string.watched) else null,
+    server,
 ).joinToString(", ")
 
 @Composable
-private fun EpisodeRow(app: TribuneApp, episodes: List<Title>, nextUp: Title?, navigator: Navigator) {
+private fun EpisodeRow(app: TribuneApp, episodes: List<Title>, nextUp: Title?, server: (Title) -> String?, navigator: Navigator) {
     val m = LocalMetrics.current
     val state = rememberLazyListState()
     LaunchedEffect(episodes.firstOrNull()?.id) {
@@ -280,7 +289,7 @@ private fun EpisodeRow(app: TribuneApp, episodes: List<Title>, nextUp: Title?, n
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(numbered(episode), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text(episodeState(episode), color = Palette.secondary, style = Type.small, maxLines = 1)
+                        Text(episodeState(episode, server(episode)), color = Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     if (!m.isTv) DownloadIcon(app, episode, navigator)
                 }

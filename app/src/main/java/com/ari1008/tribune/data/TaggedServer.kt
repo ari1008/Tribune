@@ -52,7 +52,7 @@ class TaggedServer(val inner: MediaServer, val tag: ServerTag) : MediaServer by 
 
     override suspend fun libraries() = inner.libraries().map { it.on() }
     override suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage = inner.entries(library.off(), start, limit).let { page ->
-        CatalogPage(page.entries.map { e -> e.copy(title = e.title.on(), credits = e.credits.map { it.copy(person = it.person.copy(id = tag.on(it.person.id), picture = it.person.picture.on())) }) }, page.total, page.read)
+        CatalogPage(page.entries.map { e -> e.copy(title = e.title.on(), credits = e.credits.map { it.copy(person = it.person.copy(id = tag.on(it.person.id), picture = it.person.picture.on())) }) }, page.total, page.read, page.refused)
     }
     override suspend fun home() = inner.home().let { home -> Home(home.featured?.on(), home.resume.on(), home.rows.map { Row(it.library.on(), it.titles.on()) }, home.libraries.map { it.on() }) }
     override suspend fun sagas() = inner.sagas().on()
@@ -60,6 +60,7 @@ class TaggedServer(val inner: MediaServer, val tag: ServerTag) : MediaServer by 
     override suspend fun titles(library: Library, sort: Sort, unwatchedOnly: Boolean, start: Int, limit: Int) =
         inner.titles(library.off(), sort, unwatchedOnly, start, limit).let { TitlePage(it.titles.on(), it.total) }
     override suspend fun search(text: String) = inner.search(text).on()
+    override suspend fun matching(title: Title) = inner.matching(title.off()).on()
     override suspend fun favorites() = inner.favorites().on()
     override suspend fun withPerson(id: String) = inner.withPerson(tag.off(id)).on()
     override suspend fun detail(id: String) = inner.detail(tag.off(id)).let { d -> d.copy(title = d.title.on(), people = d.people.map { it.copy(id = tag.on(it.id), picture = it.picture.on()) }) }

@@ -4,8 +4,10 @@
 package com.ari1008.tribune.catalog
 
 import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.KnownTitles
 import com.ari1008.tribune.data.Library
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.data.TitleCopies
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -27,7 +29,7 @@ import kotlinx.coroutines.withContext
 class LibraryCatalog(
     private val files: CatalogFiles, val guide: StreamingGuide?, private val awards: () -> FilmAwards, private val scope: CoroutineScope,
     private val now: () -> Long = System::currentTimeMillis, private val retryDelay: Long = 2_000, private val saveEvery: Long = 20_000,
-) {
+) : KnownTitles {
     data class State(
         /** Moves when the titles change. */
         val titles: Int = 0,
@@ -42,7 +44,16 @@ class LibraryCatalog(
     data class Progress(val library: String, val read: Int, val total: Int)
 
     /** [parts] by the owner of each server's libraries. */
-    private class Shown(val parts: Map<String, CatalogSnapshot>, var entries: List<CatalogEntry>, val index: CatalogIndex?)
+    private class Shown(val parts: Map<String, CatalogSnapshot>, /** Each title once. */ var entries: List<CatalogEntry>, val index: CatalogIndex?, val copies: Copies)
+    /** Finds a title of any server by its id, and its copies by the numbers they share. */
+    private class Copies(private val byId: Map<String, Title>, private val byKey: Map<String, List<Title>>, private val refused: Set<String>) {
+        fun find(id: String) = byId[id]
+        fun of(title: Title) = TitleCopies.keys(title).flatMap { byKey[it].orEmpty() }.distinctBy { it.id }
+        fun refuses(title: Title) = refused.isNotEmpty() && TitleCopies.keys(title).any { it in refused }
+    }
+    override fun find(id: String) = shown?.copies?.find(id)
+    override fun copies(title: Title) = shown?.copies?.of(title).orEmpty()
+    override fun refuses(title: Title) = shown?.copies?.refuses(title) ?: false
 
     private val _state = MutableStateFlow(State())
     val state = _state.asStateFlow()
@@ -70,6 +81,8 @@ class LibraryCatalog(
             try { read(from) } finally { if (source === from) _state.update { it.copy(isReading = false, progress = null) } }
         }
     }
+    /** The servers changed places: another one's copies show. */
+    fun reorder() { scope.launch { shown?.let { show(it.parts) } } }
     suspend fun waitForReading() { reading?.join() }
 
     /** What the device knows of [query]; nothing until its first page has landed. */
@@ -106,7 +119,7 @@ class LibraryCatalog(
     /** Takes the watched and favorite marks of a title just read from the server. The file is left as it is until the next reading. */
     fun replace(title: Title) {
         val now = shown ?: return
-        val place = now.entries.indexOfFirst { it.title.id == title.id }
+        val place = now.entries.indexOfFirst { it.title.id == title.id }.takeIf { it >= 0 } ?: now.entries.indexOfFirst { TitleCopies.isSame(it.title, title) }
         val old = now.entries.getOrNull(place) ?: return
         if (old.title.played == title.played && old.title.favorite == title.favorite && old.title.positionMs == title.positionMs) return
         now.entries = now.entries.toMutableList().also { it[place] = old.copy(title = old.title.copy(played = title.played, favorite = title.favorite, positionMs = title.positionMs)) }
@@ -161,6 +174,7 @@ class LibraryCatalog(
     /** Every title of the library, a page at a time, from where [stored] stopped. What it has so far when the server gives up. */
     private suspend fun download(library: Library, from: CatalogSource, stored: CatalogSnapshot.Shelf?, attempts: Int, onPage: suspend (CatalogSnapshot.Shelf) -> Unit): CatalogSnapshot.Shelf {
         val entries = ArrayList(stored?.entries.orEmpty())
+        val refused = HashSet(stored?.refused.orEmpty())
         val seen = entries.mapTo(HashSet()) { it.title.id }
         val pool = CreditPool()
         val startedAt = stored?.fetchedAt ?: now()
@@ -179,11 +193,12 @@ class LibraryCatalog(
             failures = 0
             withContext(Dispatchers.Default) { page.entries.filter { (it.title.kind == Kind.MOVIE || it.title.kind == Kind.SERIES) && seen.add(it.title.id) }.mapTo(entries, pool::share) }
             total = page.total
+            refused += page.refused
             // An empty page means that the server counted too many.
             next = (start + page.read).takeIf { page.read > 0 && it < page.total }
-            onPage(CatalogSnapshot.Shelf(library.id, startedAt, next, total, ArrayList(entries)))
+            onPage(CatalogSnapshot.Shelf(library.id, startedAt, next, total, ArrayList(entries), HashSet(refused)))
         }
-        return CatalogSnapshot.Shelf(library.id, startedAt, next, total, entries)
+        return CatalogSnapshot.Shelf(library.id, startedAt, next, total, entries, refused)
     }
 
     private suspend fun keep(snapshot: CatalogSnapshot, from: CatalogSource) {
@@ -192,13 +207,24 @@ class LibraryCatalog(
     }
 
     private suspend fun show(parts: Map<String, CatalogSnapshot>) {
-        val entries = withContext(Dispatchers.Default) { parts.values.flatMap { it.entries } }
+        // In the servers' order: the preferred one's copy is shown.
+        val order = source?.parts.orEmpty().map { it.owner }
+        val (entries, copies) = withContext(Dispatchers.Default) { together(parts.entries.sortedBy { order.indexOf(it.key) }.map { it.value }) }
         // The collections need no index, which takes longer than all the rest.
-        if (shown == null) { shown = Shown(parts, entries, null); changed() }
+        if (shown == null) { shown = Shown(parts, entries, null, copies); changed() }
         val index = withContext(Dispatchers.Default) { CatalogIndex(entries) }
         currentCoroutineContextActive()
-        shown = Shown(parts, entries, index)
+        shown = Shown(parts, entries, index, copies)
         _state.update { it.copy(titles = it.titles + 1, search = it.search + 1) }
+    }
+    private fun together(parts: List<CatalogSnapshot>): Pair<List<CatalogEntry>, Copies> {
+        if (parts.size < 2) return parts.flatMap { it.entries }.let { all -> all to Copies(all.associate { it.title.id to it.title }, emptyMap(), emptySet()) }
+        val refused = parts.flatMapTo(HashSet()) { part -> part.libraries.flatMap { it.refused } }
+        val all = parts.flatMap { it.entries }.filter { entry -> refused.isEmpty() || TitleCopies.keys(entry.title).none { it in refused } }
+        val byKey = HashMap<String, MutableList<Title>>()
+        for (entry in all) for (key in TitleCopies.keys(entry.title)) byKey.getOrPut(key) { ArrayList(2) } += entry.title
+        val whole = all.associateBy { it.title.id }
+        return TitleCopies.once(all.map { it.title }).map { title -> whole.getValue(title.id).let { if (it.title === title) it else it.copy(title = title) } } to Copies(whole.mapValues { it.value.title }, byKey, refused)
     }
     private suspend fun currentCoroutineContextActive() = kotlin.coroutines.coroutineContext.ensureActive()
 

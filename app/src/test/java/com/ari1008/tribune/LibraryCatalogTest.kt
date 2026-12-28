@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.catalog
 
+import com.ari1008.tribune.data.ServerTag
 import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Library
@@ -28,7 +29,7 @@ class LibraryCatalogTest {
     @Before fun open() { folder = File.createTempFile("catalog", "").apply { delete(); mkdirs() } }
     @After fun close() { scope.cancel(); folder.deleteRecursively() }
 
-    private class Server(var count: Int, override val owner: String = "s|u") : CatalogSource {
+    private class Server(var count: Int, override val owner: String = "s|u", /** Its films are those of any other made so. */ val isShared: Boolean = false, val refused: Set<String> = emptySet()) : CatalogSource {
         var refusals = 0
         /** Nothing past this is given. */
         var stopsAt = Int.MAX_VALUE
@@ -37,8 +38,8 @@ class LibraryCatalogTest {
         override suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage {
             synchronized(asked) { asked += start to limit }
             if (start >= stopsAt || refusals-- > 0) throw IOException()
-            val items = (start until minOf(start + limit, count)).map { entry("Film $it", 2000, id = "$it", credits = listOf(credit("Anna", photo = true)), studios = listOf("Netflix")) }
-            return CatalogPage(items, count, items.size)
+            val items = (start until minOf(start + limit, count)).map { entry("Film $it", 2000, id = if (owner[0] == 's') "$it" else ServerTag.of(owner).on("$it"), ids = if (isShared) Ids("tt$it", it + 1) else Ids.NONE, credits = listOf(credit("Anna", photo = true)), studios = listOf("Netflix")) }
+            return CatalogPage(items, count, items.size, refused)
         }
     }
     private fun catalog() = LibraryCatalog(CatalogFiles(folder) { clock }, null, { FilmAwards() }, scope, { clock }, retryDelay = 1, saveEvery = 0)
@@ -62,8 +63,33 @@ class LibraryCatalogTest {
         assertEquals("Anna", again.entries[7].credits.single().person.name)
         assertNotNull(again.entries[7].credits.single().person.picture)
     }
+    private class Both(override var parts: List<Server>) : CatalogSource by parts[0] { override val owner = parts.joinToString("+") { it.owner } }
+    @Test fun `a film of two servers is one, and either copy leads to the other`() = runBlocking {
+        val first = Server(3, isShared = true); val second = Server(5, "t|u", isShared = true)
+        val both = Both(listOf(first, second))
+        val catalog = catalog().apply { follow(both); waitForReading() }
+        val there = ServerTag.of("t|u")
+        assertEquals(listOf("0", "1", "2", there.on("3"), there.on("4")), catalog.entries.map { it.title.id })
+        assertEquals(listOf("1", there.on("1")), catalog.copies(catalog.find(there.on("1"))!!).map { it.id })
+        // Seen on the other one.
+        catalog.replace(catalog.find(there.on("1"))!!.copy(played = true))
+        assertTrue(catalog.entries[1].title.played)
+        // The other one first.
+        both.parts = listOf(second, first); catalog.reorder(); kotlinx.coroutines.delay(200)
+        assertEquals(there.on("0"), catalog.entries[0].title.id)
+        assertEquals(5, catalog.entries.size)
+    }
+    @Test fun `what one server refuses a child is hidden on all, after a restart too`() = runBlocking {
+        val refused = setOf("MOVIE|tmdb|1")
+        val servers = { Both(listOf(Server(3, isShared = true), Server(2, "t|u", refused = refused))) }
+        repeat(2) {
+            val catalog = catalog().apply { follow(servers()); waitForReading() }
+            assertFalse(catalog.entries.any { it.title.name == "Film 0" && it.ids.tmdb == 1 })
+            assertEquals(4, catalog.entries.size)
+            assertTrue(catalog.refuses(Title("x", Kind.MOVIE, "x", ids = Ids(tmdb = 1))))
+        }
+    }
     @Test fun `each server is kept apart, and one that is off keeps its titles`() = runBlocking {
-        class Both(override val parts: List<Server>) : CatalogSource by parts[0] { override val owner = parts.joinToString("+") { it.owner } }
         val first = Server(40); val second = Server(30, "t|u")
         catalog().apply { follow(first); waitForReading() }
         first.asked.clear()

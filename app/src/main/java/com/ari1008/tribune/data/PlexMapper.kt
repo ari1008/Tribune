@@ -46,6 +46,7 @@ object PlexMapper {
             poster = picture(if (isEpisode) item.grandparentThumb ?: item.parentThumb ?: item.thumb else item.thumb ?: item.parentThumb),
             backdrop = backdrop, still = if (isEpisode) picture(item.thumb) ?: backdrop else backdrop,
             logo = picture(item.images.firstOrNull { it.type == "clearLogo" }?.url),
+            ids = ids(item), stamps = Stamps((item.addedAt ?: 0) * 1000, (item.lastViewedAt ?: 0) * 1000, item.originallyAvailableAt, item.titleSort),
         )
     }
 
@@ -60,7 +61,7 @@ object PlexMapper {
     fun entry(item: PlexItem): CatalogEntry? {
         fun credits(tags: List<PlexTag>, name: String, job: CreditJob) = tags.mapNotNull { t -> person(t, name)?.let { Credit(CreditedPerson(it.id, it.name, it.picture), job) } }
         return CatalogEntry(
-            (title(item) ?: return null).copy(overview = null, still = null, logo = null),
+            (title(item) ?: return null).copy(overview = null, still = null, logo = null, stamps = Stamps.NONE),
             CatalogEntry.capped(credits(item.roles, "actor", CreditJob.ACTOR) + credits(item.directors, "director", CreditJob.DIRECTOR) + credits(item.writers, "writer", CreditJob.WRITER)),
             listOfNotNull(item.studio?.ifBlank { null }), item.countries.mapNotNull { it.tag?.let(CountryName::code) }.distinct(), ids(item),
         )

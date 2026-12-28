@@ -11,6 +11,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,11 +21,24 @@ import kotlinx.coroutines.selects.select
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The servers someone signed in to, as one. A question about a title goes to the server that has it; the others are put
- * to all, and one that is switched off takes nothing from the rest. [servers] must carry tags, but for one at most.
+ * The servers someone signed in to, as one library, the preferred one first. A title several have shows once, a series has
+ * the seasons of all, and when a server does not answer the copy another one has takes over. Every title keeps the id of
+ * the server it is on, so what plays, its resume point and its watched mark stay between the app and that server: nothing
+ * is copied from one to another. [servers] must carry tags, but for one at most.
  */
-class AllServers(private val servers: List<MediaServer>, private val scope: CoroutineScope, private val patience: Long = 8_000, private val shortPatience: Long = 1_500, private val now: () -> Long = System::currentTimeMillis) : MediaServer {
+class AllServers(
+    servers: List<MediaServer>, private val scope: CoroutineScope, private val patience: Long = 8_000, private val shortPatience: Long = 1_500,
+    /** How much later than a page's own server the others may say what they have of it. */ private val grace: Long = 2_000,
+    private val known: KnownTitles? = null, /** What the servers refuse a child. */ private val refusals: Refusals? = null, private val now: () -> Long = System::currentTimeMillis,
+) : MediaServer {
+    @Volatile private var servers = servers
     override val parts: List<MediaServer> get() = servers
+    /** Puts first the server whose copies are shown and played when another has them too. */
+    fun prefer(server: String) {
+        servers = servers.sortedBy { it.account.serverId != server }
+        synchronized(listings) { listings.clear() }; remembered.evictAll()
+        changed()
+    }
     override fun of(id: String): MediaServer =
         servers.firstOrNull { it is TaggedServer && it.tag.isOn(id) } ?: servers.firstOrNull { it !is TaggedServer } ?: servers.first()
 
@@ -34,7 +48,7 @@ class AllServers(private val servers: List<MediaServer>, private val scope: Coro
 
     private val _changes = MutableStateFlow(0)
     override val changes: StateFlow<Int> = _changes.asStateFlow()
-    override fun changed() = _changes.update { it + 1 }
+    override fun changed() { synchronized(found) { found.clear() }; _changes.update { it + 1 } }
     init { for (server in servers) scope.launch { var last = server.changes.value; server.changes.collect { if (it != last) { last = it; changed() } } } }
 
     // Asking all of them
@@ -52,8 +66,10 @@ class AllServers(private val servers: List<MediaServer>, private val scope: Coro
     private fun cameLate(server: MediaServer) {
         heard(server, true)
         val isNew = synchronized(this) { val at = now(); if (at - (told[server] ?: -LATE_EVERY_MS) < LATE_EVERY_MS) false else { told[server] = at; true } }
-        if (isNew) changed()
+        if (isNew) _changes.update { it + 1 }
     }
+    /** Refusing one question is not being switched off; what stands before a server that is says it with these numbers. */
+    private fun isOff(error: Throwable?) = error is ServerError.Unreachable || error is ServerError.Http && (error.status in 502..504 || error.status in 520..530)
 
     /** What each says, in order, without those that failed or take too long. An error only when none answered. */
     private suspend fun <T> each(ask: suspend (MediaServer) -> T): List<Pair<MediaServer, T>> {
@@ -78,12 +94,83 @@ class AllServers(private val servers: List<MediaServer>, private val scope: Coro
                 null
             } else server to answer.await()
         }
-        // Refusing one question is not being switched off.
-        for ((server, answer) in answers) heard(server, answer.exceptionOrNull() !is ServerError.Unreachable)
+        for ((server, answer) in answers) heard(server, !isOff(answer.exceptionOrNull()))
         if (answers.none { it.second.isSuccess }) throw answers.firstNotNullOfOrNull { it.second.exceptionOrNull() } ?: ServerError.Unreachable()
         return answers.mapNotNull { (server, answer) -> answer.getOrNull()?.let { server to it } }
     }
     private suspend fun <T> all(ask: suspend (MediaServer) -> List<T>): List<T> = each(ask).flatMap { it.second }
+
+    /** What some servers add to another's page: null for one that is not back in time. It counts once it is. One that was off a moment ago is asked, but not waited for. */
+    private suspend fun <T> soon(asks: List<Pair<MediaServer, suspend () -> T>>): List<Result<T>?> {
+        val asked = asks.map { (server, ask) -> server to scope.async { runCatching { ask() } } }
+        try { withTimeoutOrNull(grace) { asked.filterNot { isQuiet(it.first) }.map { it.second }.awaitAll() } } catch (e: CancellationException) { asked.forEach { it.second.cancel() }; throw e }
+        return asked.map { (server, answer) ->
+            if (answer.isCompleted) answer.await().also { heard(server, !isOff(it.exceptionOrNull())) }
+            else { scope.launch { if (answer.await().isSuccess) cameLate(server) }; null }
+        }
+    }
+
+    /** What the server of [id] says, or what another says of its own copy when that one is off. */
+    private suspend fun <T> answer(id: String, own: suspend (MediaServer) -> T, elsewhere: suspend (MediaServer, Title) -> T): T {
+        val server = of(id)
+        val asked = scope.async { runCatching { own(server) } }
+        try {
+            val answer = withTimeoutOrNull(if (isQuiet(server)) shortPatience else patience) { asked.await() }
+            if (answer != null && !isOff(answer.exceptionOrNull())) { heard(server, true); return answer.getOrThrow() }
+            heard(server, false)
+            for (copy in titleOf(id)?.let { elsewhere(it) }.orEmpty()) try { return elsewhere(of(copy.id), copy).also { scope.launch { if (asked.await().isSuccess) cameLate(server) } } } catch (e: CancellationException) { throw e } catch (_: ServerError) {}
+            return asked.await().getOrThrow().also { heard(server, true) }
+        } catch (e: CancellationException) { asked.cancel(); throw e }
+    }
+
+    // The same title elsewhere
+
+    /** What the lists said of each title: enough to find it on another server once its own stops answering. */
+    private val seen = object : LinkedHashMap<String, Title>() { override fun removeEldestEntry(eldest: Map.Entry<String, Title>) = size > 5_000 }
+    private fun note(title: Title) { if (!title.ids.isEmpty || title.seriesId != null) synchronized(seen) { seen[title.id] = Title(title.id, title.kind, title.name, title.seriesId, title.seriesName, title.seasonId, title.seasonNumber, title.number, year = title.year, ids = title.ids) } }
+    private fun titleOf(id: String): Title? = synchronized(seen) { seen[id] } ?: known?.find(id)
+    private suspend fun series(id: String): Title? = titleOf(id)?.takeIf { !it.ids.isEmpty } ?: try { of(id).detail(id).title.also(::note) } catch (e: CancellationException) { throw e } catch (_: ServerError) { null }
+
+    /** A film or a series, with what the servers last said of it on each. Forgotten as soon as something changes. */
+    private class Found(val at: Long, val titles: List<Title>)
+    private val found = object : LinkedHashMap<String, Found>() { override fun removeEldestEntry(eldest: Map.Entry<String, Found>) = size > 200 }
+
+    /** A film, a series or an episode as the other servers have it, the preferred one first. */
+    private suspend fun elsewhere(title: Title): List<Title> {
+        if (title.kind == Kind.EPISODE) {
+            val series = series(title.seriesId ?: return emptyList()) ?: return emptyList()
+            if (title.seasonNumber == null || title.number == null) return emptyList()
+            return soon(elsewhere(series).map { copy -> of(copy.id) to suspend { of(copy.id).episodes(copy.id).firstOrNull { it.seasonNumber == title.seasonNumber && it.number == title.number } } })
+                .mapNotNull { it?.getOrNull() }.onEach(::note)
+        }
+        val keys = TitleCopies.keys(title)
+        if (keys.isEmpty()) return emptyList()
+        val own = of(title.id)
+        val key = own.owner + keys
+        synchronized(found) { found[key] }?.takeIf { now() - it.at < FOUND_LASTS_MS }?.let { return it.titles }
+        val there = known?.copies(title).orEmpty()
+        val answers = soon(servers.filter { it !== own }.map { server -> server to suspend { find(title, server, there.firstOrNull { of(it.id) === server }) } })
+        val titles = answers.mapNotNull { it?.getOrNull() }.onEach(::note)
+        if (answers.all { it?.isSuccess == true }) synchronized(found) { found[key] = Found(now(), titles) }
+        return titles
+    }
+    /** [known] is what the device kept of it, which finds it whatever language that server names it in. */
+    private suspend fun find(title: Title, server: MediaServer, known: Title?): Title? {
+        if (known != null) try { return server.detail(known.id).title } catch (_: ServerError.NotFound) {}
+        return server.matching(title).firstOrNull()
+    }
+
+    private fun rank(id: String) = servers.indexOf(of(id))
+    override fun once(titles: List<Title>): List<Title> {
+        titles.forEach(::note)
+        return TitleCopies.once(titles.filterNot(::isRefused), ::rank) { titleOf(it)?.ids ?: Ids.NONE }
+    }
+    /** For a child: too old on one server is too old on all. */
+    private fun isRefused(title: Title): Boolean {
+        if (refusals == null) return false
+        val series = title.seriesId?.let(::titleOf)
+        return listOfNotNull(title, series).any { refusals.has(it) || known?.refuses(it) == true }
+    }
 
     // Names
 
@@ -100,54 +187,117 @@ class AllServers(private val servers: List<MediaServer>, private val scope: Coro
 
     // Put together
 
-    override suspend fun libraries() = each { it.libraries() }.flatMap { (server, list) -> list.map { it.from(server) } }
+    /** Those of films, or of series, as one; only when more than one server has some. */
+    private fun joined(all: List<Pair<MediaServer, List<Library>>>): List<Library> =
+        JOINED.filter { (kind) -> all.count { (_, list) -> list.any { it.kind == kind } } > 1 }.map { (kind, id) -> Library(id, "", kind) }
+    private fun together(all: List<Pair<MediaServer, List<Library>>>) = joined(all) + all.flatMap { (server, list) -> list.map { it.from(server) } }
+    override suspend fun libraries() = together(each { it.libraries() })
+
     override suspend fun home(): Home {
         val homes = each { it.home() }
-        val resume = homes.map { it.second.resume }
-        // In turns: nothing says when each was watched, and the second server's must not all come last.
-        val turns = (0 until (resume.maxOfOrNull { it.size } ?: 0)).flatMap { i -> resume.mapNotNull { it.getOrNull(i) } }
-        val featured = homes.mapNotNull { it.second.featured }
+        val featured = once(homes.mapNotNull { it.second.featured })
+        val rows = homes.flatMap { (server, home) -> home.rows.map { server to it } }
+        val libraries = homes.map { (server, home) -> server to home.libraries }
+        val alike = joined(libraries).associateWith { library -> rows.filter { it.second.library.kind == library.kind } }.filterValues { mine -> mine.distinctBy { it.first }.size > 1 }
+        // One row of films and one of series stand where the first of each stood.
+        val shown = rows.mapNotNull { (server, row) ->
+            val (library, mine) = alike.entries.firstOrNull { it.key.kind == row.library.kind } ?: return@mapNotNull Row(row.library.from(server), once(row.titles))
+            if (mine.first().second === row) Row(library, once(TitleCopies.mixed(mine.map { it.second.titles }) { it.stamps.added }).take(ROW)) else null
+        }
         return Home(
-            featured.getOrNull(((now() / 86_400_000) % featured.size.coerceAtLeast(1)).toInt()), TitleCopies.once(turns),
-            homes.flatMap { (server, home) -> home.rows.map { Row(it.library.from(server), it.titles) } }, homes.flatMap { (server, home) -> home.libraries.map { it.from(server) } },
+            featured.getOrNull(((now() / 86_400_000) % featured.size.coerceAtLeast(1)).toInt()), once(TitleCopies.mixed(homes.map { it.second.resume }) { it.stamps.seen }),
+            shown.filter { it.titles.isNotEmpty() }, together(libraries),
         )
     }
     override suspend fun sagas() = all { it.sagas() }
     override suspend fun liked() = all { it.liked() }.distinctBy { it.imdb }
-    override suspend fun search(text: String) = TitleCopies.once(all { it.search(text) })
-    override suspend fun favorites() = TitleCopies.once(all { it.favorites() })
+    override suspend fun search(text: String) = once(all { it.search(text) })
+    override suspend fun favorites() = once(all { it.favorites() })
+    override suspend fun matching(title: Title) = all { it.matching(title) }
 
-    override suspend fun copies(title: Title): List<TitleCopy> {
-        val own = of(title.id)
-        val ids by lazyIdentity(own, title)
-        val others = servers - own
-        if (others.isEmpty() || title.kind != Kind.MOVIE && title.kind != Kind.SERIES && title.kind != Kind.EPISODE) return emptyList()
-        return each { server ->
-            if (server === own) return@each null
-            // A server finds a series by its name, not an episode by its number.
-            val wanted = if (title.kind == Kind.EPISODE) Title("", Kind.SERIES, title.seriesName ?: return@each null) else title
-            val found = server.search(wanted.name).firstOrNull { TitleCopies.isSame(it, wanted) } ?: return@each null
-            if (title.kind == Kind.EPISODE) server.episodes(found.id).firstOrNull { title.number != null && it.number == title.number && it.seasonNumber == title.seasonNumber }
-            else found.takeUnless { TitleCopies.isOther(ids.await() ?: Ids.NONE, runCatching { server.identity(it) }.getOrNull()?.ids ?: Ids.NONE) }
-        }.mapNotNull { (server, copy) -> copy?.let { TitleCopy(label(server), it) } }
+    override suspend fun copies(title: Title): List<TitleCopy> = elsewhere(title).map { TitleCopy(label(of(it.id)), it) }.sortedBy { rank(it.title.id) }
+
+    private val listings = object : LinkedHashMap<String, JoinedListing>() { override fun removeEldestEntry(eldest: Map.Entry<String, JoinedListing>) = size > 4 }
+    override suspend fun titles(library: Library, sort: Sort, unwatchedOnly: Boolean, start: Int, limit: Int): TitlePage {
+        val kind = JOINED.firstOrNull { it.second == library.id }?.first
+            ?: return of(library.id).titles(library, sort, unwatchedOnly, start, limit).let { page -> page.titles.forEach(::note); TitlePage(page.titles.filterNot(::isRefused), page.total) }
+        val key = "${library.id}|$sort|$unwatchedOnly"
+        // Started again from the top, it is read again.
+        val listing = synchronized(listings) { listings[key] }?.takeIf { start > 0 } ?: each { it.libraries() }.flatMap { (server, list) -> list.filter { it.kind == kind }.map { server to it } }.let { all ->
+            JoinedListing(all.map { (server, one) -> { from -> timely(server) { server.titles(one, sort, unwatchedOnly, from, limit) } } }, sort, ::rank) { note(it); !isRefused(it) }
+        }.also { synchronized(listings) { listings[key] = it } }
+        return listing.page(start, limit)
     }
-    private fun lazyIdentity(own: MediaServer, title: Title) = lazy { scope.async { runCatching { own.identity(title) }.getOrNull()?.ids } }
+    /** For a list shown beside another server's, which must not wait for ever. */
+    private suspend fun <T : Any> timely(server: MediaServer, ask: suspend () -> T): T = try { withTimeoutOrNull(patience) { ask() } ?: throw ServerError.Unreachable() } catch (e: ServerError) { if (isOff(e)) heard(server, false); throw e }
+
+    // One title
+
+    override suspend fun detail(id: String): TitleDetail {
+        val detail = answer(id, { it.detail(id) }) { server, copy -> server.detail(copy.id) }
+        val title = detail.title
+        note(title)
+        val copies = elsewhere(title)
+        // The others were asked just now, and may have said that it is not for this child.
+        if (isRefused(title)) throw ServerError.NotFound()
+        if (copies.isEmpty()) return detail
+        val sum = copies.fold(title, TitleCopies::sum)
+        // Two servers may share the seasons between them: then one being watched does not make it all watched.
+        val isWatched = if (title.kind != Kind.SERIES || copies.all { it.played == title.played }) sum.played else episodes(title.id).filter { it.seasonNumber != 0 }.let { all -> all.isNotEmpty() && all.all { it.played } }
+        return detail.copy(title = sum.copy(played = isWatched))
+    }
+
+    /** The number of each season shown, whose id says it to its own server alone. */
+    private val seasonNumbers = java.util.concurrent.ConcurrentHashMap<String, Int>()
+    override suspend fun seasons(seriesId: String): List<Title> = coroutineScope {
+        val theirs = async { others(seriesId) { server, copy -> server.seasons(copy.id) } }
+        val own = answer(seriesId, { it.seasons(seriesId) }) { server, copy -> server.seasons(copy.id) }
+        TitleCopies.byNumber(own, theirs.await()).onEach { season -> season.seasonNumber?.let { seasonNumbers[season.id] = it } }
+    }
+    override suspend fun episodes(seriesId: String, seasonId: String?): List<Title> = coroutineScope {
+        val number = seasonId?.let { seasonNumbers[it] ?: seasons(seriesId).firstOrNull { one -> one.id == it }?.seasonNumber }
+        fun List<Title>.asked() = if (seasonId == null) this else filter { it.seasonNumber == number }
+        val theirs = async { if (seasonId != null && number == null) emptyList() else others(seriesId) { server, copy -> server.episodes(copy.id).asked() } }
+        val own = if (seasonId != null && of(seasonId) !== of(seriesId)) emptyList() else answer(seriesId, { it.episodes(seriesId, seasonId) }) { server, copy -> server.episodes(copy.id).asked() }
+        TitleCopies.byNumber(own, theirs.await()).onEach(::note)
+    }
+    private suspend fun others(series: String, ask: suspend (MediaServer, Title) -> List<Title>): List<Title> =
+        soon(elsewhere(series(series) ?: return emptyList()).map { copy -> of(copy.id).let { it to suspend { ask(it, copy) } } }).flatMap { it?.getOrNull().orEmpty() }
+
+    override suspend fun nextUp(seriesId: String): Title? {
+        if (series(seriesId)?.let { elsewhere(it) }.isNullOrEmpty()) return answer(seriesId, { it.nextUp(seriesId) }) { server, copy -> server.nextUp(copy.id) }
+        return TitleCopies.next(episodes(seriesId))
+    }
+    /** The one after may be on another server. */
+    override suspend fun after(episode: Title): Title? {
+        val own = try { of(episode.id).after(episode) } catch (e: ServerError) { if (isOff(e)) null else throw e }
+        if (own != null && own.seasonNumber == episode.seasonNumber && own.number == episode.number?.plus(1)) return own
+        val all = episodes(episode.seriesId ?: return own).filter { (it.seasonNumber == 0) == (episode.seasonNumber == 0) }
+        val at = all.indexOfFirst { it.id == episode.id || it.seasonNumber == episode.seasonNumber && it.number == episode.number && it.number != null }
+        return if (at < 0) own else all.getOrNull(at + 1)
+    }
+
+    /** Watched goes to the server that plays it alone. Unwatched also goes where it is watched, or the mark would come back from there; a series is marked wherever it has seasons. */
+    override suspend fun setPlayed(id: String, played: Boolean) {
+        val title = titleOf(id)
+        val copies = if (title != null && (!played || title.kind == Kind.SERIES)) elsewhere(title).filter { title.kind == Kind.SERIES || it.played || it.positionMs > 0 } else emptyList()
+        of(id).setPlayed(id, played)
+        soon(copies.map { copy -> of(copy.id) to suspend { of(copy.id).setPlayed(copy.id, played) } })
+    }
+    override suspend fun setFavorite(id: String, favorite: Boolean) {
+        val copies = if (favorite) emptyList() else titleOf(id)?.let { elsewhere(it) }.orEmpty().filter { it.favorite }
+        of(id).setFavorite(id, favorite)
+        soon(copies.map { copy -> of(copy.id) to suspend { of(copy.id).setFavorite(copy.id, false) } })
+    }
+
+    override suspend fun similar(id: String) = once(answer(id, { it.similar(id) }) { server, copy -> server.similar(copy.id) })
+    override suspend fun saga(id: String) = once(of(id).saga(id))
+    override suspend fun withPerson(id: String) = once(of(id).withPerson(id))
 
     // For the one that has it
 
     override suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage = of(library.id).entries(library, start, limit)
-    override suspend fun titles(library: Library, sort: Sort, unwatchedOnly: Boolean, start: Int, limit: Int) = of(library.id).titles(library, sort, unwatchedOnly, start, limit)
-    override suspend fun saga(id: String) = of(id).saga(id)
-    override suspend fun withPerson(id: String) = of(id).withPerson(id)
-    override suspend fun detail(id: String) = of(id).detail(id)
-    override suspend fun seasons(seriesId: String) = of(seriesId).seasons(seriesId)
-    override suspend fun episodes(seriesId: String, seasonId: String?) = of(seriesId).episodes(seriesId, seasonId)
-    override suspend fun nextUp(seriesId: String) = of(seriesId).nextUp(seriesId)
-    override suspend fun similar(id: String) = of(id).similar(id)
-    override suspend fun setPlayed(id: String, played: Boolean) = of(id).setPlayed(id, played)
-    override suspend fun setFavorite(id: String, favorite: Boolean) = of(id).setFavorite(id, favorite)
     override suspend fun identity(title: Title, version: String?) = of(title.id).identity(title, version)
-    override suspend fun after(episode: Title) = of(episode.id).after(episode)
     override suspend fun skips(id: String) = of(id).skips(id)
     override suspend fun playback(id: String, ask: (userId: String) -> PlaybackInfoRequest) = of(id).playback(id, ask)
     override fun fileUrl(titleId: String, source: EmbySource, session: String?) = of(titleId).fileUrl(titleId, source, session)
@@ -202,5 +352,12 @@ class AllServers(private val servers: List<MediaServer>, private val scope: Coro
         override suspend fun details(photo: Photo) = of(photo.id).photos.details(photo)
     }
 
-    private companion object { const val LATE_EVERY_MS = 60_000L }
+    companion object {
+        private const val LATE_EVERY_MS = 60_000L
+        private const val FOUND_LASTS_MS = 300_000L
+        private const val ROW = 40
+        const val FILMS = "joined:films"
+        const val SERIES = "joined:series"
+        private val JOINED = listOf(Kind.MOVIE to FILMS, Kind.SERIES to SERIES)
+    }
 }

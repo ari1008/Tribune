@@ -33,17 +33,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
-import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.catalog.PlatformShelf
 import com.ari1008.tribune.catalog.rememberCollections
-import com.ari1008.tribune.data.MediaServer
+import com.ari1008.tribune.data.AllServers
 import com.ari1008.tribune.data.Home
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Library
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Sort
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.people.peopleHere
+import com.ari1008.tribune.requests.placesHere
+
+/** Those of several servers put together have no name of their own. */
+@Composable
+fun Library.title(): String = when (id) { AllServers.FILMS -> stringResource(R.string.all_films); AllServers.SERIES -> stringResource(R.string.all_series); else -> name }
 
 @Composable
 fun HomePage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
@@ -65,6 +71,7 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
     val m = LocalMetrics.current
     val collections by rememberCollections(app)
     val seerr by app.requests.account.collectAsStateWithLifecycle()
+    val places = placesHere(app, server)
     val others = rememberLoaded(server, "every library") { everyLibrary(server) }.value.orEmpty().filter { it.kind == Kind.MUSIC || it.kind == Kind.PHOTOS }
     val silent by server.silent.collectAsStateWithLifecycle()
     val open = { title: Title -> navigator.open(Page.Detail(title.id)) }
@@ -72,7 +79,7 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
         if (m.isPhone) item("bar") {
             Column(Modifier.statusBarsPadding().padding(top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
                 Text(stringResource(R.string.app_name), Modifier.padding(horizontal = m.margin), style = Type.page)
-                ChipRow(home.libraries, null, { it.name }, { it.id }) { navigator.tab(Page.Library(it.id)) }
+                ChipRow(home.libraries, null, { it.title() }, { it.id }) { navigator.tab(Page.Library(it.id)) }
             }
         }
         home.featured?.let { title -> item("featured") { Featured(title, navigator) } }
@@ -83,7 +90,7 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
                 item { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }, Modifier.remembersFocus("tonight"), Icons.calendar) }
                 item { Chip(stringResource(R.string.collections), false, { navigator.open(Page.Collections) }, Modifier.remembersFocus("collections"), Icons.tiles) }
                 items(others, key = { "library:${it.id}" }) { Chip(it.name, false, { navigator.tab(Page.Library(it.id)) }, Modifier.remembersFocus("library:${it.id}"), if (it.kind == Kind.MUSIC) Icons.note else Icons.photo) }
-                if (seerr != null && app.people.state.value.childAge == null) item { Chip(stringResource(R.string.requests), false, { navigator.open(Page.Requests()) }, Modifier.remembersFocus("requests"), Icons.plus) }
+                if (seerr != null && app.people.state.value.childAge == null || places.isNotEmpty()) item { Chip(stringResource(R.string.requests), false, { navigator.open(Page.Requests()) }, Modifier.remembersFocus("requests"), Icons.plus) }
             }
         }
         if (home.resume.isNotEmpty()) item("resume") {
@@ -91,7 +98,7 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
             TitleRow("resume", stringResource(R.string.continue_watching), home.resume, wide = true) { navigator.open(Page.Play(it.id)) }
         }
         items(home.rows, key = { it.library.id }) { row ->
-            TitleRow(row.library.id, stringResource(R.string.recently_added, row.library.name), row.titles, wide = false, onOpen = open)
+            TitleRow(row.library.id, when (row.library.id) { AllServers.FILMS -> stringResource(R.string.new_films); AllServers.SERIES -> stringResource(R.string.new_series); else -> stringResource(R.string.recently_added, row.library.name) }, row.titles, wide = false, onOpen = open)
         }
         collections?.platforms?.takeIf { it.isNotEmpty() }?.let { platforms -> item("platforms") { PlatformShelf(app, platforms, navigator) } }
         // Apart from the server's rows, and named for what it is.

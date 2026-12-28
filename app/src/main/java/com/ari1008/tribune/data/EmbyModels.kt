@@ -53,7 +53,7 @@ const val TICKS_PER_MS = 10_000L
     val locationType: String? = null,
     val overview: String? = null,
     val productionYear: Int? = null,
-    val premiereDate: String? = null,
+    val premiereDate: String? = null, val sortName: String? = null, val dateLastMediaAdded: String? = null,
     val officialRating: String? = null,
     val communityRating: Double? = null,
     val runTimeTicks: Long? = null,

@@ -16,7 +16,7 @@ import java.util.Locale
 internal fun entry(
     name: String, year: Int? = null, kind: Kind = Kind.MOVIE, id: String = "$name$year", genres: List<String> = emptyList(), studios: List<String> = emptyList(),
     credits: List<Credit> = emptyList(), countries: List<String> = emptyList(), ids: Ids = Ids.NONE, played: Boolean = false, backdrop: Boolean = false,
-) = CatalogEntry(Title(id, kind, name, year = year, genres = genres, played = played, backdrop = Picture("http://x/$id").takeIf { backdrop }), credits, studios, countries, ids)
+) = CatalogEntry(Title(id, kind, name, year = year, genres = genres, played = played, backdrop = Picture("http://x/$id").takeIf { backdrop }, ids = ids), credits, studios, countries, ids)
 internal fun credit(name: String, job: CreditJob = CreditJob.ACTOR, photo: Boolean = false) = Credit(CreditedPerson(name, name, Picture("http://x/$name").takeIf { photo }), job)
 
 class FuzzyIndexTest {
@@ -130,8 +130,9 @@ class SmartCollectionsTest {
         assertEquals(listOf("Lead"), c.actors.map { it.person.name })
     }
     @Test fun `a title kept twice is listed once`() {
-        val c = of(entry("Roma", 2018, id = "a", studios = listOf("Netflix")), entry("Roma", 2018, id = "b", studios = listOf("Netflix")))
-        assertEquals(listOf("a"), c.platforms[0].titles.map { it.id })
+        val c = of(entry("Roma", 2018, id = "a", studios = listOf("Netflix"), ids = Ids(tmdb = 1)), entry("Roma", 2018, id = "b", studios = listOf("Netflix"), ids = Ids(tmdb = 1)), entry("Roma", 2018, id = "c", studios = listOf("Netflix")))
+        // Two films can share a name and a year.
+        assertEquals(setOf("a", "c"), c.platforms[0].titles.map { it.id }.toSet())
     }
     @Test fun `awards are for films, by either number`() {
         val awards = FilmAwards.read("""{"oscar":{"imdb":["tt1"],"tmdb":["5"]}}""")
