@@ -163,6 +163,18 @@ final class LibraryCatalog: ObservableObject {
         }
     }
 
+    /// The servers where each title was watched, by the ids titles share between servers. Of what is already read, no request.
+    func watchedTitles(providers: [String]) async -> [String: Set<String>] {
+        guard providers.count > 1 else { return [:] }
+        let entries = providers.compactMap { catalogs[$0]?.entries }
+        return await Self.offMain {
+            entries.joined().reduce(into: [:]) { found, entry in
+                guard entry.item.userState.isPlayed else { return }
+                for key in JoinedTitles.keys(of: entry.item) { found[key, default: []].insert(entry.item.ref.providerID) }
+            }
+        }
+    }
+
     /// Something the viewer waits for is asked of a server: the download, which can wait, lets it pass.
     func holdDownload() { waiting += 1 }
     func resumeDownload() { waiting -= 1 }

@@ -16,6 +16,7 @@ nonisolated enum SyncMerge {
         case ChannelListStore.storageKey: return merged(ChannelListStore.Saved.self, local, cloud)
         case ChannelNameStore.storageKey: return merged(ChannelNameStore.Saved.self, local, cloud)
         case SportFollowStore.storageKey: return merged(SportFollowStore.Saved.self, local, cloud)
+        case LibraryGroupStore.storageKey: return merged(LibraryGroupChoices.self, local, cloud)
         case ViewerStore.storageKey: return merged(ViewerStore.Saved.self, local, cloud)
         default: return nil
         }

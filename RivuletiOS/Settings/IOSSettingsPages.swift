@@ -50,6 +50,13 @@ struct IOSLibrarySettingsView: View {
             } footer: {
                 Text("The page next to Home: Discover, your Watchlist, or any of your libraries. On an iPhone with Live TV, it opens from the top of Home.")
             }
+            if IOSJoinedLibrariesSettingsView.isOffered(browse) {
+                Section {
+                    NavigationLink("Joined Libraries") { IOSJoinedLibrariesSettingsView() }
+                } footer: {
+                    Text("Shows libraries of several servers as one, with each title once.")
+                }
+            }
             Section {
                 Toggle("Playlists", isOn: $showPlaylists)
             } footer: {

@@ -40,8 +40,9 @@ nonisolated enum MergedTitles {
     }
 
     /// The first `limit` titles of these libraries together. Between the `joined` servers, a title they share is the copy
-    /// of the one listed first, watched once any of them says so.
-    static func page(_ listings: [Listing], sort: LibrarySortOption, limit: Int, joined: [String] = []) -> Page {
+    /// of the one listed first, watched once any of them says so. `leavesOut` drops titles before they count.
+    static func page(_ listings: [Listing], sort: LibrarySortOption, limit: Int, joined: [String] = [],
+                     leavesOut: (MediaItem) -> Bool = { _ in false }) -> Page {
         var rest = listings.map { [$0.confirmed[...], $0.following(sort)] }
         var used = listings.map { _ in 0 }
         var page = Page()
@@ -59,6 +60,7 @@ nonisolated enum MergedTitles {
             guard let next else { break }
             rest[next.index][0].removeFirst()
             used[next.index] += 1
+            if leavesOut(next.title) { continue }
             let keys = identity(of: next.title)
             let place = keys.lazy.compactMap { places[$0] }.first ?? page.titles.count
             if place == page.titles.count {
