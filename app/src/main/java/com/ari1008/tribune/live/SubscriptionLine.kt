@@ -21,10 +21,13 @@ class SubscriptionLine {
     /** This device just used a stream, or gives one up: a panel counts it for some time still. */
     fun touch(now: Long = System.currentTimeMillis()) { usedAt = now }
     /** Whether a stream the panel counts now may be this device's own. */
-    fun isOurs(now: Long = System.currentTimeMillis()) = _isTaken.value || now - usedAt < LINGERS_MS
+    fun isOurs(now: Long = System.currentTimeMillis()) = _isTaken.value || lingers(now)
+    /** Whether the panel may still count a stream this device closed. */
+    fun lingers(now: Long = System.currentTimeMillis()) = now - usedAt < LINGERS_MS
 
     fun take(who: Any) { holders.update { it + who }; _isTaken.value = true }
-    fun release(who: Any) { if (who in holders.value) touch(); holders.update { it - who }; _isTaken.value = holders.value.isNotEmpty() }
+    /** One whose stream was [refused] leaves nothing for the panel to count. */
+    fun release(who: Any, refused: Boolean = false) { if (who in holders.value && !refused) touch(); holders.update { it - who }; _isTaken.value = holders.value.isNotEmpty() }
 
     /** Leaves whoever had the stream the time to close it, and the panel the time to notice: some lock out who comes too soon. */
     suspend fun takeAlone(who: Any) { take(who); withTimeoutOrNull(3_000) { holders.first { it == setOf(who) } }; delay(1_500) }

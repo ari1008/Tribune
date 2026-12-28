@@ -307,7 +307,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     }
 
     /** How many streams the subscription plays now, everywhere, as the panel counts them. Null when it does not say, or not at once. */
-    suspend fun linesInUse(): Int? {
+    suspend fun linesInUse(): LinesInUse? {
         val source = _state.value.source?.takeIf { it.isXtream } ?: return null
         return withTimeoutOrNull(3_000) { try { XtreamReply.linesInUse(ask(source.api(null)?.toString()) { it.readBytes().decodeToString() }) } catch (_: LiveError) { null } catch (_: ServerError) { null } }
     }

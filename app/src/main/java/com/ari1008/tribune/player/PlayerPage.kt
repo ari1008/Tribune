@@ -101,6 +101,8 @@ import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.episodeCode
 import com.ari1008.tribune.ui.episodeName
 import com.ari1008.tribune.ui.explain
+import com.ari1008.tribune.live.LiveError
+import com.ari1008.tribune.recording.LineFullPage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -185,6 +187,7 @@ fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: (
             },
         )
         val error = openError ?: playback.error
+        if (error is LiveError.LineFull) { LineFullPage(error, playback::retry, onClose); return@Box }
         if (error != null) {
             Message(explain(error), Modifier.background(Palette.background.copy(alpha = 0.8f)), stringResource(R.string.retry)) { if (opened) playback.retry() else tries++ }
             if (!tv) RoundButton(Icons.back, stringResource(R.string.back), onClose, Modifier.safeDrawingPadding().padding(16.dp))

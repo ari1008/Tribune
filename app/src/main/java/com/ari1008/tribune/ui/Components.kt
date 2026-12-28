@@ -81,6 +81,7 @@ import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.live.LiveError
+import com.ari1008.tribune.recording.lineFullText
 import com.ari1008.tribune.recording.DispatcharrError
 import com.ari1008.tribune.services.ServiceError
 import com.ari1008.tribune.subtitles.SubtitleError
@@ -401,6 +402,7 @@ fun explain(error: Throwable): String = when (error) {
     is LiveError.Blocked -> stringResource(R.string.error_live_blocked)
     is LiveError.NotAList -> stringResource(R.string.error_live_list)
     is LiveError.LineBusy -> stringResource(R.string.error_live_busy)
+    is LiveError.LineFull -> lineFullText(error)
     is LiveError.Unreachable, is LiveError.Http -> stringResource(R.string.error_live_unreachable)
     is SubtitleError.Unreachable -> stringResource(R.string.online_unreachable)
     is SubtitleError.WrongAccount -> stringResource(R.string.online_wrong_account)

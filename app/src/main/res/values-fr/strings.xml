@@ -811,15 +811,9 @@
     <string name="people_ask_always">À chaque fois</string>
     <string name="people_ask_seconds">%1$d s</string>
     <string name="people_ask_minutes">%1$d min</string>
-    <string name="line_taken">Quelqu’un regarde déjà</string>
-    <string name="line_ask_again">Vérifier à nouveau</string>
     <string name="live_own_about">Tu peux ajouter ton propre abonnement TV. Personne d’autre ici ne le verra.</string>
     <string name="live_own_add">Ajouter mon abonnement</string>
     <string name="adult_first_only">La première personne de cette app doit d’abord en choisir le code.</string>
-    <plurals name="line_taken_about">
-        <item quantity="one">Ton abonnement permet %d flux à la fois. Lancer ici couperait l’autre personne.</item>
-        <item quantity="other">Ton abonnement permet %d flux à la fois, et ils sont tous pris. Lancer ici couperait quelqu’un.</item>
-    </plurals>
     <string name="people_code_of">Code de « %1$s »</string>
     <string name="people_code_first">Code de « %1$s », pour ouvrir « %2$s »</string>
     <string name="manage">Gérer la maison</string>
@@ -1012,4 +1006,11 @@
     <string name="replay_none">Aucune de tes chaînes ne garde ses programmes passés.</string>
     <string name="replay_unknown">Ta source ne dit pas ce que cette chaîne a diffusé.</string>
     <string name="replay_failed">Impossible de charger</string>
+    <string name="line_taken">La ligne est occupée</string>
+    <string name="line_taken_before">Ton abonnement est déjà utilisé sur un autre appareil, et n’en permet pas plus. Lancer %1$s risque d’y couper la lecture.</string>
+    <string name="line_taken_before_this">Ton abonnement est déjà utilisé sur un autre appareil, et n’en permet pas plus. Lancer la lecture ici risque de la couper là-bas.</string>
+    <string name="line_full_one">Ton abonnement ne se regarde que sur un appareil à la fois, et il est déjà utilisé. Arrête la lecture sur l’autre appareil, puis réessaie. Si tu viens de fermer une chaîne, attends quelques secondes.</string>
+    <string name="line_full_many">Ton abonnement permet %1$d lectures à la fois, et toutes sont utilisées. Arrête-en une, puis réessaie. Si tu viens de fermer une chaîne, attends quelques secondes.</string>
+    <string name="line_full_here">Un enregistrement sur cet appareil utilise ton abonnement. Attends la fin ou arrête-le, puis réessaie.</string>
+    <string name="line_full_server">Dispatcharr enregistre %1$s avec ton abonnement jusqu’à %2$s. Attends la fin ou arrête l’enregistrement, puis réessaie.</string>
 </resources>

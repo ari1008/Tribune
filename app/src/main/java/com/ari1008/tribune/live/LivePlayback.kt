@@ -53,6 +53,8 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     private val copies: suspend (Channel) -> List<Channel> = { emptyList() }, private val switches: () -> Boolean = { false },
     /** One of several on screen: only the one that is heard may ask the system for the sound, or they would silence each other. */
     isTile: Boolean = false,
+    /** Asked once the stream was refused: why, when every one the subscription allows is in use. */
+    private val lineFull: suspend () -> LiveError.LineFull? = { null },
 ) : Player.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val player: ExoPlayer = ExoPlayer.Builder(context, SoundDecoders.renderers(context))
@@ -73,6 +75,8 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     var size by mutableStateOf(VideoSize.UNKNOWN); private set
     var isPlaying by mutableStateOf(false); private set
     var failed by mutableStateOf(false); private set
+    /** Why it [failed], when that is every stream being in use. */
+    var full by mutableStateOf<LiveError.LineFull?>(null); private set
     /** The device has no decoder for the channel's sound. */
     var isSilent by mutableStateOf(false); private set
 
@@ -157,7 +161,7 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
         val address = if (file != null) "file:///recording" else channel.url ?: source?.stream(channel.id.removePrefix("xc"))
         again?.cancel(); watch?.cancel()
         player.stop()
-        hasPicture = false; received = 0
+        hasPicture = false; received = 0; full = null
         failed = address == null; isSilent = false; isWaiting = address != null; isBusy = false
         if (address == null) return
         // The recorder has the stream already.
@@ -211,14 +215,28 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
         isBusy = busy
         isWaiting = true
         // A single drop is often nothing: the same stream is asked once more before another copy.
-        if (!busy && ++cuts > 1) replace(ChannelFailover.Cut.STOPPED, ::askAgain) else askAgain()
+        if (!busy) cuts++
+        val goOn = { if (cuts > 1 && !busy) replace(ChannelFailover.Cut.STOPPED, ::askAgain) else askAgain() }
+        // Refused twice. The stream this device has just closed may still be counted: that one is waited out first.
+        if ((if (busy) tries else cuts) == 2 && !line.lingers()) unlessFull(goOn) else goOn()
     }
 
     private fun askAgain() {
         val wait = WAITS_MS.getOrNull(tries++)
-        if (wait == null) { failed = true; isWaiting = false; player.stop(); line.release(this); return }
+        if (wait == null) return unlessFull { failed = true; isWaiting = false; player.stop(); line.release(this) }
         again?.cancel()
         again = scope.launch { delay(wait); start() }
+    }
+
+    /** The panel is asked only now that no request of ours is open: it would count that one too. */
+    private fun unlessFull(otherwise: () -> Unit) {
+        player.stop()
+        again?.cancel(); watch?.cancel()
+        again = scope.launch {
+            val why = lineFull() ?: return@launch otherwise()
+            full = why; failed = true; isWaiting = false
+            line.release(this@LivePlayback, refused = true)
+        }
     }
 
     override fun onTracksChanged(tracks: Tracks) {

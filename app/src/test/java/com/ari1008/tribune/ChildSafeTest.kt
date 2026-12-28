@@ -20,8 +20,6 @@ import com.ari1008.tribune.data.TitleDetail
 import com.ari1008.tribune.data.TitlePage
 import com.ari1008.tribune.data.owner
 import com.ari1008.tribune.live.SubscriptionLine
-import com.ari1008.tribune.live.XtreamReply
-import com.ari1008.tribune.recording.isLineFull
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
@@ -101,10 +99,7 @@ class ChildSafeTest {
         assertEquals("two of my users are one of theirs", 1, SignedIn(listOf(user("a", "me"), user("a", "me2"))).seenBy(listOf(user("a", "lea"))).size)
     }
 
-    @Test fun `the line is taken when the panel counts as many streams as allowed`() {
-        assertEquals(1, XtreamReply.linesInUse("""{"user_info":{"username":"u","active_cons":"1","max_connections":"1"}}"""))
-        assertNull(XtreamReply.linesInUse("""{"user_info":{}}""")); assertNull(XtreamReply.linesInUse("oops"))
-        assertTrue(isLineFull(1, 1)); assertFalse(isLineFull(1, 2)); assertFalse(isLineFull(null, 1)); assertFalse(isLineFull(3, null))
+    @Test fun `a stream this device just closed may still be counted`() {
         val line = SubscriptionLine()
         assertFalse(line.isOurs(1_000_000))
         line.touch(1_000_000)

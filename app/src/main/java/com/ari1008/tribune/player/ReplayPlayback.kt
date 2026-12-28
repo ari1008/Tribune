@@ -23,6 +23,7 @@ import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.live.LiveError
+import com.ari1008.tribune.recording.lineFull
 import com.ari1008.tribune.live.LiveTv
 import com.ari1008.tribune.live.Replay
 import com.ari1008.tribune.live.ReplayId
@@ -113,7 +114,16 @@ class ReplayPlayback(context: Context, app: TribuneApp) : FilePlayback(context, 
         val now = System.currentTimeMillis()
         // The minute before would stop at the same place when nothing more than that minute came.
         val next = replay?.let { if (from <= startsAt + 1_000) startsAt else it.reopening(from, startsAt, now) }
-        if (wait == null || next == null) { app.line.release(this); player.stop(); error = LiveError.LineBusy(); isWaiting = false; return }
+        if (wait == null || next == null) {
+            opening?.cancel()
+            player.stop()
+            opening = scope.launch {
+                error = app.lineFull() ?: LiveError.LineBusy()
+                isWaiting = false
+                app.line.release(this@ReplayPlayback, refused = true)
+            }
+            return
+        }
         start(next, wait)
     }
 

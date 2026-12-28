@@ -302,7 +302,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                 val player = @Composable { PlayerPage(app, server, page, onClose = navigator::back, onCast = remote, onOther = { navigator.back(); navigator.open(it) }) }
                 // A downloaded film takes no stream.
                 val takesLine = remember { ReplayId.isOne(page.id) || page.id.startsWith(PanelId.SOURCE) && app.downloads.ready(app.films.owner, page.id) == null }
-                if (takesLine) LineCheck(app, null, navigator::back) { LineGuard(app, navigator::back, player) } else player()
+                if (takesLine) LineCheck(app, null, { ReplayId.read(page.id)?.title ?: runCatching { app.films.detail(page.id).title.name }.getOrNull() }, navigator::back) { LineGuard(app, navigator::back, player) } else player()
             }
         }
         return
@@ -310,12 +310,12 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     if (page is Page.Watch) {
         key(page) {
             val away = remember { app.cast.isActive }
-            LineCheck(app, page.channel, navigator::back) { if (away) LineGuard(app, navigator::back) { CastAway(app, server, page, onDone = remote, onClose = navigator::back) } else WatchPage(app, page, onCast = remote, onOpen = { if (it is Page.Multiview) navigator.replace(it) else navigator.open(it) }, onClose = navigator::back) }
+            LineCheck(app, page.channel, { app.live.state.value.channels.firstOrNull { it.id == page.channel }?.title }, navigator::back) { if (away) LineGuard(app, navigator::back) { CastAway(app, server, page, onDone = remote, onClose = navigator::back) } else WatchPage(app, page, onCast = remote, onOpen = { if (it is Page.Multiview) navigator.replace(it) else navigator.open(it) }, onClose = navigator::back) }
         }
         return
     }
     if (page is Page.Multiview) {
-        LineCheck(app, null, navigator::back) { LineGuard(app, navigator::back) { MultiviewPage(app, page.channels, navigator) } }
+        LineCheck(app, null, { null }, navigator::back) { LineGuard(app, navigator::back) { MultiviewPage(app, page.channels, navigator) } }
         return
     }
     if (page is Page.Cast) {

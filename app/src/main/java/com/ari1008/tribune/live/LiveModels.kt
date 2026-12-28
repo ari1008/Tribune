@@ -126,4 +126,12 @@ sealed class LiveError : Exception() {
     class Unreachable : LiveError()
     /** Off, or already playing somewhere else. */
     class LineBusy : LiveError()
+    /** Every stream the subscription allows is in use. */
+    class LineFull(val limit: Int, val holder: Holder) : LiveError()
+    /** What has the streams, as far as this device can tell. */
+    sealed interface Holder {
+        data object RecordingHere : Holder
+        data class Dispatcharr(val title: String, val until: Long) : Holder
+        data object Elsewhere : Holder
+    }
 }

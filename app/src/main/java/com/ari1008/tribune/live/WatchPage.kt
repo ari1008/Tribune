@@ -74,7 +74,9 @@ import com.ari1008.tribune.cast.LiveCastSource
 import com.ari1008.tribune.player.GrowingFile
 import com.ari1008.tribune.player.WholeScreen
 import com.ari1008.tribune.player.rememberSmallWindow
+import com.ari1008.tribune.recording.LineFullPage
 import com.ari1008.tribune.recording.LineQuestion
+import com.ari1008.tribune.recording.lineFull
 import com.ari1008.tribune.recording.RecordSheet
 import com.ari1008.tribune.recording.RecordingDot
 import com.ari1008.tribune.recording.rememberLineRisk
@@ -106,7 +108,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
     val m = LocalMetrics.current
     val tv = m.isTv
     val context = LocalContext.current
-    val playback = remember { LivePlayback(context.applicationContext, state.source, app.http, app.line, copies = live::copies, switches = { live.state.value.choices.switches }, recorded = { c -> app.recordings.running(c.id)?.let { r -> GrowingFile.Factory(app.recordings.file(r)) { app.recordings.running(c.id)?.id == r.id } } }) }
+    val playback = remember { LivePlayback(context.applicationContext, state.source, app.http, app.line, copies = live::copies, switches = { live.state.value.choices.switches }, lineFull = app::lineFull, recorded = { c -> app.recordings.running(c.id)?.let { r -> GrowingFile.Factory(app.recordings.file(r)) { app.recordings.running(c.id)?.id == r.id } } }) }
     // Fixed when the page opens: a star taken off must not move the channels under the remote.
     val channels = remember { live.listed(page.group).ifEmpty { state.channels } }
     var place by remember { mutableIntStateOf(channels.indexOfFirst { it.id == page.channel }.coerceAtLeast(0)) }
@@ -146,6 +148,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
     LaunchedEffect(controls, uses, playback.isPlaying, picking, recording, qualities) { if (controls && playback.isPlaying && !picking && !qualities && recording == null) { delay(if (handling) 8000 else 4000); controls = false } }
     BackHandler(tv && controls && playback.isPlaying) { controls = false }
     if (risk != null) { LineQuestion(app, risk, onClose); return }
+    playback.full?.let { if (!small.isOpen) { LineFullPage(it, playback::retry, onClose); return } }
     val picture = remember { FocusRequester() }
     val button = remember { FocusRequester() }
     var onPicture by remember { mutableStateOf(false) }

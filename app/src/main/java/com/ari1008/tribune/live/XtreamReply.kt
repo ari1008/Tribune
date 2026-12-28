@@ -52,8 +52,11 @@ object XtreamReply {
         )
     }
 
-    /** How many streams of the account play now. */
-    fun linesInUse(reply: String): Int? = (root(reply)?.get("user_info") as? JsonObject)?.number("active_cons")?.toInt()
+    /** How many streams of the account play now, and how many may. Null when the panel does not say. */
+    fun linesInUse(reply: String): LinesInUse? {
+        val account = root(reply)?.get("user_info") as? JsonObject ?: return null
+        return LinesInUse(account.number("active_cons")?.toInt() ?: return null, account.number("max_connections")?.toInt()?.takeIf { it > 0 } ?: return null)
+    }
 
     /**
      * What one channel showed and will show, oldest first. Where the panel marks what it still has, only that is kept,

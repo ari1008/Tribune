@@ -22,6 +22,7 @@ import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.films.IptvFilms
 import com.ari1008.tribune.films.WatchRules
 import com.ari1008.tribune.live.LiveError
+import com.ari1008.tribune.recording.lineFull
 import com.ari1008.tribune.live.LiveTv
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -98,8 +99,17 @@ class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFi
 
     override fun onPlayerError(error: PlaybackException) {
         keep()
+        if (error.errorCode in 2000..2999) {
+            loading?.cancel()
+            loading = scope.launch {
+                player.stop()
+                this@PanelPlayback.error = app.lineFull() ?: LiveError.LineBusy()
+                isWaiting = false
+                app.line.release(this@PanelPlayback, refused = true)
+            }
+            return
+        }
         this.error = when (error.errorCode) {
-            in 2000..2999 -> LiveError.LineBusy()
             in 3000..4999 -> ServerError.NotPlayable()
             else -> error
         }
