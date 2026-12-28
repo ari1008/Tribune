@@ -738,6 +738,12 @@ Three layouts (`LiveTVLayout`): Channels (`LiveChannelPageViewController`, the d
 **Xtream Codes** (`RivuletCore/IPTV/XtreamService.swift`) gives the live channels: account check on `player_api.php` with no `action`, channels from `get_live_streams` + `get_live_categories` (not `get.php`), guide from one bulk `xmltv.php`, streams `/live/<user>/<pass>/<id>.ts`. Panels mix ints and strings for the same field, so replies are walked by hand; never put a reply body in a log or error, `player_api.php` echoes the password. Never loop `get_short_epg` across channels: it gets users rate-banned. Films and series are in `XtreamService+Films.swift`, see "IPTV films and series".
 iOS reads the same `LiveTVDataStore` and saved sources and adds sources through the same `LiveTVSourceConnector`. Dispatcharr API keys and M3U playlist/guide URLs (which often embed credentials) live in the Keychain (`liveTVSourceToken_`, `liveTVSourceM3U_`, `liveTVSourceEPG_` + source id); the saved source JSON keeps one only if the Keychain write fails. An M3U source id is a hash of its URL (`m3uSourceId`), never the URL itself; older URL-keyed sources are re-keyed on launch with their saved channel ids renamed.
 
+**Replay** (`RivuletCore/LiveTV/CatchUp/`): the page of the channels that keep their programmes, by day. The chip shows only
+when a channel has a `ChannelArchive`; both apps draw one `ReplayPageModel`.
+- A panel is asked for one channel's listings when its page opens (`get_simple_data_table`), never for the whole lineup.
+- With no panel the past comes from the guide file, kept up to 14 days for those channels only (`GuideFilter.replayedSince`).
+- Opening a channel's page plays nothing; only choosing a programme takes the subscription's stream.
+
 **A Dispatcharr source with a key is a recorder only** (`IPTVProvider.isRecorderOnly`): its playlist and guide are never
 asked for, and it records the channels of an Xtream subscription both know (`LiveTVDataStore.recorder(for:)`). Show Its
 Channels on the source's page brings its own channels back.
