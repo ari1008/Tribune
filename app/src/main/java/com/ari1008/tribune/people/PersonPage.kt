@@ -95,6 +95,19 @@ fun PersonPage(app: TribuneApp, id: String, access: Access, navigator: Navigator
         Text(stringResource(R.string.tab_live), Modifier.padding(top = 16.dp), style = Type.section)
         Switch(stringResource(R.string.people_live), stringResource(if (viewer.isChild) R.string.people_live_child else R.string.people_live_about), viewer.seesLive, Modifier.remembersFocus("live")) { store.setWatchesLive(id, it) }
 
+        val servers = app.homeAccounts.distinctBy { it.serverId }
+        if (viewer.isChild && servers.size > 1) {
+            Text(stringResource(R.string.people_given), Modifier.padding(top = 16.dp), style = Type.section)
+            Text(stringResource(R.string.people_given_about), color = Palette.secondary)
+            for (one in servers) {
+                val isGiven = viewer.servers?.contains(one.serverId) ?: true
+                Switch(one.serverName, one.userName, isGiven, Modifier.remembersFocus("given:${one.serverId}")) { gives ->
+                    val now = viewer.servers ?: servers.mapTo(HashSet()) { it.serverId }
+                    store.giveServers(id, if (gives) now + one.serverId else now - one.serverId)
+                }
+            }
+        }
+
         Text(stringResource(R.string.people_servers), Modifier.padding(top = 16.dp), style = Type.section)
         Text(stringResource(R.string.people_servers_about), color = Palette.secondary)
         var revision by remember { mutableStateOf(0) }

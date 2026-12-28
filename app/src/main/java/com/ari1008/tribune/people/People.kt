@@ -22,6 +22,8 @@ data class Viewer(
     val childAge: Int? = null,
     /** Whether they watch the home's live TV and IPTV films. Null for those added before there was a choice, who do. */
     val watchesLive: Boolean? = null,
+    /** The servers a child was given. Null for all there were when they came; one added after that waits to be given. */
+    val servers: Set<String>? = null,
 ) {
     val isFirst get() = id == FIRST
     val isChild get() = !isFirst && childAge != null
@@ -71,6 +73,10 @@ data class People(
     fun aged(id: String, age: Int?) = if (!isManager || id == Viewer.FIRST || age != null && Viewer.FIRST !in coded) this else changing(id) { it.copy(childAge = age) }
     fun watchingLive(id: String, watches: Boolean) = if (!isManager || id == Viewer.FIRST) this else changing(id) { it.copy(watchesLive = watches) }
 
+    fun givingServers(id: String, servers: Set<String>) = if (!isManager || id == Viewer.FIRST) this else changing(id) { it.copy(servers = servers) }
+    /** A server is about to be added to those [there] were: the children keep what they had. */
+    fun beforeNewServer(there: Set<String>) = copy(viewers = viewers.map { if (it.isChild && it.servers == null) it.copy(servers = there) else it })
+
     /** Whether the children's profiles would open on everyone else's without this code. */
     fun needsCode(id: String) = id == Viewer.FIRST && hasChildren
 
@@ -117,6 +123,8 @@ class PeopleStore(
     fun rename(id: String, name: String) = keep(_state.value.renaming(id, name))
     fun setChildAge(id: String, age: Int?) = keep(_state.value.aged(id, age))
     fun setWatchesLive(id: String, watches: Boolean) = keep(_state.value.watchingLive(id, watches))
+    fun giveServers(id: String, servers: Set<String>) = keep(_state.value.givingServers(id, servers))
+    fun beforeNewServer(there: Set<String>) = keep(_state.value.beforeNewServer(there))
     /** Removes a person and all they had. */
     fun delete(id: String) {
         if (id == Viewer.FIRST) return

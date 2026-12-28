@@ -32,13 +32,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.BuildConfig
 import com.ari1008.tribune.R
-import com.ari1008.tribune.music.Crossfade
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.alerts.isTv
 import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.live.Reading
+import com.ari1008.tribune.music.Crossfade
 import com.ari1008.tribune.people.Access
 import com.ari1008.tribune.people.ViewerBadge
+import com.ari1008.tribune.requests.LinkButton
 import com.ari1008.tribune.widgets.ArrivalsWidget
 import com.ari1008.tribune.widgets.TeamsWidget
 import com.ari1008.tribune.widgets.ToWatchWidget
@@ -70,6 +71,7 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
                 ActionButton(stringResource(R.string.manage_open), { navigator.open(Page.Manage) }, Modifier.remembersFocus("manage"), Icons.shield)
             }
             for (one in server.parts) SignedInServer(app, server, one)
+            if (server.parts.distinctBy { it.account.serverId }.size > 1) FirstServer(app, server)
             Text(stringResource(R.string.server_add_about), color = Palette.secondary)
             ActionButton(stringResource(R.string.server_add), { navigator.open(Page.AddServer) }, Modifier.remembersFocus("addServer"), Icons.plus)
             Text(stringResource(R.string.people), Modifier.padding(top = 16.dp), style = Type.section)
@@ -147,6 +149,22 @@ private fun SignedInServer(app: TribuneApp, all: MediaServer, server: MediaServe
             ActionButton(stringResource(R.string.sign_out), { app.signOut(server) }, main = true)
         }
     } else ActionButton(stringResource(R.string.sign_out), { asking = true }, spot)
+    LinkButton(app, server, all.label(server))
+}
+
+/** Which server plays what several have. */
+@Composable
+private fun FirstServer(app: TribuneApp, all: MediaServer) {
+    var first by remember { mutableStateOf(app.firstServer) }
+    Text(stringResource(R.string.first_server), Modifier.padding(top = 16.dp), style = Type.section)
+    Text(stringResource(R.string.first_server_about), color = Palette.secondary)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // In an order that stays: the button pressed must not leave from under the remote.
+        for (one in all.parts.distinctBy { it.account.serverId }.sortedBy { all.label(it) }) {
+            val id = one.account.serverId
+            Chip(all.label(one), id == first, { first = id; app.prefer(id) }, Modifier.remembersFocus("first:$id"))
+        }
+    }
 }
 
 /** The subscription's films and series, and the lock on its pornography. */

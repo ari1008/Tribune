@@ -60,7 +60,7 @@
     <string name="sign_out_question">Sign out of this server on this device?</string>
     <string name="version">Version %1$s</string>
     <string name="about">Tribune is an unofficial, noncommercial app based on Rivulet by Bain Gurley, under the PolyForm Noncommercial 1.0.0 license.\nhttps://polyformproject.org/licenses/noncommercial/1.0.0\n\nRequired Notice: Copyright (C) 2025-2026 Bain Gurley</string>
-    <string name="open_source">Built with Jetpack Compose, Media3, OkHttp, Coil and kotlinx libraries, and Google\'s Material Icons, all under the Apache License 2.0. Dolby, DTS and MP2 sound is decoded by FFmpeg 6.0.2, under the LGPL 2.1; its build script comes with Tribune’s code on GitHub.</string>
+    <string name="open_source">Built with Jetpack Compose, Media3, OkHttp, Coil, ZXing and kotlinx libraries, and Google\'s Material Icons, all under the Apache License 2.0. Dolby, DTS and MP2 sound is decoded by FFmpeg 6.0.2, under the LGPL 2.1; its build script comes with Tribune’s code on GitHub.</string>
     <string name="pause">Pause</string>
     <string name="next_episode">Next Episode</string>
     <string name="skip_intro">Skip Intro</string>
@@ -880,7 +880,7 @@
     <string name="error_not_emby">That address isn’t an Emby, Jellyfin or Silo server. Check the port.</string>
     <string name="quick_connect">Jellyfin or Silo: Quick Connect</string>
     <string name="error_no_quick_connect">Quick Connect is off on this server. Turn it on in its settings, or use your password.</string>
-    <string name="server_add_about">Emby, Jellyfin, Plex and Silo can be used together: their films, series, music and photos are shown side by side.</string>
+    <string name="server_add_about">Emby, Jellyfin, Plex and Silo can be used together: their films and series are brought together, each title once, with a choice of the server that plays it. Nothing is copied from one server to another.</string>
     <string name="requests_none">Connect your Seerr or Silo server to ask for movies and shows your server does not have.</string>
     <string name="requests_look">Look in requests</string>
     <string name="seerr_about">Asks your server’s owner for movies and shows it does not have. Works with Seerr, Overseerr, Jellyseerr and Silo.</string>
@@ -898,4 +898,26 @@
     <string name="silo_password">Silo didn’t accept that user name and password. If your account has several profiles, write the profile after the name, like name#Profile.</string>
     <string name="silo_own_address">This is the main address of a Silo server. Type the one it gives for Jellyfin apps, usually with port 8096.</string>
     <string name="silo_code">In a browser signed in to Silo, open your server’s address followed by /activate, type this code and choose the profile.</string>
+    <string name="ask_discord">Ask on Discord for %1$s</string>
+    <string name="ask_link">Ask for it on %1$s</string>
+    <string name="ask_copied">Title copied: paste it in the channel.</string>
+    <string name="ask_nothing_opens">Nothing on this device opens this link.</string>
+    <string name="ask_scan">Scan this code with a phone to ask.</string>
+    <string name="ask_places">This server’s owner takes requests here.</string>
+    <string name="link_add">Add a Link for Requests</string>
+    <string name="link_change">Change the Link for Requests</string>
+    <string name="link_set">Requests: %1$s</string>
+    <string name="link_about">Where this server’s owner takes requests: a Discord invitation or a web page. Leave it empty to remove it.</string>
+    <string name="link_refused">This is not a link.</string>
+    <string name="all_films">All Movies</string>
+    <string name="all_series">All Shows</string>
+    <string name="new_films">New Movies</string>
+    <string name="new_series">New Shows</string>
+    <string name="play_from">Play from</string>
+    <string name="only_on">On %1$s</string>
+    <string name="first_server">Play first from</string>
+    <string name="first_server_about">When several servers have the same title, it shows once and this server plays it. You can still choose another one on its page.</string>
+    <string name="people_given">Servers they can see</string>
+    <string name="people_given_about">A server you add later stays hidden here until you turn it on. A title too old for them on one server is hidden on all.</string>
+    <string name="child_no_server">None of the servers is open to you yet.</string>
 </resources>

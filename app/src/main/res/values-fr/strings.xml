@@ -60,7 +60,7 @@
     <string name="sign_out_question">Se déconnecter de ce serveur sur cet appareil ?</string>
     <string name="version">Version %1$s</string>
     <string name="about">Tribune est une app non officielle et non commerciale, tirée de Rivulet de Bain Gurley, sous licence PolyForm Noncommercial 1.0.0.\nhttps://polyformproject.org/licenses/noncommercial/1.0.0\n\nRequired Notice: Copyright (C) 2025-2026 Bain Gurley</string>
-    <string name="open_source">Faite avec Jetpack Compose, Media3, OkHttp, Coil, les bibliothèques kotlinx et les icônes Material de Google, sous licence Apache 2.0. Le son Dolby, DTS et MP2 est décodé par FFmpeg 6.0.2, sous licence LGPL 2.1 ; de quoi le reconstruire se trouve avec le code de Tribune sur GitHub.</string>
+    <string name="open_source">Faite avec Jetpack Compose, Media3, OkHttp, Coil, ZXing, les bibliothèques kotlinx et les icônes Material de Google, sous licence Apache 2.0. Le son Dolby, DTS et MP2 est décodé par FFmpeg 6.0.2, sous licence LGPL 2.1 ; de quoi le reconstruire se trouve avec le code de Tribune sur GitHub.</string>
     <string name="pause">Pause</string>
     <string name="next_episode">Épisode suivant</string>
     <string name="skip_intro">Passer l\'intro</string>
@@ -883,7 +883,7 @@
     <string name="error_not_emby">Cette adresse n’est pas celle d’un serveur Emby, Jellyfin ou Silo. Vérifie le port.</string>
     <string name="quick_connect">Jellyfin ou Silo : Quick Connect</string>
     <string name="error_no_quick_connect">Quick Connect est coupé sur ce serveur. Active-le dans ses réglages, ou utilise ton mot de passe.</string>
-    <string name="server_add_about">Emby, Jellyfin, Plex et Silo s’utilisent ensemble : leurs films, séries, musiques et photos s’affichent côte à côte.</string>
+    <string name="server_add_about">Emby, Jellyfin, Plex et Silo s’utilisent ensemble : leurs films et séries sont réunis, chaque titre une seule fois avec le choix du serveur qui le lit. Rien n’est copié d’un serveur à l’autre.</string>
     <string name="requests_none">Connecte ton serveur Seerr ou Silo pour demander les films et séries que ton serveur n’a pas.</string>
     <string name="requests_look">Chercher dans les demandes</string>
     <string name="seerr_about">Demande au serveur les films et séries qu’il n’a pas. Marche avec Seerr, Overseerr, Jellyseerr et Silo.</string>
@@ -901,4 +901,26 @@
     <string name="silo_password">Silo a refusé ce nom et ce mot de passe. Si ton compte a plusieurs profils, écris le profil après le nom, comme nom#Profil.</string>
     <string name="silo_own_address">C’est l’adresse principale d’un serveur Silo. Tape celle qu’il donne pour les apps Jellyfin, souvent avec le port 8096.</string>
     <string name="silo_code">Dans un navigateur connecté à Silo, ouvre l’adresse de ton serveur suivie de /activate, tape ce code et choisis le profil.</string>
+    <string name="ask_discord">Demander sur Discord pour %1$s</string>
+    <string name="ask_link">Demander à %1$s</string>
+    <string name="ask_copied">Titre copié : colle-le dans le salon.</string>
+    <string name="ask_nothing_opens">Rien n’ouvre ce lien sur cet appareil.</string>
+    <string name="ask_scan">Scanne ce code avec un téléphone pour faire ta demande.</string>
+    <string name="ask_places">Le propriétaire de ce serveur prend les demandes ici.</string>
+    <string name="link_add">Ajouter un lien pour les demandes</string>
+    <string name="link_change">Changer le lien pour les demandes</string>
+    <string name="link_set">Demandes : %1$s</string>
+    <string name="link_about">Là où le propriétaire de ce serveur prend les demandes : une invitation Discord ou une page web. Laisse vide pour l’enlever.</string>
+    <string name="link_refused">Ce n’est pas un lien.</string>
+    <string name="all_films">Tous les films</string>
+    <string name="all_series">Toutes les séries</string>
+    <string name="new_films">Films ajoutés récemment</string>
+    <string name="new_series">Séries ajoutées récemment</string>
+    <string name="play_from">Lire depuis</string>
+    <string name="only_on">Sur %1$s</string>
+    <string name="first_server">Lire d’abord depuis</string>
+    <string name="first_server_about">Quand plusieurs serveurs ont le même titre, il s’affiche une seule fois et ce serveur le lit. Tu peux toujours en choisir un autre sur sa fiche.</string>
+    <string name="people_given">Serveurs visibles</string>
+    <string name="people_given_about">Un serveur ajouté plus tard reste caché ici tant que tu ne l’actives pas. Un titre pour plus grand sur un serveur est caché sur tous.</string>
+    <string name="child_no_server">Aucun serveur n’est encore ouvert pour toi.</string>
 </resources>

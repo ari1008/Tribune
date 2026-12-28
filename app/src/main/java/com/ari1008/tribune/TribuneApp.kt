@@ -44,6 +44,7 @@ import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.PlexRoute
 import com.ari1008.tribune.data.PlexServer
 import com.ari1008.tribune.data.PlexSignIn
+import com.ari1008.tribune.data.Refusals
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.ServerTag
 import com.ari1008.tribune.data.SignedIn
@@ -67,6 +68,7 @@ import com.ari1008.tribune.people.Viewer
 import com.ari1008.tribune.recording.RecordingCenter
 import com.ari1008.tribune.recording.ServerRecorder
 import com.ari1008.tribune.requests.RequestCenter
+import com.ari1008.tribune.requests.RequestLinks
 import com.ari1008.tribune.services.Ratings
 import com.ari1008.tribune.services.ServiceHttp
 import com.ari1008.tribune.services.ServiceKeys
@@ -179,6 +181,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val keys by lazy { ServiceKeys(vault, serviceHttp) }
     /** The person's Seerr or Silo, at the address they typed. */
     val requests: RequestCenter get() = requests(viewer)
+    /** Where the owners of the servers take requests otherwise. */
+    val requestLinks by lazy { RequestLinks(vault) }
     /** One account for each person: the server then knows who asked. */
     private val centers = HashMap<String?, RequestCenter>()
     private val requestHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()) }
@@ -262,13 +266,15 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     }
 
     private var openedFor: Int? = null
+    /** What the servers refuse the child here. */
+    private var refusals = Refusals()
 
     private fun open(account: Account, tag: ServerTag?, age: Int?): MediaServer {
         val whole = when (account.kind) {
             ServerKind.PLEX -> PlexServer(account, device, http, plexRoute, tag) { known -> plexSignIn.again(known)?.also { withContext(Dispatchers.Main) { moved(it) } } }.also { background.launch { it.settle() } }
             else -> EmbyServer(account, device, http)
         }
-        val server = age?.let { ChildSafeServer(whole, it) } ?: whole
+        val server = age?.let { ChildSafeServer(whole, it, refusals) } ?: whole
         return if (tag == null) server else TaggedServer(server, tag)
     }
     private fun moved(account: Account) {
@@ -286,13 +292,23 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         // The same servers seen by a child are others.
         val age = people.state.value.childAge
         val open = if (age != openedFor) emptyMap() else _server.value?.parts.orEmpty().filter { it.owner != fresh }.associateBy { it.owner }
+        if (age != openedFor) refusals = Refusals()
         openedFor = age
-        val servers = signedIn.seenBy(accounts.own(viewer)).map { open[it.owner] ?: open(it, signedIn.tag(it.owner), age) }
+        val servers = signedIn.seenBy(accounts.own(viewer), people.state.value.active?.takeIf { it.isChild }?.servers).map { open[it.owner] ?: open(it, signedIn.tag(it.owner), age) }
         together?.cancel()
         together = null
-        _server.value = if (servers.size < 2) servers.firstOrNull() else AllServers(servers, CoroutineScope(SupervisorJob(background.coroutineContext[Job]) + Dispatchers.Main.immediate).also { together = it })
+        _server.value = if (servers.size < 2) servers.firstOrNull() else AllServers(servers, CoroutineScope(SupervisorJob(background.coroutineContext[Job]) + Dispatchers.Main.immediate).also { together = it }, known = catalog, refusals = refusals.takeIf { age != null })
         catalog.follow(_server.value?.let { if (age == null) it else ChildCatalog(it, age) })
         others.clear()
+    }
+
+    /** The server whose copy plays when several have a title. */
+    val firstServer: String? get() = signedIn.accounts.firstOrNull { it.serverId == signedIn.first }?.serverId ?: signedIn.accounts.firstOrNull()?.serverId
+    fun prefer(server: String) {
+        keep(signedIn.copy(first = server))
+        // In place: the page this was chosen on stays.
+        (_server.value as? AllServers)?.prefer(server)
+        catalog.reorder()
     }
 
     private val others = HashMap<String, MediaServer?>()
@@ -322,6 +338,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
 
     /** Beside the servers already there, or in the place of the old sign-in to the same one. */
     fun signedIn(account: Account) {
+        val there = signedIn.accounts.mapTo(HashSet()) { it.serverId }
+        if (there.isNotEmpty() && account.serverId !in there) people.beforeNewServer(there)
         keep(signedIn.with(account))
         gather(fresh = account.owner)
     }
@@ -331,6 +349,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         music.stop()
         keep(signedIn.without(leaving.owner))
         if (signedIn.accounts.none { it.serverId == leaving.account.serverId }) for (person in people.state.value.viewers) person.suffix?.let { takeAccount(it, leaving.account.serverId) }
+        if (signedIn.accounts.none { it.serverId == leaving.account.serverId }) requestLinks.set(leaving.account.serverId, "")
         gather()
         background.launch(Dispatchers.IO) { CatalogFiles(cacheDir.resolve("catalog")).remove(leaving.owner) }
         // The server may be off: the device is signed out either way.

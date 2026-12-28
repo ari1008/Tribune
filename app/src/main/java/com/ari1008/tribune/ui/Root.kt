@@ -227,7 +227,12 @@ fun TribuneRoot(app: TribuneApp) = TribuneTheme {
     val server by app.server.collectAsStateWithLifecycle()
     Box(Modifier.fillMaxSize().background(Palette.background)) {
         val current = server
-        if (current == null) SignInPage(app)
+        val here by app.people.state.collectAsStateWithLifecycle()
+        // A child whose servers were all taken back must not be offered to sign in to one.
+        if (current == null && here.childAge != null && app.homeAccounts.isNotEmpty()) {
+            val question by app.people.question.collectAsStateWithLifecycle()
+            if (question != PeopleStore.Question.NONE) WhoPage(app) else Message(stringResource(R.string.child_no_server), action = stringResource(R.string.people_change), onAction = app.people::offer)
+        } else if (current == null) SignInPage(app)
         else {
             val people by app.people.state.collectAsStateWithLifecycle()
             val question by app.people.question.collectAsStateWithLifecycle()
@@ -329,7 +334,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                     is Page.Saga -> SagaPage(server, page, navigator)
                     Page.Tonight -> TonightPage(app, server, navigator)
                     Page.Services -> ServicesPage(app, navigator)
-                    is Page.Requests -> RequestsPage(app, page.search, navigator)
+                    is Page.Requests -> RequestsPage(app, server, page.search, navigator)
                     is Page.Wanted -> WantedPage(app, server, page.key, navigator)
                     Page.SeerrAccount -> SeerrAccountPage(app, navigator)
                     Page.SendSettings -> SendPage(app, navigator)
