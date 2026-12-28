@@ -72,6 +72,8 @@ actor IPTVProvider: LiveTVProvider {
     private(set) var lastChannelFetch: Date?
     /// The Xtream account as last checked, for the streams it allows.
     private var xtreamInfo: XtreamAccountInfo?
+    /// Set by tests, to answer in place of a playlist's panel.
+    private var panelSession: URLSession?
     private var lastEPGFetch: Date?
 
     // Cache duration
@@ -138,7 +140,8 @@ actor IPTVProvider: LiveTVProvider {
     }
 
     /// Initialize for generic M3U source
-    init(m3uURL: URL, epgURL: URL?, sourceId: String, displayName: String) {
+    init(m3uURL: URL, epgURL: URL?, sourceId: String, displayName: String, session: URLSession? = nil) {
+        self.panelSession = session
         self.sourceType = .genericM3U
         self.sourceId = sourceId
         self.displayName = displayName
@@ -270,7 +273,7 @@ actor IPTVProvider: LiveTVProvider {
     func streamsInUse() async -> StreamsInUse? { await panel?.streamsInUse() }
 
     /// The subscription's panel; a playlist's address can lead to one too.
-    private var panel: XtreamService? { xtreamService ?? xtreamLogin.map { XtreamService(account: $0) } }
+    private var panel: XtreamService? { xtreamService ?? xtreamLogin.map { XtreamService(account: $0, session: panelSession) } }
 
     func refreshChannels() async throws -> [UnifiedChannel] {
         if isRecorderOnly { return [] }
