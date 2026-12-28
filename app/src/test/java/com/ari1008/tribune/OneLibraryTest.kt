@@ -6,6 +6,7 @@ package com.ari1008.tribune
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.AllServers
 import com.ari1008.tribune.data.ChildSafeServer
+import com.ari1008.tribune.data.GroupChoices
 import com.ari1008.tribune.data.Home
 import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.data.Kind
@@ -74,7 +75,8 @@ private class House(name: String, titles: List<Title>) :
     val marked = java.util.Collections.synchronizedList(ArrayList<String>())
     private suspend fun <T> say(what: () -> T): T { if (wait > 0) delay(wait); error?.let { throw it }; return what() }
     private fun of(kind: Kind) = titles.filter { it.kind == kind }
-    override suspend fun libraries() = say { listOf(Library("films", "Films", Kind.MOVIE), Library("series", "Séries", Kind.SERIES)) }
+    var libraries = listOf(Library("films", "Films", Kind.MOVIE), Library("series", "Séries", Kind.SERIES))
+    override suspend fun libraries() = say { libraries }
     override suspend fun home() = say { Home(null, titles.filter { it.positionMs > 0 }, listOf(Row(Library("films", "Films", Kind.MOVIE), of(Kind.MOVIE))), listOf(Library("films", "Films", Kind.MOVIE))) }
     override suspend fun titles(library: Library, sort: Sort, unwatchedOnly: Boolean, start: Int, limit: Int) = say { of(library.kind).let { all -> TitlePage((if (sort == Sort.ADDED) all.sortedByDescending { it.stamps.added } else all.sortedBy { it.name }).drop(start).take(limit), all.size) } }
     override suspend fun search(text: String) = say { titles.filter { text.lowercase() in it.name.lowercase() } }
@@ -253,6 +255,30 @@ class OneLibraryTest {
         nas.error = ServerError.Unreachable()
         assertThrows(ServerError.Unreachable::class.java) { runBlocking { server.titles(Library(AllServers.FILMS, "", Kind.MOVIE), Sort.TITLE, false, 0, 60) } }
         Unit
+    }
+
+    // Libraries put together
+
+    @Test fun `libraries of the same name are one, and those chosen by hand too`() = runBlocking {
+        big.libraries = listOf(Library("1", "Movies", Kind.MOVIE), Library("2", "Anime", Kind.SERIES))
+        val choices = MutableStateFlow(GroupChoices())
+        val server = AllServers(listOf(nas, tagged(big, big)), scope, 300, 50, 200, choices = choices)
+        assertEquals(listOf("", "", "Films", "Séries · nas", "Anime · big"), server.libraries().map { it.name })
+        val films = server.libraries()[2]
+        assertEquals(listOf("Dune", "Seul", "Seul"), server.titles(films, Sort.TITLE, false, 0, 60).titles.map { it.name })
+
+        val groups = server.groups()
+        choices.value = choices.value.joining(groups.first { it.title == "Anime" }.members[0], groups.first { it.title == "Séries" })
+        val series = server.libraries().single { it.kind == Kind.SERIES && it.name.isNotEmpty() }
+        assertEquals("Séries", series.name)
+        assertEquals(listOf("Lost"), server.titles(series, Sort.TITLE, false, 0, 60).titles.map { it.name })
+
+        // One off: what the other has is still there, under the same name.
+        big.error = ServerError.Unreachable()
+        assertEquals("Séries", server.libraries().single { it.id == series.id }.name)
+        assertEquals(listOf("Lost"), server.titles(series, Sort.TITLE, false, 0, 60).titles.map { it.name })
+        assertEquals(listOf("big"), server.groups().single { it.id == series.id }.absent)
+        assertEquals(listOf("Dune", "Seul"), server.titles(films, Sort.TITLE, false, 0, 60).titles.map { it.name })
     }
 
     // Children

@@ -30,15 +30,16 @@ class AllServers(
     servers: List<MediaServer>, private val scope: CoroutineScope, private val patience: Long = 8_000, private val shortPatience: Long = 1_500,
     /** How much later than a page's own server the others may say what they have of it. */ private val grace: Long = 2_000,
     private val known: KnownTitles? = null, /** What the servers refuse a child. */ private val refusals: Refusals? = null, private val now: () -> Long = System::currentTimeMillis,
+    /** Which libraries the person put together or apart. */ private val choices: StateFlow<GroupChoices> = MutableStateFlow(GroupChoices()),
 ) : MediaServer {
     @Volatile private var servers = servers
     override val parts: List<MediaServer> get() = servers
     /** Puts first the server whose copies are shown and played when another has them too. */
     fun prefer(server: String) {
         servers = servers.sortedBy { it.account.serverId != server }
-        synchronized(listings) { listings.clear() }; remembered.evictAll()
-        changed()
+        rearranged()
     }
+    private fun rearranged() { synchronized(listings) { listings.clear() }; remembered.evictAll(); changed() }
     override fun of(id: String): MediaServer =
         servers.firstOrNull { it is TaggedServer && it.tag.isOn(id) } ?: servers.firstOrNull { it !is TaggedServer } ?: servers.first()
 
@@ -49,7 +50,10 @@ class AllServers(
     private val _changes = MutableStateFlow(0)
     override val changes: StateFlow<Int> = _changes.asStateFlow()
     override fun changed() { synchronized(found) { found.clear() }; _changes.update { it + 1 } }
-    init { for (server in servers) scope.launch { var last = server.changes.value; server.changes.collect { if (it != last) { last = it; changed() } } } }
+    init {
+        for (server in servers) scope.launch { var last = server.changes.value; server.changes.collect { if (it != last) { last = it; changed() } } }
+        scope.launch { var last = choices.value; choices.collect { if (it != last) { last = it; rearranged() } } }
+    }
 
     // Asking all of them
 
@@ -191,7 +195,19 @@ class AllServers(
     private fun joined(all: List<Pair<MediaServer, List<Library>>>): List<Library> =
         JOINED.filter { (kind) -> all.count { (_, list) -> list.any { it.kind == kind } } > 1 }.map { (kind, id) -> Library(id, "", kind) }
     private fun together(all: List<Pair<MediaServer, List<Library>>>) = joined(all) + all.flatMap { (server, list) -> list.map { it.from(server) } }
-    override suspend fun libraries() = together(each { it.libraries() })
+    override suspend fun libraries(): List<Library> = each { it.libraries() }.let { all ->
+        val groups = arranged(all).filter { it.isJoined }
+        val taken = groups.flatMapTo(HashSet()) { group -> group.members.map { it.library.id } }
+        joined(all) + groups.map { Library(it.id, it.title, it.kind) } + all.flatMap { (server, list) -> list.filter { it.id !in taken }.map { it.from(server) } }
+    }
+    private fun placed(all: List<Pair<MediaServer, List<Library>>>) = all.flatMap { (server, list) ->
+        list.map { PlacedLibrary(server.account.serverId, if (server is TaggedServer) server.tag.off(it.id) else it.id, it) }
+    }
+    private fun arranged(all: List<Pair<MediaServer, List<Library>>>) =
+        LibraryGroups.arranged(placed(all), choices.value, synchronized(this) { quiet.map { it.account.serverId } }.toSet(), isChild = refusals != null)
+
+    /** Each library of films or series in its group, to look at and change. */
+    override suspend fun groups(): List<LibraryGroup> = arranged(each { it.libraries() }).filter { LibraryGroups.canJoin(it.members[0].library) }
 
     override suspend fun home(): Home {
         val homes = each { it.home() }
@@ -220,11 +236,14 @@ class AllServers(
     private val listings = object : LinkedHashMap<String, JoinedListing>() { override fun removeEldestEntry(eldest: Map.Entry<String, JoinedListing>) = size > 4 }
     override suspend fun titles(library: Library, sort: Sort, unwatchedOnly: Boolean, start: Int, limit: Int): TitlePage {
         val kind = JOINED.firstOrNull { it.second == library.id }?.first
-            ?: return of(library.id).titles(library, sort, unwatchedOnly, start, limit).let { page -> page.titles.forEach(::note); TitlePage(page.titles.filterNot(::isRefused), page.total) }
+        if (kind == null && !LibraryGroups.isGroup(library.id))
+            return of(library.id).titles(library, sort, unwatchedOnly, start, limit).let { page -> page.titles.forEach(::note); TitlePage(page.titles.filterNot(::isRefused), page.total) }
         val key = "${library.id}|$sort|$unwatchedOnly"
         // Started again from the top, it is read again.
-        val listing = synchronized(listings) { listings[key] }?.takeIf { start > 0 } ?: each { it.libraries() }.flatMap { (server, list) -> list.filter { it.kind == kind }.map { server to it } }.let { all ->
-            JoinedListing(all.map { (server, one) -> { from -> timely(server) { server.titles(one, sort, unwatchedOnly, from, limit) } } }, sort, ::rank) { note(it); !isRefused(it) }
+        val listing = synchronized(listings) { listings[key] }?.takeIf { start > 0 } ?: each { it.libraries() }.let { all ->
+            val members = if (kind != null) all.flatMap { it.second }.filter { it.kind == kind } else LibraryGroups.gathered(placed(all), choices.value)[library.id].orEmpty().map { it.library }
+            if (members.isEmpty()) throw ServerError.NotFound()
+            JoinedListing(members.map { one -> of(one.id).let { server -> { from -> timely(server) { server.titles(one, sort, unwatchedOnly, from, limit) } } } }, sort, ::rank) { note(it); !isRefused(it) }
         }.also { synchronized(listings) { listings[key] = it } }
         return listing.page(start, limit)
     }

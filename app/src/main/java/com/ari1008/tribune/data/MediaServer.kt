@@ -34,6 +34,8 @@ interface MediaServer : TitleSource, CatalogSource {
     suspend fun copies(title: Title): List<TitleCopy> = emptyList()
 
     suspend fun home(): Home
+    /** The libraries as they stand together, when there are several servers. */
+    suspend fun groups(): List<LibraryGroup> = emptyList()
     /** The collections the server keeps, such as a saga. */
     suspend fun sagas(): List<Title>
     suspend fun saga(id: String): List<Title>

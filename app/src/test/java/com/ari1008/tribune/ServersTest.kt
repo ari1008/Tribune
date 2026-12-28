@@ -136,7 +136,7 @@ class ServersTest {
         away.gate!!.complete(Unit)
         withTimeout(2_000) { server.changes.first { it > before } }
         assertEquals(emptyList<String>(), server.silent.value)
-        assertEquals(3, server.libraries().size)
+        assertEquals(listOf("", "Films"), server.libraries().map { it.name })
     }
     @Test fun `a slow server alone is waited for`() = runBlocking {
         home.error = ServerError.Unreachable()

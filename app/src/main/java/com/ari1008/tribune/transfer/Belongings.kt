@@ -35,7 +35,7 @@ data class Belongings(val settings: Map<String, Map<String, Value>> = emptyMap()
             "sport" to { key -> key.startsWith("follows") || key.startsWith("scores") },
             "live" to { key -> key == "choices" || key.startsWith("favorites") || key.startsWith("lists") },
             "people" to { key -> key == PeopleStore.KEY },
-            "adult" to { true }, "folderLock" to { true }, "films" to { key -> key == "on" },
+            "libraries" to { key -> key == "groups" }, "adult" to { true }, "folderLock" to { true }, "films" to { key -> key == "on" },
         )
         private val TRACKING = Regex("tracking(_viewer_[0-9a-f-]{8})?\\.json")
         internal fun mayLeave(file: String, key: String) = SETTINGS[file]?.invoke(key) == true

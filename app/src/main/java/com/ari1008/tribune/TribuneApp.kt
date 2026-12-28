@@ -46,6 +46,7 @@ import com.ari1008.tribune.catalog.StreamingGuide
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.AccountStore
 import com.ari1008.tribune.data.AllServers
+import com.ari1008.tribune.data.GroupStore
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.data.EmbySignIn
 import com.ari1008.tribune.data.Identity
@@ -236,6 +237,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val myList by lazy { MyList(PlexWatchlist(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).testServices(this).build(), device)) { if (people.state.value.childAge != null) null else _server.value?.parts.orEmpty().firstNotNullOfOrNull { it.account.plexToken } } }
     val shuffle = Shuffle()
     /** How the person here arranged their Home. */
+    /** The same for the whole home. */
+    val groups by lazy { GroupStore(getSharedPreferences("libraries", Context.MODE_PRIVATE)) }
     val homeStore by lazy { HomeStore(getSharedPreferences("home", Context.MODE_PRIVATE)) { viewer } }
     val platformLogos by lazy { PlatformLogos { keys.tmdb?.let { tmdb -> suspend { tmdb.providers() } } } }
     /** Told by TMDB with the person's key, or by their Seerr. */
@@ -326,7 +329,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         val servers = signedIn.seenBy(accounts.own(viewer), people.state.value.active?.takeIf { it.isChild }?.servers).map { open[it.owner] ?: open(it, signedIn.tag(it.owner), age) }
         together?.cancel()
         together = null
-        _server.value = if (servers.size < 2) servers.firstOrNull() else AllServers(servers, CoroutineScope(SupervisorJob(background.coroutineContext[Job]) + Dispatchers.Main.immediate).also { together = it }, known = catalog, refusals = refusals.takeIf { age != null })
+        _server.value = if (servers.size < 2) servers.firstOrNull() else AllServers(servers, CoroutineScope(SupervisorJob(background.coroutineContext[Job]) + Dispatchers.Main.immediate).also { together = it }, known = catalog, refusals = refusals.takeIf { age != null }, choices = groups.choices)
         catalog.follow(_server.value?.let { if (age == null) it else ChildCatalog(it, age) })
         others.clear()
     }
