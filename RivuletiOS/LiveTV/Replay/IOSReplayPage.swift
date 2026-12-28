@@ -93,8 +93,8 @@ private struct IOSReplayChannelRow: View {
             HStack(spacing: 14) {
                 IOSChannelRing(station: station, progress: nil, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(verbatim: station.name).font(.callout.bold()).foregroundStyle(AppTheme.text).lineLimit(2)
                     Text(verbatim: station.replayText).font(.footnote).foregroundStyle(AppTheme.secondaryText)
+                    Text(verbatim: station.name).font(.callout.bold()).foregroundStyle(AppTheme.text).lineLimit(2)
                 }
                 Spacer(minLength: 0)
             }
