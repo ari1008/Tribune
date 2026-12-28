@@ -16,6 +16,15 @@ final class SportEventCell: UICollectionViewCell {
         let channelName: String?
         /// Select plays that channel now.
         let isPlayable: Bool
+
+        init(event: SportEvent, broadcasts: [Broadcast], scores: ScoreGuard) {
+            let live = event.liveChannel(among: broadcasts, at: Date())
+            let channel = live ?? (event.state == .scheduled ? broadcasts.first?.channel : nil)
+            self.event = scores.shown(event)
+            hidesScore = scores.hides(event)
+            channelName = channel.map { ChannelName.title(of: $0.name) }
+            isPlayable = live != nil
+        }
     }
 
     private let card = SportGradientView()

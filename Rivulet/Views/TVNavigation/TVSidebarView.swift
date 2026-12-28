@@ -737,6 +737,7 @@ struct TVSidebarView: View {
             case .sport: return SportViewController()
             case .requests: return RequestsViewController()
             case .collections: return CollectionsViewController()
+            case .tonight: return TonightViewController()
             }
         case .library(let key):
             // The shell caches per `SidebarTab`, so each library key gets its

@@ -7,6 +7,8 @@ import Foundation
 struct ShellTopBarItem: Hashable {
     enum Kind: Hashable {
         case home, liveTV, sport, discover
+        /// The evening on one page.
+        case tonight
         /// Every library, list and request page.
         case mySpace
         case search
@@ -17,6 +19,7 @@ struct ShellTopBarItem: Hashable {
             case .home: self = .home
             case .liveTV, .page(.channels): self = .liveTV
             case .page(.sport): self = .sport
+            case .page(.tonight): self = .tonight
             case .discover: self = .discover
             case .mySpace, .library, .providerLibrary, .playlists, .watchlist, .favorites, .page(.collections), .page(.requests):
                 self = .mySpace
@@ -37,7 +40,17 @@ struct ShellTopBarItem: Hashable {
         case .sport: String(localized: "Sport")
         case .discover: String(localized: "Discover")
         case .mySpace: String(localized: "My Space")
+        case .tonight: String(localized: "Tonight for You")
         case .search: String(localized: "Search")
+        }
+    }
+
+    /// The places that are their symbol alone in the bar.
+    var symbol: String? {
+        switch kind {
+        case .search: "magnifyingglass"
+        case .tonight: "moon.stars.fill"
+        case .home, .liveTV, .sport, .discover, .mySpace: nil
         }
     }
 }
@@ -47,7 +60,7 @@ enum ShellTopBarModel {
     /// Empty when there is nowhere else to go: the pages then keep the sidebar's pill.
     static func items(from sections: [ShellSidebarSection]) -> [ShellTopBarItem] {
         let tabs = sections.flatMap(\.items).map(\.tab)
-        let items = [ShellTopBarItem.Kind.home, .liveTV, .sport, .discover, .mySpace, .search].compactMap { kind -> ShellTopBarItem? in
+        let items = [ShellTopBarItem.Kind.home, .liveTV, .sport, .discover, .mySpace, .tonight, .search].compactMap { kind -> ShellTopBarItem? in
             // The Channels page is part of Live TV, but Live TV itself is where its place leads.
             guard let tab = tabs.first(where: { ShellTopBarItem.Kind($0) == kind && $0 != .page(.channels) }) else { return nil }
             return ShellTopBarItem(kind: kind, tab: kind == .mySpace ? .mySpace : tab)

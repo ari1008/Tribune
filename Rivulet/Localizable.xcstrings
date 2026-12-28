@@ -4563,6 +4563,16 @@
         }
       }
     },
+    "A Movie" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un film"
+          }
+        }
+      }
+    },
     "A to Z" : {
       "localizations" : {
         "de" : {
@@ -6183,6 +6193,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annoncé sur %@. Aucune de tes chaînes ne porte ce nom."
+          }
+        }
+      }
+    },
+    "Another One" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre"
           }
         }
       }
@@ -18776,6 +18796,16 @@
         }
       }
     },
+    "Follow a team or a competition to see its matches here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivez une équipe ou une compétition pour voir ses matchs ici."
+          }
+        }
+      }
+    },
     "Football" : {
       "localizations" : {
         "fr" : {
@@ -27787,6 +27817,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器都沒有 %@。"
+          }
+        }
+      }
+    },
+    "None of your teams plays tonight." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune de vos équipes ne joue ce soir."
           }
         }
       }
@@ -43942,6 +43982,26 @@
         }
       }
     },
+    "Started now, it ends at %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancé maintenant, il finit à %@"
+          }
+        }
+      }
+    },
+    "Started now, it ends at %@, before %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lancé maintenant, il finit à %1$@, avant %2$@"
+          }
+        }
+      }
+    },
     "Starting Soon" : {
       "localizations" : {
         "de" : {
@@ -50376,6 +50436,16 @@
         }
       }
     },
+    "Tonight for You" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce soir pour vous"
+          }
+        }
+      }
+    },
     "Too many requests. Try again in a moment." : {
       "localizations" : {
         "fr" : {
@@ -55789,6 +55859,16 @@
         }
       }
     },
+    "Your Matches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos matchs"
+          }
+        }
+      }
+    },
     "Your own TMDB key, for Discover and the collections by streaming service." : {
       "localizations" : {
         "fr" : {
@@ -56333,6 +56413,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器拒絕了此影片。它可能已被移動，或者你的存取權限已更改。"
+          }
+        }
+      }
+    },
+    "Your Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos séries"
           }
         }
       }
