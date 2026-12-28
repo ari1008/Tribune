@@ -93,6 +93,14 @@ final class JoinedTitlesTests: XCTestCase {
         XCTAssertEqual(shown[1].id, "other:x|9.recentlyAdded", "a server that is not one of them keeps its row")
     }
 
+    func test_aTitleInTwoLibrariesOfItsServerIsThereOnce() {
+        let shown = rows([row("\(big)|1.recentlyAdded", [item("a", big, tmdb: "1")]),
+                          row("\(small)|7.recentlyAdded", [item("s", small, tmdb: "2"), item("n", small)]),
+                          row("\(small)|8.recentlyAdded", [item("s", small, tmdb: "2"), item("n", small)])])
+        XCTAssertEqual(shown.count, 1)
+        XCTAssertEqual(shown[0].items.map(\.ref.itemID).sorted(), ["a", "n", "s"])
+    }
+
     func test_aKindOneServerHasKeepsItsRows() {
         let own = [row("\(big)|1.recentlyAdded", [item("a", big)]), row("\(big)|2.recentlyAdded", [item("b", big)]),
                    row("\(small)|3.recentlyAdded", [item("c", small, .show)])]

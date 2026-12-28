@@ -39,7 +39,9 @@ nonisolated enum JoinedTitles {
         func rank(_ item: MediaItem) -> Int? { servers.firstIndex(of: item.ref.providerID) }
         var shown: [MediaItem] = []
         var places: [String: Int] = [:]
-        for item in items {
+        var seen: Set<MediaItemRef> = []
+        // One title can be in two libraries of its server: two cards of one id leave holes in a row.
+        for item in items where seen.insert(item.ref).inserted {
             let keys = keysOf(item)
             guard let itemRank = rank(item), !keys.isEmpty else {
                 shown.append(item)
