@@ -36,8 +36,8 @@ enum SportEventMenu {
 
     static func actions(for event: SportEvent, broadcasts: [Broadcast], replays: [ChannelReplay],
                         handlers: Handlers) -> [[TileMenuAction]] {
-        [watch(event, broadcasts, handlers.play), watchAgain(event, replays, handlers.playReplay), TVTeamRecordings.actions(for: event),
-         score(event), follow(event)]
+        [watch(event, broadcasts, handlers.play), watchAgain(event, replays, handlers.playReplay),
+         score(event), follow(event), TVTeamRecordings.actions(for: event)]
             .filter { !$0.isEmpty }
     }
 

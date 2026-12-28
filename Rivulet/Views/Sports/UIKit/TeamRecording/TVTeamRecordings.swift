@@ -42,7 +42,8 @@ enum TVTeamRecordings {
             return TileMenuAction(title: isRecorded ? "Stop Recording \(team.shortName) Matches" : "Record All \(team.shortName) Matches",
                                   systemImage: isRecorded ? "record.circle.fill" : "record.circle") { toggle(team, isRecorded: !isRecorded) }
         }
-        return match + teams
+        // Last, and the switches first: a row that appears must not slide another under the focus.
+        return teams + match
     }
 
     private static func toggle(_ team: SportTeam, isRecorded: Bool) {
