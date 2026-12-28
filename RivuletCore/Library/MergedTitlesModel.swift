@@ -206,7 +206,8 @@ final class MergedTitlesModel: ObservableObject {
             var listing = library.listing
             listing.isAnswering = library.asked != nil && !library.isLate && !(listing.confirmed.isEmpty && listing.kept.isEmpty)
             return listing
-        }, sort: request.sort, limit: limit)
+        }, sort: request.sort, limit: limit, joined: MediaProviderRegistry.shared.joinedServers)
+        KnownTitles.shared.learn(page.titles)
         for index in page.unsure where libraries[index].asked == nil && libraries[index].failure == nil { ask(index) }
         let isShorter = page.titles.count < titles.count && libraries.contains { $0.asked != nil && !$0.isLate }
         let shown = isShorter ? MergedTitles.filled(page.titles, from: titles) : page.titles

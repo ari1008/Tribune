@@ -136,7 +136,7 @@ extension BrowseStore {
                                                                   title: FavoriteChannelsRow.title, style: .shelf, items: [])))
         }
         for hub in shelves where !HomeRowSettings.isHidden(hiddenID(of: hub)) { rows.append((hiddenID(of: hub), hub)) }
-        for row in PersonalRows.homeRows(personalRows) { rows.append((row.identifier, personalHub(row))) }
+        for row in PersonalRows.homeRows(personalRows, joined: registry.joinedServers) { rows.append((row.identifier, personalHub(row))) }
         return HomeRowOrder.arrange(rows, key: \.key).map(\.hub)
     }
 

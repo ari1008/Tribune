@@ -131,7 +131,8 @@ struct MacSearchView: View {
 
     /// By kind; with several servers, each server's own, under its name.
     private var groups: [SearchResults.Group] {
-        SearchResults.groups(results, scope: scope.scope, providerOrder: browse.providerOrder)
+        SearchResults.groups(results, scope: scope.scope, providerOrder: browse.providerOrder,
+                             joined: browse.registry.joinedServers)
     }
 
     private func title(of group: SearchResults.Group) -> String {

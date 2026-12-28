@@ -40,7 +40,7 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
     let seriesTitle: String?
     let episodeNumber: Int?              // episodes only — Plex `index`
     let seasonNumber: Int?               // episodes/seasons only — Plex `parentIndex`
-    let childProgress: ChildProgress?    // shows/seasons only — for "12/24 watched"
+    var childProgress: ChildProgress?    // shows/seasons only — for "12/24 watched"
 
     var userState: MediaUserState
 

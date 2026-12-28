@@ -89,8 +89,9 @@ struct MacFavoritesView: View {
     private func load() async {
         let isFirst = items == nil
         var fresh: [MediaItem] = []
+        let joined = browse.registry.joinedServers
         for await batch in FavoritesFeed.arrivals(from: browse.allProviders, kinds: PersonalRows.favoriteKinds) {
-            if isFirst { items = FavoritesPage.arrived(items ?? [], batch) } else { fresh = FavoritesPage.arrived(fresh, batch) }
+            if isFirst { items = FavoritesPage.arrived(items ?? [], batch, joined: joined) } else { fresh = FavoritesPage.arrived(fresh, batch, joined: joined) }
         }
         guard !Task.isCancelled else { return }
         items = isFirst ? items ?? [] : fresh

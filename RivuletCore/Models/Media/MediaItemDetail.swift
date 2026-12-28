@@ -13,7 +13,7 @@
 import Foundation
 
 struct MediaItemDetail: Sendable {
-    let item: MediaItem
+    var item: MediaItem
 
     let tagline: String?
     let genres: [String]
@@ -34,7 +34,7 @@ struct MediaItemDetail: Sendable {
     var reviews: [CriticReview] = []
 
     // Wave 1 additions for the detail view
-    let nextEpisode: MediaItem?      // shows only — Plex `OnDeck`, Jellyfin `/Shows/NextUp`
+    var nextEpisode: MediaItem?      // shows only — Plex `OnDeck`, Jellyfin `/Shows/NextUp`
     let collections: [String]        // collection names this item is tagged with
 
     /// Trailers + extras (behind-the-scenes, featurettes, …). Provider-agnostic.

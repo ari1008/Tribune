@@ -9,7 +9,7 @@
 //  one (the account's other Plex servers, each other kind's server): their libraries (sidebar,
 //  Settings) and their Home rows. The counterpart of PlexDataStore's library
 //  list and Home projection, without disk caches. Rows are never merged across
-//  servers; each server's sit together, in `sources` order.
+//  servers, except those of several Emby servers (`JoinedTitles`); each server's sit together, in `sources` order.
 //
 
 import Combine
@@ -73,7 +73,7 @@ final class ServerDataStore: ObservableObject {
         // Before the first sidebar render, so a launch with only another
         // server never flashes the signed-out welcome.
         if !PlexUserProfileManager.shared.isRestrictedProfile {
-            sources = OtherServerKind.all.compactMap { $0.account().map { Source(providerID: $0.providerID, name: $0.name) } }
+            sources = OtherServerKind.inPreferredOrder.compactMap { $0.account().map { Source(providerID: $0.providerID, name: $0.name) } }
         }
         // Watch-state changes (detail page, tile menus, playback) post this.
         refreshObserver = NotificationCenter.default.addObserver(
@@ -101,12 +101,16 @@ final class ServerDataStore: ObservableObject {
         let visible = visibleLibraries
         let providerIDs = sources.map(\.providerID)
             + Set(homeRows.map(\.providerID)).subtracting(sources.map(\.providerID)).sorted()
-        return providerIDs.flatMap { providerID in
+        let rows = providerIDs.flatMap { providerID in
             homeRows.filter { $0.isContinueWatching && $0.providerID == providerID }
                 + visible.filter { $0.providerID == providerID }.compactMap { library in
                     let id = Self.rowID(providerID, "\(library.id).recentlyAdded")
                     return homeRows.first { $0.id == id }
                 }
+        }
+        return JoinedTitles.recentlyAdded(rows, servers: MediaProviderRegistry.shared.joinedServers, server: \.providerID, id: \.id, items: \.items) {
+            CachedHomeHub(id: $1, title: $2, isContinueWatching: false, hubKey: nil, hubIdentifier: $1, totalSize: nil,
+                          items: $3, libraryKey: $0.libraryKey)
         }
     }
 
@@ -140,9 +144,7 @@ final class ServerDataStore: ObservableObject {
         if self === Self.shared { Task { await PlaylistAvailability.shared.refresh() } }
         // A restricted profile does not see the other kinds' servers; a signed-out one is gone.
         let restricted = PlexUserProfileManager.shared.isRestrictedProfile
-        let accountIDs = Dictionary(uniqueKeysWithValues: restricted ? [] : OtherServerKind.all.compactMap { other in
-            other.account().map { (other.kind, $0.providerID) }
-        })
+        let accountIDs = restricted ? [] : OtherServerKind.accountIDs
         let providers = Self.shown(MediaProviderRegistry.shared.secondaryProviders, accountIDs: accountIDs)
         // Assigned only on change: Plex-only users reach here on every launch,
         // foreground and watch-state change, and each publish redraws Home.
@@ -208,7 +210,7 @@ final class ServerDataStore: ObservableObject {
                               hubIdentifier: id, totalSize: nil, items: items)]
     }
 
-    static func shown(_ providers: [any MediaProvider], accountIDs: [MediaProviderKind: String]) -> [any MediaProvider] {
+    static func shown(_ providers: [any MediaProvider], accountIDs: Set<String>) -> [any MediaProvider] {
         OtherServerKind.shown(providers, accountIDs: accountIDs)
     }
 
@@ -323,6 +325,7 @@ final class ServerDataStore: ObservableObject {
         update(\.libraries, ordered.flatMap(\.libraries))
         update(\.trending, ordered.reduce(into: [:]) { $0.merge($1.trending) { a, _ in a } })
         let rows = ordered.flatMap(\.rows)
+        rows.forEach { KnownTitles.shared.learn($0.items) }
         guard !(rows.isEmpty && homeRows.isEmpty) else { return }
         homeRows = rows
         refreshTopShelf()
@@ -347,4 +350,7 @@ final class ServerDataStore: ObservableObject {
 extension CachedHomeHub {
     /// The server a row came from: its id is "<providerID>|<hub id>".
     var providerID: String { String(id.prefix { $0 != "|" }) }
+
+    /// A row the Emby servers share: Recently Added by its id, favorites by the servers their titles are on.
+    var isOfJoinedServers: Bool { providerID == JoinedTitles.providerID || Set(items.map(\.ref.providerID)).count > 1 && !isContinueWatching }
 }

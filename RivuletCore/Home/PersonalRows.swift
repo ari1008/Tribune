@@ -189,15 +189,29 @@ nonisolated enum PersonalRows {
         return rows.filter { wanted.contains($0.identifier) && $0.accountID == accountFor($0.providerID) }
     }
 
-    /// The rows Home draws, not those fetched for the hero alone.
-    static func homeRows(_ rows: [PersonalRow]) -> [PersonalRow] {
+    /// The rows Home draws, not those fetched for the hero alone. The `joined` servers' favorites of a kind are one row.
+    static func homeRows(_ rows: [PersonalRow], joined: [String] = []) -> [PersonalRow] {
         let pinned = Set(HomePlaylistPins.pins.map { playlistRowID(providerID: $0.providerID, playlistID: $0.playlistID) })
-        return rows.filter { row in
+        return Self.joined(rows, servers: joined).filter { row in
             if let kind = favoriteKinds.first(where: { favoritesIdentifier($0) == row.identifier }) {
                 return showsFavorites(kind)
             }
             return pinned.contains(row.id)
         }
+    }
+
+    private static func joined(_ rows: [PersonalRow], servers: [String]) -> [PersonalRow] {
+        guard servers.count > 1 else { return rows }
+        var shown: [PersonalRow] = []
+        for row in rows {
+            let place = shown.firstIndex {
+                $0.identifier == row.identifier && servers.contains($0.providerID) && servers.contains(row.providerID)
+            }
+            guard let place else { shown.append(row); continue }
+            shown[place].items = FavoritesOrder.byTitle(JoinedTitles.oncePerTitle(shown[place].items + row.items, servers: servers))
+            shown[place].providerID = JoinedTitles.providerID
+        }
+        return shown
     }
 
     /// The rows of one favorites kind, every server's, round-robin.

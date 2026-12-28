@@ -374,7 +374,11 @@ final class BrowseStore: ObservableObject {
         libraries = home.libraries
         if !isRestoring { catalog.sync(providers: allProviders, libraries: libraries) }
         photoLibraries = home.photoLibraries
-        shelves = home.shelves
+        home.shelves.forEach { KnownTitles.shared.learn($0.items) }
+        home.continueWatching.forEach(KnownTitles.shared.learn)
+        shelves = JoinedTitles.recentlyAdded(home.shelves, servers: registry.joinedServers, server: \.providerID, id: \.id, items: \.items) {
+            MediaHub(id: $1, providerID: JoinedTitles.providerID, title: $2, style: $0.style, items: $3)
+        }
         cwRows = home.continueWatching
         mergeContinueWatching()
         if !isRestoring { saveHome() }

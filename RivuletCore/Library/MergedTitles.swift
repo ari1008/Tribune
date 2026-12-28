@@ -39,12 +39,13 @@ nonisolated enum MergedTitles {
         var unsure = Set<Int>()
     }
 
-    /// The first `limit` titles of these libraries together.
-    static func page(_ listings: [Listing], sort: LibrarySortOption, limit: Int) -> Page {
+    /// The first `limit` titles of these libraries together. Between the `joined` servers, a title they share is the copy
+    /// of the one listed first, watched once any of them says so.
+    static func page(_ listings: [Listing], sort: LibrarySortOption, limit: Int, joined: [String] = []) -> Page {
         var rest = listings.map { [$0.confirmed[...], $0.following(sort)] }
         var used = listings.map { _ in 0 }
         var page = Page()
-        var seen = Set<String>()
+        var places: [String: Int] = [:]
         while page.titles.count < limit {
             page.unsure.formUnion(listings.indices.filter { !listings[$0].isFinished && used[$0] >= listings[$0].confirmed.count })
             for index in rest.indices where rest[index][0].isEmpty { rest[index].swapAt(0, 1) }
@@ -59,8 +60,14 @@ nonisolated enum MergedTitles {
             rest[next.index][0].removeFirst()
             used[next.index] += 1
             let keys = identity(of: next.title)
-            if seen.isDisjoint(with: keys) { page.titles.append(next.title) }
-            seen.formUnion(keys)
+            let place = keys.lazy.compactMap { places[$0] }.first ?? page.titles.count
+            if place == page.titles.count {
+                page.titles.append(next.title)
+            } else if page.titles[place].ref.providerID != next.title.ref.providerID,
+                      let copy = JoinedTitles.oncePerTitle([page.titles[place], next.title], servers: joined).only {
+                page.titles[place] = copy
+            }
+            for key in keys { places[key] = places[key] ?? place }
         }
         return page
     }
@@ -96,4 +103,9 @@ nonisolated enum MergedTitles {
     private static func releaseDate(_ item: MediaItem) -> String {
         item.releaseDate ?? item.year.map(String.init) ?? ""
     }
+}
+
+private nonisolated extension Array {
+    /// Its element when there is just one.
+    var only: Element? { count == 1 ? self[0] : nil }
 }

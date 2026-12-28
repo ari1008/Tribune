@@ -25,7 +25,7 @@ final class PersonalHomeRows: ObservableObject {
     /// The rows Home draws; the rest are fetched for the hero only. Favorite Channels is a
     /// placeholder that holds the row's place; Home draws its cards from `LiveTVDataStore`.
     var homeRows: CachedHomeRail {
-        var hubs = PersonalRows.homeRows(rows).map(Self.cached)
+        var hubs = PersonalRows.homeRows(rows, joined: MediaProviderRegistry.shared.joinedServers).map(Self.cached)
         if !LiveTVDataStore.shared.homeFavoriteCards.isEmpty {
             hubs.append(CachedHomeHub(id: FavoriteChannelsRow.identifier, title: FavoriteChannelsRow.title,
                                       isContinueWatching: false, hubKey: nil,

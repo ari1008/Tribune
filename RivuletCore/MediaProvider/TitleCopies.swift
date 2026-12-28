@@ -75,7 +75,8 @@ enum TitleCopies {
     // MARK: - One server
 
     /// `query` on one server, leaving out `excluding`: by plex:// guid on Plex, else a title search
-    /// that `sameTitle` confirms. An episode is found through its show, by season and episode number.
+    /// that `sameTitle` confirms. An Emby server's copies are those that share an id with it, whatever their name: two
+    /// films of one name must never be taken for each other between two libraries shown as one. An episode is found through its show, by season and episode number.
     static func copies(of query: TitleQuery, on provider: any MediaProvider, excluding: Set<MediaItemRef> = [],
                        guidLookup: GUIDLookup? = nil) async -> Found {
         let lookup = guidLookup ?? plexGUIDLookup
@@ -89,6 +90,10 @@ enum TitleCopies {
             return await details(owned, on: provider)
         }
         if owned == nil { found.complete = false }
+        if provider.kind == .emby {
+            guard let refs = await sharingID(query.ids, title: query.title, kind: .movie, on: provider) else { return Found(complete: false) }
+            return await details(refs.filter { !excluding.contains($0) }, on: provider)
+        }
         guard let hits = try? await provider.search(query.title) else { return Found(complete: false) }
         let candidates = hits.filter {
             $0.kind == .movie && !excluding.contains($0.ref) && foldedTitle($0.title) == foldedTitle(query.title)
@@ -108,7 +113,10 @@ enum TitleCopies {
         var complete = true
         var shows = await plexMatches(show.plexGUID, on: provider, excluding: excluding, lookup: lookup)
         if shows == nil { complete = false }
-        if shows?.isEmpty ?? true {
+        if provider.kind == .emby {
+            shows = await sharingID(show.ids, title: show.title, kind: .show, on: provider)?.filter { !excluding.contains($0) }
+            if shows == nil { complete = false }
+        } else if shows?.isEmpty ?? true {
             guard let hits = try? await provider.search(show.title) else { return Found(complete: false) }
             shows = hits.filter {
                 $0.kind == .show && !excluding.contains($0.ref)
@@ -132,6 +140,20 @@ enum TitleCopies {
         return found
     }
 
+    /// The server's films or shows with one of `ids`: asked by id, and by name for a second copy in another of its
+    /// libraries, which the first request leaves out. Nil when neither answered.
+    private static func sharingID(_ ids: [String: String], title: String, kind: MediaKind, on provider: any MediaProvider) async -> [MediaItemRef]? {
+        let wanted = TitleMatch(kind: kind, externalIDs: ids.filter { ["tmdb", "imdb", "tvdb"].contains($0.key) }, plexGUID: nil)
+        guard !wanted.externalIDs.isEmpty else { return [] }
+        async let owned = try? await provider.ownedItems(matching: [wanted], limit: 1)
+        async let named = try? await provider.search(title)
+        let answers = [await owned, await named].compactMap(\.self)
+        guard !answers.isEmpty else { return nil }
+        var seen = Set<MediaItemRef>()
+        return answers.flatMap(\.self).filter { wanted.matches(kind: $0.kind, ids: $0.externalIDs ?? [:]) }
+            .map(\.ref).filter { seen.insert($0).inserted }
+    }
+
     /// The server's items with a plex:// guid, one per item (a server can hold a title in several
     /// libraries). Empty when the server is not Plex or there is no guid; nil when the request failed.
     private static func plexMatches(_ guid: String?, on provider: any MediaProvider,
@@ -152,9 +174,9 @@ enum TitleCopies {
 
     // MARK: - Versions
 
-    /// Every server Versions and Watch Together look on: the selected Plex server first, then the rest.
+    /// Every server Versions and Watch Together look on, each on its own: the selected Plex server first, then the rest.
     static func servers(in registry: MediaProviderRegistry) -> [any MediaProvider] {
-        [registry.plexProvider].compactMap { $0 } + registry.secondaryProviders
+        [registry.plexProvider].compactMap { $0 } + registry.secondaryProviders.map(\.alone)
     }
 
     /// The servers that can hold another copy: the shown item's own needs a second library of its

@@ -1263,7 +1263,7 @@ final class PlexHomeViewController: UIViewController {
         }
 
         let plex = plexSearchHits
-        let others = otherServersSearchHits
+        let others = otherServersSearchHits.joined(servers: MediaProviderRegistry.shared.joinedServers)
         guard !plex.isEmpty || !others.isEmpty || !plexSearchMusic.isEmpty else { return [.searchState()] }
 
         func titles(_ hits: SearchHits, _ kinds: Set<MediaKind>) -> [MediaItem] {
@@ -2004,17 +2004,18 @@ final class PlexHomeViewController: UIViewController {
         favoritesTask?.cancel()
         let generation = gridGeneration
         let isFirst = gridItems.isEmpty
+        let joined = MediaProviderRegistry.shared.joinedServers
         favoritesTask = Task { @MainActor [weak self] in
             var fresh: [MediaItem] = []
             for await batch in FavoritesFeed.arrivals(from: PersonalHomeRows.providers, kinds: PersonalRows.favoriteKinds) {
                 guard let self, generation == self.gridGeneration else { return }
                 if isFirst {
-                    self.writeGridItems(FavoritesPage.arrived(self.favoritesLoaded, batch))
+                    self.writeGridItems(FavoritesPage.arrived(self.favoritesLoaded, batch, joined: joined))
                     if self.favoritesHero.isEmpty { self.favoritesHero = self.heroForFavorites() }
                     self.reapplyFavorites()
                     self.updateHomeState()
                 } else {
-                    fresh = FavoritesPage.arrived(fresh, batch)
+                    fresh = FavoritesPage.arrived(fresh, batch, joined: joined)
                 }
             }
             guard let self, generation == self.gridGeneration else { return }
@@ -4932,8 +4933,8 @@ final class PlexHomeViewController: UIViewController {
                 hubIdentifier: hub.hubIdentifier,
                 totalSize: merged.totalSize ?? hub.totalSize
             )
-            section.sourceBadge = labelsServers
-                ? Self.serverName(providerID: hub.items.first?.ref.providerID, kind: kind) : nil
+            section.sourceBadge = !labelsServers ? nil : hub.isOfJoinedServers ? Self.joinedServersBadge
+                : Self.serverName(providerID: hub.items.first?.ref.providerID, kind: kind)
             sections.append(section)
         }
         mergedCWOthers = cwOthers
@@ -5044,6 +5045,11 @@ final class PlexHomeViewController: UIViewController {
     static func sourceBadge(for ref: MediaItemRef, labelsServers: Bool) -> String? {
         guard labelsServers else { return nil }
         return serverName(providerID: ref.providerID, kind: MediaProviderRegistry.shared.kind(of: ref.providerID) ?? .plex)
+    }
+
+    /// What a row of all the Emby servers is badged with: nothing, unless there is a server of another kind.
+    private static var joinedServersBadge: String? {
+        MediaProviderRegistry.shared.enabledProviders().contains { $0.kind != .emby && $0.kind != .iptv } ? MediaProviderKind.emby.displayName : nil
     }
 
     /// The server's own name ("Angel", "Rivulet Test"), falling back to the

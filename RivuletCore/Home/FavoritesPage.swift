@@ -26,11 +26,11 @@ nonisolated enum FavoritesPage {
 
     // MARK: - Arrival
 
-    /// `current` with `batch` added, each title (by ref) once. Arrival order never shows: the page
+    /// `current` with `batch` added, each title (by ref, and by its ids between the `joined` servers) once. Arrival order never shows: the page
     /// sorts what it holds, and ties break on the ref.
-    static func arrived(_ current: [MediaItem], _ batch: [MediaItem]) -> [MediaItem] {
+    static func arrived(_ current: [MediaItem], _ batch: [MediaItem], joined: [String] = []) -> [MediaItem] {
         var seen = Set(current.map(\.ref))
-        return current + batch.filter { seen.insert($0.ref).inserted }
+        return JoinedTitles.oncePerTitle(current + batch.filter { seen.insert($0.ref).inserted }, servers: joined)
     }
 
     /// How many grid rows the focused tile moved when `old` became `new`, or nil when it is in neither.

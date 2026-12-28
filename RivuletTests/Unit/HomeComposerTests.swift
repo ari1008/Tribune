@@ -122,7 +122,10 @@ final class StubMediaProvider: MediaProvider, @unchecked Sendable {
     func children(of itemRef: MediaItemRef) async throws -> [MediaItem] { childrenByParent[itemRef.itemID] ?? [] }
     var searchItems: [MediaItem] = []
     var searchError: Error?
+    /// Awaited before `search` answers.
+    var searchGate: (@Sendable () async -> Void)?
     func search(_ query: String) async throws -> [MediaItem] {
+        await searchGate?()
         if let searchError { throw searchError }
         return searchItems
     }
@@ -147,6 +150,7 @@ final class StubMediaProvider: MediaProvider, @unchecked Sendable {
     /// made, as "detail(m1)", "stream(m1,nil)", "extras(m1,src)".
     var detailResult: MediaItemDetail?
     var streamResult: StreamInfo?
+    var streamError: Error?
     /// What a capped `resolveStream` answers (nil: `streamResult`), or throws.
     var cappedStreamResult: StreamInfo?
     var cappedStreamError: Error?
@@ -202,6 +206,7 @@ final class StubMediaProvider: MediaProvider, @unchecked Sendable {
             if let cappedStreamError { throw cappedStreamError }
             if let cappedStreamResult { return cappedStreamResult }
         }
+        if let streamError { throw streamError }
         guard let streamResult else { throw MediaProviderError.notFound }
         return streamResult
     }

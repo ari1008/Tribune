@@ -32,6 +32,10 @@ nonisolated struct ServerLabels: Sendable, Equatable {
         // IPTV is told apart even beside one server: its titles only mix with the server's in a search.
         if MediaProviderKind(providerID: providerID) == .iptv { return MediaProviderKind.iptv.displayName }
         guard isMulti else { return nil }
+        // What the Emby servers share names none of them, and nothing at all when there is no server of another kind.
+        if providerID == JoinedTitles.providerID {
+            return kinds.values.contains { $0 != .emby } ? MediaProviderKind.emby.displayName : nil
+        }
         guard let name = names[providerID] else { return MediaProviderKind(providerID: providerID)?.displayName }
         let twins = names.values.filter { $0 == name }.count
         return twins > 1 ? "\(name) (\(kinds[providerID]?.displayName ?? ""))" : name

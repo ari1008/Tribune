@@ -32,6 +32,32 @@ nonisolated struct SearchHits: Sendable {
                           shelves: answer.shelves.filter { !shelfKeys.contains(key($0)) } + shelves)
     }
 
+    /// These hits with those of `servers`, the joined Emby servers in their order, as one server's: each server's best
+    /// match first, and everything they share once.
+    func joined(servers: [String]) -> SearchHits {
+        guard servers.count > 1 else { return self }
+        func isJoined(_ id: String?) -> Bool { id.map(servers.contains) ?? false }
+        func own(_ server: String) -> [MediaItem] { titles.filter { $0.ref.providerID == server } }
+        var hits = self
+        hits.titles = JoinedTitles.oncePerTitle(Self.interleaved(servers.map(own)), servers: servers)
+            + titles.filter { !isJoined($0.ref.providerID) }
+        var names = Set<String>()
+        hits.people = people.filter { !isJoined($0.providerID) || names.insert(SearchRank.normalized($0.name)).inserted }
+        hits.shelves = []
+        for shelf in shelves {
+            let place = hits.shelves.firstIndex {
+                isJoined($0.items.first?.ref.providerID) && isJoined(shelf.items.first?.ref.providerID)
+                    && $0.kind == shelf.kind && SearchRank.normalized($0.name) == SearchRank.normalized(shelf.name)
+            }
+            if let place {
+                hits.shelves[place].items = JoinedTitles.oncePerTitle(hits.shelves[place].items + shelf.items, servers: servers)
+            } else {
+                hits.shelves.append(shelf)
+            }
+        }
+        return hits
+    }
+
     /// Most of each kind a server returns, and how many shelves it fills.
     static let peopleLimit = 20
     static let collectionLimit = 3

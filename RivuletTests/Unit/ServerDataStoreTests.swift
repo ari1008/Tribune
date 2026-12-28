@@ -254,9 +254,9 @@ final class ServerDataStoreTests: XCTestCase {
         let stale = StubMediaProvider(id: "jellyfin:old", kind: .jellyfin)
         let all: [any MediaProvider] = [office, jellyfin, stale]
 
-        XCTAssertEqual(ServerDataStore.shown(all, accountIDs: [.jellyfin: "jellyfin:srv"]).map(\.id),
+        XCTAssertEqual(ServerDataStore.shown(all, accountIDs: ["jellyfin:srv"]).map(\.id),
                        ["plex:office", "jellyfin:srv"])
-        XCTAssertEqual(ServerDataStore.shown(all, accountIDs: [:]).map(\.id), ["plex:office"],
+        XCTAssertEqual(ServerDataStore.shown(all, accountIDs: []).map(\.id), ["plex:office"],
                        "a restricted profile, or a signed-out kind, shows none of the other kinds")
     }
 

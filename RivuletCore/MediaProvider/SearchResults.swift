@@ -68,8 +68,12 @@ nonisolated enum SearchResults {
     }
 
     /// Per server: Movies, TV Shows, each collection and genre shelf, People, Episodes. With
-    /// several servers each server's own, in `providerOrder`. People show only under All.
-    static func groups(_ hits: SearchHits, scope: Scope, providerOrder: [String]) -> [Group] {
+    /// several servers each server's own, in `providerOrder`; the `joined` ones count as one. People show only under All.
+    static func groups(_ hits: SearchHits, scope: Scope, providerOrder: [String], joined: [String] = []) -> [Group] {
+        func server(_ id: String) -> String { joined.count > 1 && joined.contains(id) ? JoinedTitles.providerID : id }
+        let hits = hits.joined(servers: joined)
+        var listed = Set<String>()
+        let providerOrder = providerOrder.map(server).filter { listed.insert($0).inserted }
         let visible = hits.titles.filter { scope.includes($0.kind) }
         let people = scope == .all ? hits.people : []
         let shelves = hits.shelves.compactMap { shelf -> SearchShelf? in
@@ -78,7 +82,7 @@ nonisolated enum SearchResults {
             return shelf.items.isEmpty ? nil : shelf
         }
         func owner(of shelf: SearchShelf) -> String? { shelf.items.first?.ref.providerID }
-        let present = Set(visible.map(\.ref.providerID) + people.compactMap(\.providerID) + shelves.compactMap(owner))
+        let present = Set((visible.map(\.ref.providerID) + people.compactMap(\.providerID) + shelves.compactMap(owner)).map(server))
         let multi = present.count > 1 || present.contains { MediaProviderKind(providerID: $0) == .iptv }
         func section(_ kind: MediaKind) -> Section? {
             switch kind {
@@ -91,19 +95,19 @@ nonisolated enum SearchResults {
         let servers: [String?] = multi
             ? providerOrder.filter(present.contains) + present.subtracting(providerOrder).sorted()
             : [nil]
-        return servers.flatMap { server -> [Group] in
-            func mine(_ id: String?) -> Bool { server == nil || id == server }
+        return servers.flatMap { shown -> [Group] in
+            func mine(_ id: String?) -> Bool { shown == nil || id.map(server) == shown }
             func titles(_ wanted: Section) -> Group? {
                 let items = visible.filter { section($0.kind) == wanted && mine($0.ref.providerID) }
-                return items.isEmpty ? nil : Group(providerID: server, section: wanted, items: items)
+                return items.isEmpty ? nil : Group(providerID: shown, section: wanted, items: items)
             }
             let named = [titles(.movies), titles(.shows)].compactMap { $0 }
             let shelfGroups = distinct(shelves.filter { mine(owner(of: $0)) },
                                        excluding: Set(named.flatMap(\.items).map(\.ref)))
-                .map { Group(providerID: server, section: $0.kind == .collection ? .collection($0.name) : .genre($0.name),
+                .map { Group(providerID: shown, section: $0.kind == .collection ? .collection($0.name) : .genre($0.name),
                              items: $0.items) }
             let serverPeople = people.filter { mine($0.providerID) }
-            let peopleGroup = serverPeople.isEmpty ? [] : [Group(providerID: server, section: .people, items: [], people: serverPeople)]
+            let peopleGroup = serverPeople.isEmpty ? [] : [Group(providerID: shown, section: .people, items: [], people: serverPeople)]
             return named + shelfGroups + peopleGroup + [titles(.episodes)].compactMap { $0 }
         }
     }
