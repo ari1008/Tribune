@@ -3,8 +3,13 @@
 
 package com.ari1008.tribune.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -12,21 +17,40 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -42,10 +66,27 @@ import com.ari1008.tribune.data.Home
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Library
 import com.ari1008.tribune.data.MediaServer
+import com.ari1008.tribune.data.MyList
 import com.ari1008.tribune.data.Sort
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.home.HeroSource
+import com.ari1008.tribune.home.HomeHero
+import com.ari1008.tribune.home.HomeRows
+import com.ari1008.tribune.home.Trending
+import com.ari1008.tribune.home.heroFacts
+import com.ari1008.tribune.home.isDaytime
+import com.ari1008.tribune.home.isWhole
+import com.ari1008.tribune.live.MY_CHANNELS
+import com.ari1008.tribune.live.OnAirRow
+import com.ari1008.tribune.live.rememberMine
+import com.ari1008.tribune.live.rememberNow
 import com.ari1008.tribune.people.peopleHere
-import com.ari1008.tribune.requests.placesHere
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import java.time.LocalTime
 
 /** Those of several servers put together have no name of their own. */
 @Composable
@@ -53,7 +94,7 @@ fun Library.title(): String = when (id) { AllServers.FILMS -> stringResource(R.s
 
 @Composable
 fun HomePage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
-    LaunchedEffect(Unit) { app.live.open(); app.films.read() }
+    LaunchedEffect(Unit) { app.live.open(); app.films.read(); app.myList.load() }
     val films by app.films.state.collectAsStateWithLifecycle()
     val panel = if (films.films > 0 && peopleHere(app).childAge == null) rememberLoaded(app.films, "newest") { app.films.titles(Library(PANEL_FILMS, "", Kind.MOVIE), Sort.ADDED, false, 0, 24).titles }.value.orEmpty() else emptyList()
     val home = rememberLoaded(server, "home") { server.home() }
@@ -69,72 +110,186 @@ fun HomePage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
 @Composable
 private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel: List<Title>, navigator: Navigator) {
     val m = LocalMetrics.current
+    val layout by app.homeStore.layout.collectAsStateWithLifecycle()
     val collections by rememberCollections(app)
-    val seerr by app.requests.account.collectAsStateWithLifecycle()
-    val places = placesHere(app, server)
-    val others = rememberLoaded(server, "every library") { everyLibrary(server) }.value.orEmpty().filter { it.kind == Kind.MUSIC || it.kind == Kind.PHOTOS }
+    val live by app.live.state.collectAsStateWithLifecycle()
+    val now by rememberNow()
+    val mine by rememberMine(app.live, live, now)
+    val favorites = rememberLoaded(server, FAVORITES) { server.favorites() }.value.orEmpty()
     val silent by server.silent.collectAsStateWithLifecycle()
+    val heroes = rememberHeroes(app, server, home, layout.hero, favorites)
     val open = { title: Title -> navigator.open(Page.Detail(title.id)) }
-    PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
-        if (m.isPhone) item("bar") {
-            Column(Modifier.statusBarsPadding().padding(top = 12.dp, bottom = 12.dp), Arrangement.spacedBy(12.dp)) {
-                Text(stringResource(R.string.app_name), Modifier.padding(horizontal = m.margin), style = Type.page)
-                ChipRow(home.libraries, null, { it.title() }, { it.id }) { navigator.tab(Page.Library(it.id)) }
-            }
-        }
-        home.featured?.let { title -> item("featured") { Featured(title, navigator) } }
+    val list = rememberLazyListState()
+    // On a wide screen the picture goes up behind the bar, which leaves with it.
+    val bar = LocalBarFade.current
+    LaunchedEffect(list) { snapshotFlow { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / 300f).coerceIn(0f, 1f) }.collect { bar?.floatValue = it } }
+    DisposableEffect(Unit) { onDispose { bar?.floatValue = 0f } }
+
+    val rows = remember(home.rows, layout) { layout.shown(HomeRows.of(home.rows.map { it.library.id })) }
+    PageScroll { LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 28.dp)) {
+        if (m.isPhone) item("greeting") { MainHeader(app, navigator, greeting(app, server), Modifier.statusBarsPadding().padding(top = 12.dp, bottom = 14.dp)) }
+        if (heroes.isNotEmpty()) item("featured") { Carousel(app, server, heroes, navigator) } else if (!m.isPhone) item("top") { Box(Modifier.underBar().height(12.dp)) }
         // Without a word, its films would seem to be gone.
         if (silent.isNotEmpty()) item("silent") { Text(stringResource(R.string.server_silent, silent.joinToString(", ")), Modifier.padding(horizontal = m.margin).padding(top = 12.dp), Palette.secondary, style = Type.small) }
-        item("shortcuts") {
-            Shelf(Modifier.padding(top = 14.dp), gap = 8.dp, vertical = 0.dp) {
-                item { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }, Modifier.remembersFocus("tonight"), Icons.calendar) }
-                item { Chip(stringResource(R.string.collections), false, { navigator.open(Page.Collections) }, Modifier.remembersFocus("collections"), Icons.tiles) }
-                items(others, key = { "library:${it.id}" }) { Chip(it.name, false, { navigator.tab(Page.Library(it.id)) }, Modifier.remembersFocus("library:${it.id}"), if (it.kind == Kind.MUSIC) Icons.note else Icons.photo) }
-                if (seerr != null && app.people.state.value.childAge == null || places.isNotEmpty()) item { Chip(stringResource(R.string.requests), false, { navigator.open(Page.Requests()) }, Modifier.remembersFocus("requests"), Icons.plus) }
-            }
-        }
-        if (home.resume.isNotEmpty()) item("resume") {
+        if (m.isPhone) item("shortcuts") { Shortcuts(app, home.libraries, navigator) }
+        for (id in rows) when (id) {
             // Straight to the picture: this row is for carrying on.
-            TitleRow("resume", stringResource(R.string.continue_watching), home.resume, wide = true) { navigator.open(Page.Play(it.id)) }
+            HomeRows.RESUME -> if (home.resume.isNotEmpty()) item(id) { ResumeRow(id, home.resume) { navigator.open(Page.Play(it.id)) } }
+            HomeRows.PLATFORMS -> collections?.platforms?.takeIf { it.isNotEmpty() }?.let { platforms -> item(id) { PlatformShelf(app, platforms, navigator) } }
+            HomeRows.LIVE -> mine?.takeIf { it.isNotEmpty() }?.let { all -> item(id) { OnAirRow(id, stringResource(R.string.home_live), all, now, onAll = { navigator.tab(Page.Live) }) { navigator.open(Page.Watch(it.channel.id, MY_CHANNELS)) } } }
+            HomeRows.FAVORITES -> if (favorites.isNotEmpty()) item(id) { TitleRow(id, stringResource(R.string.favorites), favorites.take(ROW), wide = false, onOpen = open) }
+            // Apart from the server's rows, and named for what it is.
+            HomeRows.PANEL -> if (panel.isNotEmpty()) item(id) { TitleRow(id, stringResource(R.string.iptv_newest), panel, wide = false, onOpen = open) }
+            else -> home.rows.firstOrNull { HomeRows.library(it.library.id) == id }?.let { row -> item(id) { TitleRow(id, rowName(row.library), row.titles, wide = false, onOpen = open) } }
         }
-        items(home.rows, key = { it.library.id }) { row ->
-            TitleRow(row.library.id, when (row.library.id) { AllServers.FILMS -> stringResource(R.string.new_films); AllServers.SERIES -> stringResource(R.string.new_series); else -> stringResource(R.string.recently_added, row.library.name) }, row.titles, wide = false, onOpen = open)
-        }
-        collections?.platforms?.takeIf { it.isNotEmpty() }?.let { platforms -> item("platforms") { PlatformShelf(app, platforms, navigator) } }
-        // Apart from the server's rows, and named for what it is.
-        if (panel.isNotEmpty()) item(PANEL_FILMS) { TitleRow(PANEL_FILMS, stringResource(R.string.iptv_newest), panel, wide = false, onOpen = open) }
     } }
+}
+private const val ROW = 24
+
+@Composable
+fun rowName(library: Library): String = when (library.id) { AllServers.FILMS -> stringResource(R.string.new_films); AllServers.SERIES -> stringResource(R.string.new_series); else -> stringResource(R.string.recently_added, library.name) }
+
+@Composable
+private fun greeting(app: TribuneApp, server: MediaServer): String {
+    val name = peopleHere(app).active?.name ?: server.account.userName
+    val hello = stringResource(if (isDaytime(LocalTime.now().hour)) R.string.good_day else R.string.good_evening)
+    return if (name.isBlank()) hello else "$hello ${name.trim().substringBefore(' ')}"
+}
+
+/** The titles at the top, each as its own page knows it: with its lettering, and how far it was watched. */
+@Composable
+private fun rememberHeroes(app: TribuneApp, server: MediaServer, home: Home, sources: Set<HeroSource>, favorites: List<Title>): List<Title> {
+    val catalog by app.catalog.state.collectAsStateWithLifecycle()
+    // While nothing is known of what is popular, the rows' own titles stand there.
+    val trending = rememberLoaded(server, "trending:${catalog.titles}") {
+        val titles = Trending.owned(app.trending.keys(), app.catalog.entries).take(2 * HomeHero.CAP)
+        coroutineScope { titles.map { async { runCatching { server.detail(it.id).title }.getOrDefault(it) } }.awaitAll() }
+    }.value.orEmpty()
+    val wished by app.myList.titles.collectAsStateWithLifecycle()
+    val list = remember(wished, catalog.titles) { MyList.sorted(wished.orEmpty(), app.catalog.entries).first }
+    return remember(home, sources, trending, favorites, list) {
+        HomeHero.titles(sources, mapOf(HeroSource.TRENDING to trending, HeroSource.RESUME to home.resume, HeroSource.ADDED to HomeHero.added(home), HeroSource.WATCHLIST to list, HeroSource.FAVORITES to favorites), home)
+    }
+}
+
+/** On a phone, what a wider screen has in My Space. */
+@Composable
+private fun Shortcuts(app: TribuneApp, libraries: List<Library>, navigator: Navigator) {
+    val films by app.films.state.collectAsStateWithLifecycle()
+    val isChild = peopleHere(app).childAge != null
+    val seerr by app.requests.account.collectAsStateWithLifecycle()
+    Shelf(Modifier.padding(top = 16.dp), gap = 8.dp, vertical = 0.dp) {
+        if (libraries.any { it.kind == Kind.SERIES }) item("series") { Chip(stringResource(R.string.search_series), false, { navigator.tab(Page.Library(Space.SERIES.id)) }) }
+        if (libraries.any { it.kind == Kind.MOVIE }) item("films") { Chip(stringResource(R.string.search_films), false, { navigator.tab(Page.Library(Space.FILMS.id)) }) }
+        if (!films.isEmpty && !isChild) item("panel") { Chip(stringResource(R.string.iptv_section), false, { navigator.tab(Page.Library(if (films.films > 0) PANEL_FILMS else PANEL_SERIES)) }) }
+        if (seerr != null && !isChild) item("discover") { Chip(stringResource(R.string.discover), false, { navigator.open(Page.Requests()) }) }
+        item("collections") { Chip(stringResource(R.string.collections), false, { navigator.open(Page.Collections) }) }
+        item("tonight") { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }) }
+    }
+}
+
+/** A large picture that gives way to the next every seven seconds; on a phone, cards that a finger turns. */
+@Composable
+private fun Carousel(app: TribuneApp, server: MediaServer, titles: List<Title>, navigator: Navigator) {
+    val m = LocalMetrics.current
+    val screen = LocalConfiguration.current
+    val width = screen.screenWidthDp
+    val tall = screen.screenHeightDp
+    if (m.isPhone) {
+        val card = width - 2 * m.margin.value
+        val pages = rememberPagerState { titles.size }
+        HorizontalPager(pages, contentPadding = PaddingValues(horizontal = m.margin), pageSpacing = 10.dp, key = { titles[it].id }) { i ->
+            val title = titles[i]
+            Pressable({ navigator.open(Page.Detail(title.id)) }, Modifier.fillMaxWidth().height(minOf(card * 1.25f, tall * 0.56f).coerceAtLeast(320f).dp), RoundedCornerShape(20.dp), label = title.headline) { Slide(app, server, title, navigator, Modifier) }
+        }
+        return
+    }
+    val height = when {
+        m.isTv -> tall * 0.74f
+        width > tall -> minOf(width * 9 / 16f, tall * 0.6f)
+        else -> minOf(width * 0.92f, tall * 0.46f)
+    }.dp
+    var place by rememberSaveable { mutableIntStateOf(0) }
+    val shown = place % titles.size
+    if (m.isTv) {
+        LaunchedEffect(place, titles.size) { if (titles.size > 1) { delay(TURN_MS); place = (place + 1) % titles.size } }
+        Box(Modifier.fillMaxWidth().height(height)) {
+            Crossfade(titles[shown], animationSpec = tween(if (m.isStill) 0 else 700), label = "featured") { HeroPicture(it) }
+            // The buttons stay the same ones, so that the remote is never left without.
+            Slide(app, server, titles[shown], navigator, Modifier.onKeyEvent { event ->
+                // Beyond the last button is the next title, before the first the one before.
+                val by = when (event.key) { Key.DirectionRight -> 1; Key.DirectionLeft -> -1; else -> return@onKeyEvent false }
+                if (event.type == KeyEventType.KeyDown && titles.size > 1) place = (place + by + titles.size) % titles.size
+                titles.size > 1
+            })
+            Dots(titles.size, shown, Modifier.align(Alignment.BottomCenter))
+        }
+    } else {
+        // Goes round without an end.
+        val pages = rememberPagerState(if (titles.size > 1) titles.size * 500 + shown else 0) { if (titles.size > 1) titles.size * 1000 else 1 }
+        val isHeld by pages.interactionSource.collectIsDraggedAsState()
+        LaunchedEffect(pages.settledPage, isHeld) { place = pages.settledPage % titles.size; if (!isHeld && titles.size > 1) { delay(TURN_MS); if (m.isStill) pages.scrollToPage(pages.settledPage + 1) else pages.animateScrollToPage(pages.settledPage + 1) } }
+        Box(Modifier.fillMaxWidth().height(height)) {
+            HorizontalPager(pages) { i -> val title = titles[i % titles.size]; Box(Modifier.fillMaxSize()) { HeroPicture(title); Slide(app, server, title, navigator, Modifier) } }
+            Dots(titles.size, pages.currentPage % titles.size, Modifier.align(Alignment.BottomCenter))
+        }
+    }
+}
+private const val TURN_MS = 7_000L
+
+/** Fades into the page below, and under the bar above. */
+@Composable
+private fun HeroPicture(title: Title) {
+    Artwork(title.backdrop ?: title.poster, LocalConfiguration.current.screenWidthDp.dp, "", Modifier.fillMaxSize().shadeTop().shadeBottom())
 }
 
 @Composable
-private fun Featured(title: Title, navigator: Navigator) {
+private fun Dots(count: Int, chosen: Int, modifier: Modifier) {
+    if (count < 2) return
+    Row(modifier.padding(bottom = 12.dp), Arrangement.spacedBy(6.dp)) { repeat(count) { Box(Modifier.size(if (LocalMetrics.current.isTv) 5.dp else 7.dp).background(Color.White.copy(alpha = if (it == chosen) 1f else 0.35f), CircleShape)) } }
+}
+
+/** What stands on a picture at the top: the name, a line of facts and the buttons. */
+@Composable
+private fun BoxScope.Slide(app: TribuneApp, server: MediaServer, title: Title, navigator: Navigator, keys: Modifier) {
     val m = LocalMetrics.current
-    val shape = RoundedCornerShape(if (m.form == Form.TABLET) 0.dp else 16.dp)
-    val frame = if (m.form == Form.TABLET) Modifier else Modifier.padding(horizontal = m.margin)
-    Box(frame.fillMaxWidth().height(m.hero).clip(shape)) {
-        // Not the poster, even on a phone: the name is already written on it.
-        val picture = title.backdrop ?: title.poster
-        Artwork(picture, LocalConfiguration.current.screenWidthDp.dp, "", Modifier.fillMaxSize().then(if (m.isTv) Modifier.shadeStart() else Modifier.shadeBottom()))
-        Column(
-            Modifier.align(if (m.isTv) Alignment.CenterStart else Alignment.BottomStart).padding(if (m.isPhone) 16.dp else 32.dp).widthIn(max = if (m.isPhone) Dp.Unspecified else 440.dp),
-            Arrangement.spacedBy(10.dp), if (m.isPhone) Alignment.CenterHorizontally else Alignment.Start,
-        ) {
-            TitleName(title)
-            Text(listOf(facts(title), title.genres.take(2).joinToString(", ")).filter { it.isNotEmpty() }.joinToString(" · "), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (!m.isPhone) title.overview?.let { Text(it, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-            Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
-                val size = if (m.isPhone) Modifier.weight(1f) else Modifier
-                ActionButton(stringResource(if (title.positionMs > 0) R.string.resume else R.string.play), { navigator.open(Page.Play(title.id)) }, size.remembersFocus("featured:play", first = true), Icons.play, main = true)
-                ActionButton(stringResource(R.string.details), { navigator.open(Page.Detail(title.id)) }, size.remembersFocus("featured:details"), Icons.info)
-            }
+    if (m.isPhone) Artwork(title.backdrop ?: title.poster, 480.dp, "", Modifier.fillMaxSize().shadeBottom(Color.Black, from = 0.3f))
+    val kind = when (title.kind) { Kind.MOVIE -> stringResource(R.string.kind_film); Kind.SERIES, Kind.EPISODE -> stringResource(R.string.kind_series); else -> null }
+    Column(
+        (if (m.isPhone) Modifier.align(Alignment.BottomCenter).padding(16.dp) else Modifier.align(Alignment.BottomStart).padding(start = m.margin, end = m.margin, bottom = 34.dp)).widthIn(max = if (m.isPhone) Dp.Unspecified else 620.dp),
+        Arrangement.spacedBy(if (m.isTv) 9.dp else 12.dp), if (m.isPhone) Alignment.CenterHorizontally else Alignment.Start,
+    ) {
+        TitleName(title)
+        Text(heroFacts(title, kind), style = Type.detail, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Row((if (m.isPhone) Modifier.fillMaxWidth() else Modifier).then(keys), Arrangement.spacedBy(10.dp)) {
+            val size = if (m.isPhone) Modifier.weight(1f) else Modifier
+            ActionButton(stringResource(if (title.positionMs > 0) R.string.resume else R.string.watch), { navigator.open(Page.Play(title.id)) }, size.remembersFocus("featured:play", first = true), Icons.play, main = true)
+            ListButton(app, server, title, size.remembersFocus("featured:favorite"))
+            // On a phone the whole card opens the page.
+            if (!m.isPhone) ActionButton(stringResource(R.string.details), { navigator.open(Page.Detail(title.id)) }, size.remembersFocus("featured:details"), Icons.info)
         }
     }
+}
+
+/** My list for who has one, on Plex; the server's favourites for the others. */
+@Composable
+private fun ListButton(app: TribuneApp, server: MediaServer, title: Title, modifier: Modifier) {
+    val scope = rememberCoroutineScope()
+    val wished by app.myList.titles.collectAsStateWithLifecycle()
+    if (wished != null && title.isWhole && !title.ids.isEmpty) {
+        val isOn = remember(wished, title) { app.myList.has(title) }
+        return ActionButton(stringResource(R.string.my_list), { scope.launch { runCatching { app.myList.set(title, !isOn) } } }, modifier.semantics { selected = isOn }, if (isOn) Icons.check else Icons.plus)
+    }
+    // The mark is the whole title's: an episode begun stands for its series.
+    val id = title.seriesId ?: title.id
+    var isOn by remember(id, title.favorite) { mutableStateOf(title.favorite) }
+    ActionButton(stringResource(R.string.favorite), { isOn = !isOn; val now = isOn; scope.launch { runCatching { server.setFavorite(id, now) }.onFailure { isOn = !now } } }, modifier.semantics { selected = isOn }, if (isOn) Icons.heart else Icons.heartOutline)
 }
 
 /** The film's own lettering when the server has it. */
 @Composable
 fun TitleName(title: Title) {
     val m = LocalMetrics.current
-    if (title.logo != null) AsyncImage(title.logo.sized(640), title.headline, Modifier.height(if (m.isPhone) 84.dp else 76.dp).widthIn(max = 280.dp), contentScale = ContentScale.Fit, alignment = if (m.isPhone) Alignment.Center else Alignment.CenterStart)
+    if (title.logo != null) AsyncImage(title.logo.sized(640), title.headline, Modifier.height(when (m.form) { Form.PHONE -> 84.dp; Form.TABLET -> 120.dp; Form.TV -> 84.dp }).widthIn(max = if (m.form == Form.TABLET) 420.dp else 300.dp), contentScale = ContentScale.Fit, alignment = if (m.isPhone) Alignment.Center else Alignment.BottomStart)
     else Text(title.headline, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = if (m.isPhone) TextAlign.Center else TextAlign.Start)
 }

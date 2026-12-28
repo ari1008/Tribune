@@ -3,6 +3,15 @@
 
 package com.ari1008.tribune
 
+import com.ari1008.tribune.player.Shuffle
+import com.ari1008.tribune.data.MyList
+import com.ari1008.tribune.data.PlexWatchlist
+import com.ari1008.tribune.home.HomeStore
+import com.ari1008.tribune.home.Trending
+import com.ari1008.tribune.requests.SeerrClient
+import com.ari1008.tribune.requests.TitleKey
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.StateFlow
 import com.ari1008.tribune.data.EmbyClient
 import com.ari1008.tribune.live.Subscription
@@ -117,7 +126,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** Who shares the app. */
     val people: PeopleStore by lazy {
         PeopleStore(getSharedPreferences("people", Context.MODE_PRIVATE), { LockCode(vault, "code_$it") }, ::personChanged) { who ->
-            sport.forget(who); home.live.forget(who); home.films.forget(who); hub(who).forget(); hubs.remove(who)
+            sport.forget(who); homeStore.forget(who); home.live.forget(who); home.films.forget(who); hub(who).forget(); hubs.remove(who)
             requests(who).signOut(); centers.remove(who)
             recordings.removeAll(who); subscriptions.remove(who)?.discard()
             accounts.keepOwn(who, emptyList())
@@ -126,7 +135,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private fun personChanged() {
         adults.shut(); folderLock.shut(); music.stop()
         _subscription.value = theirs()
-        sport.reload(); subscriptions.values.forEach { it.live.reload(); it.films.reload() }; tracking.retryPending()
+        sport.reload(); homeStore.reload(); subscriptions.values.forEach { it.live.reload(); it.films.reload() }; tracking.retryPending()
         gather()
     }
     private val viewer get() = people.state.value.suffix
@@ -220,6 +229,24 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         val guide = StreamingGuide(cacheDir.resolve("streaming-$region.json"), background) { keys.tmdb?.let { tmdb -> PlatformSource { isFilm, id -> tmdb.platforms(isFilm, id, region) } } }
         val awards by lazy { runCatching { FilmAwards.read(assets.open("film_awards.json").bufferedReader().use { it.readText() }) }.getOrDefault(FilmAwards()) }
         LibraryCatalog(CatalogFiles(cacheDir.resolve("catalog")), guide, { awards }, background)
+    }
+
+    /** The person's Plex list. A child has none. */
+    val myList by lazy { MyList(PlexWatchlist(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).testServices(this).build(), device)) { if (people.state.value.childAge != null) null else _server.value?.parts.orEmpty().firstNotNullOfOrNull { it.account.plexToken } } }
+    val shuffle = Shuffle()
+    /** How the person here arranged their Home. */
+    val homeStore by lazy { HomeStore(getSharedPreferences("home", Context.MODE_PRIVATE)) { viewer } }
+    /** Told by TMDB with the person's key, or by their Seerr. */
+    val trending by lazy {
+        Trending {
+            val tmdb = keys.tmdb
+            val requests = requests.client?.takeIf { SeerrClient.Shelf.TRENDING in it.shelves }
+            when {
+                tmdb != null -> ({ coroutineScope { val films = async { tmdb.trending(true) }; val series = tmdb.trending(false); Trending.interleaved(films.await().map { TitleKey(true, it) }, series.map { TitleKey(false, it) }) } })
+                requests != null -> ({ requests.shelf(SeerrClient.Shelf.TRENDING).map { it.key } })
+                else -> null
+            }
+        }
     }
 
     // Sport

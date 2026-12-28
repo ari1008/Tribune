@@ -50,6 +50,8 @@ data class LiveState(
     /** The folders, in the order of the list. */
     val groups: List<String> = emptyList(),
     val favorites: Set<String> = emptySet(),
+    /** The channels watched lately, the last one first. */
+    val lately: List<String> = emptyList(),
     val reading: Reading = Reading.NOTHING,
     val error: Throwable? = null,
     val guideError: Throwable? = null,
@@ -107,7 +109,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
                 val tallies = saved.getString("folders", null)?.let { runCatching { EmbyJson.decodeFromString<List<FolderTally>>(it) }.getOrNull() }.orEmpty()
                 if (source != null) links = withContext(Dispatchers.IO) { runCatching { database.links() }.getOrDefault(emptyMap()) }
                 val channels = if (source == null) emptyList() else withContext(Dispatchers.IO) { runCatching { database.channels() }.getOrDefault(emptyList()) }
-                _state.update { it.copy(source = source, favorites = favorites(viewer()), choices = choices, backups = backups, tallies = tallies, opened = true) }
+                _state.update { it.copy(source = source, favorites = favorites(viewer()), lately = lately(viewer()), choices = choices, backups = backups, tallies = tallies, opened = true) }
                 arrange()
                 show(channels)
             }
@@ -209,9 +211,20 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     private fun kept() = saved.getString("choices", null)?.let { runCatching { EmbyJson.decodeFromString<LiveChoices>(it) }.getOrNull() } ?: LiveChoices()
     private fun lists(who: String?): List<ChannelList> = if (who == null) kept().lists else saved.getString(Viewer.key("lists", who), null)?.let { runCatching { EmbyJson.decodeFromString<List<ChannelList>>(it) }.getOrNull() }.orEmpty()
     private fun favorites(who: String?): Set<String> = saved.getStringSet(Viewer.key("favorites", who), null).orEmpty().toSet()
+    private fun lately(who: String?) = saved.getString(Viewer.key("lately", who), null).orEmpty().split('\n').filter { it.isNotEmpty() }
+    /** The person watched [channel]. What the locks hide leaves no trace. */
+    fun watched(channel: Channel) {
+        if (!isPresentable(channel)) return
+        val all = (listOf(channel.id) + _state.value.lately.filter { it != channel.id }).take(LATELY)
+        _state.update { it.copy(lately = all) }
+        saved.edit { putString(Viewer.key("lately", viewer()), all.joinToString("\n")) }
+    }
+    /** Whether the app may show a channel without being asked for it: never pornography or a locked folder, even while they are open. */
+    fun isPresentable(channel: Channel) = channel.group !in locks.state.value.folders && !adults.shield.value.copy(isOpen = false).hides(listOfNotNull(channel.group), channel.isAdult)
+
     /** Someone else uses the app. */
-    fun reload() { if (_state.value.opened) _state.update { it.copy(favorites = favorites(viewer()), choices = it.choices.copy(lists = lists(viewer()))) } }
-    fun forget(who: String) = saved.edit { remove(Viewer.key("favorites", who)); remove(Viewer.key("lists", who)) }
+    fun reload() { if (_state.value.opened) _state.update { it.copy(favorites = favorites(viewer()), lately = lately(viewer()), choices = it.choices.copy(lists = lists(viewer()))) } }
+    fun forget(who: String) = saved.edit { remove(Viewer.key("favorites", who)); remove(Viewer.key("lists", who)); remove(Viewer.key("lately", who)) }
 
     /** Keeps what the person arranged. Folders chosen anew are read at the next [refresh]. */
     fun choose(how: (LiveChoices) -> LiveChoices) {
@@ -259,7 +272,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         _hasSource.value = true
         forgetReadings()
         every = emptyList(); links = emptyMap()
-        _state.update { LiveState(checked, favorites = it.favorites, choices = it.choices, backups = it.backups, opened = true) }
+        _state.update { LiveState(checked, favorites = it.favorites, lately = it.lately, choices = it.choices, backups = it.backups, opened = true) }
         job = scope.launch { read(checked) { channels } }
     }
 
@@ -515,6 +528,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         const val USER_AGENT = "Tribune/${BuildConfig.VERSION_NAME}"
         private const val FRESH_MS = 12 * 3_600_000L
         private const val OWN = 0
+        private const val LATELY = 12
         const val KEPT_BEFORE_MS = 4 * 3_600_000L
         /** Days of the past take room: those of the channels that can be seen again only. */
         const val ARCHIVE_MS = 3 * 86_400_000L

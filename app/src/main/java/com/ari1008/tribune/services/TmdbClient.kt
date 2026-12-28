@@ -22,6 +22,9 @@ class TmdbClient(private val key: String, private val http: ServiceHttp, private
         return StreamingPlatform.entries.filterTo(HashSet()) { platform -> names.any(platform::isProvider) }
     }
 
+    /** The numbers of what is watched most this week. */
+    suspend fun trending(isFilm: Boolean): List<Int> = ask("trending/${if (isFilm) "movie" else "tv"}/week").read<Trends>(SnakeJson).results.map { it.id }
+
     /** TMDB gives a short key and a long token; people paste either. */
     private suspend fun ask(path: String): ServiceHttp.Answer {
         val isToken = key.length > 40
@@ -30,6 +33,8 @@ class TmdbClient(private val key: String, private val http: ServiceHttp, private
     }
 
     @Serializable private class Reply(val results: Map<String, Offers> = emptyMap())
+    @Serializable private class Trends(val results: List<Trend> = emptyList())
+    @Serializable private class Trend(val id: Int)
     @Serializable private class Offers(val flatrate: List<Provider> = emptyList(), val ads: List<Provider> = emptyList())
     @Serializable private class Provider(val providerName: String = "")
 }

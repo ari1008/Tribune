@@ -335,7 +335,7 @@ private fun Preview(live: LiveTv, state: LiveState, channel: Channel?, modifier:
             if (on?.picture != null) WebPicture(on.picture, Modifier.fillMaxSize().shadeBottom())
             Column(Modifier.align(if (on?.picture != null) Alignment.BottomStart else Alignment.TopStart).padding(bottom = 8.dp), Arrangement.spacedBy(8.dp)) {
                 LiveBadge()
-                Text(on?.title ?: channel.title, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(on?.title ?: channel.title, style = Type.heading, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 if (on != null) {
                     Text(listOfNotNull(on.subtitle, on.category, channel.title, "${hour(on.start)} – ${hour(on.stop)}").joinToString(" · "), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     ProgressLine(on.progress(now), Modifier.widthIn(max = 380.dp).clip(CircleShape))
