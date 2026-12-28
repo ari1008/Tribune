@@ -21,6 +21,8 @@ nonisolated struct ChannelCatalog: Sendable {
 
     let sources: [Source]
     let channels: [UnifiedChannel]
+    /// Whether any channel keeps its programmes, which gives the page its Replay chip.
+    let hasReplay: Bool
     private let channelsByFolder: [ChannelFolder: [UnifiedChannel]]
     /// Where each is in `channels`: a second copy of a subscription's took 37 MB.
     private let places: [String: Int]
@@ -30,6 +32,7 @@ nonisolated struct ChannelCatalog: Sendable {
     /// `sourceNames` sets the sources' order.
     init(channels: [UnifiedChannel], sourceNames: [(id: String, name: String)]) {
         self.channels = channels
+        hasReplay = channels.contains(where: \.canReplay)
         places = Dictionary(channels.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { first, _ in first })
         let bySource = Dictionary(grouping: channels, by: \.sourceId)
         channelsByFolder = Dictionary(grouping: channels.lazy.compactMap { channel in

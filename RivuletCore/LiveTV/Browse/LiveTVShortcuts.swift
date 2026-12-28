@@ -3,17 +3,18 @@
 
 import Foundation
 
-/// One choice above the channels: a page of Live TV, or Sport, which is a screen of its own.
+/// One choice above the channels: a page of Live TV, or Sport or Replay, which are screens of their own.
 nonisolated enum LiveTVShortcut: Hashable {
     case page(LiveTVScope)
     case sport
+    case replay
 }
 
 /// What is offered side by side above the channels. The menu of folders reaches the other pages.
 nonisolated enum LiveTVShortcuts {
-    static func all(countries: [CountryLineup.Country], lists: [ChannelList], current: LiveTVScope) -> [LiveTVShortcut] {
+    static func all(countries: [CountryLineup.Country], lists: [ChannelList], current: LiveTVScope, hasReplay: Bool) -> [LiveTVShortcut] {
         var all = scopes(countries: countries, lists: lists, current: current).map(LiveTVShortcut.page)
-        all.insert(.sport, at: 1)
+        all.insert(contentsOf: hasReplay ? [.sport, .replay] : [.sport], at: 1)
         return all
     }
 
