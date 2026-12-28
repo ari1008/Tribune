@@ -39,7 +39,7 @@ final class LibraryModeViewController: UIViewController {
                   makeGrid: { PlexHomeViewController(mode: .library(key: library.key, title: library.title)) },
                   folderSource: {
                       guard let provider = MediaProviderRegistry.shared.plexProvider,
-                            let folders = provider as? any FolderProvider else { return nil }
+                            let folders = provider.alone as? any FolderProvider else { return nil }
                       return (folders, PlexMediaMapper.library(library, providerID: provider.id))
                   })
     }

@@ -1230,9 +1230,27 @@ final class PlexHomeViewController: UIViewController {
             applySnapshot(animated: false)
         }
 
-        async let plex = plexSearch(query)
-        async let others = otherServersSearch(query)
-        let (plexResult, othersResult) = await (plex, others)
+        let plex = Task { await plexSearch(query) }
+        let others = Task { await otherServersSearch(query) }
+        // Shown together, but a side that answered does not wait long for one that is slow.
+        let early = Task { [weak self] in
+            async let first: Void = { @MainActor in
+                let result = await plex.value
+                try? await Task.sleep(for: Self.searchGrace)
+                guard let self, !Task.isCancelled, token == self.searchToken, let answer = try? result.get() else { return }
+                self.showPlex(answer, over: plexInstant)
+            }()
+            async let second: Void = { @MainActor in
+                let result = await others.value
+                try? await Task.sleep(for: Self.searchGrace)
+                guard let self, !Task.isCancelled, token == self.searchToken, let hits = try? result.get() else { return }
+                self.otherServersSearchHits = othersInstant.merging(serverAnswer: hits)
+                self.applySnapshot(animated: false)
+            }()
+            _ = await (first, second)
+        }
+        let (plexResult, othersResult) = await (plex.value, others.value)
+        early.cancel()
         guard token == searchToken else { return }
 
         let answer = try? plexResult.get()
@@ -1246,6 +1264,14 @@ final class PlexHomeViewController: UIViewController {
         lastSubmittedQuery = query
         applySnapshot(animated: false)
         reconfigureVisibleSearchCells()
+    }
+
+    private static let searchGrace: Duration = .seconds(2)
+
+    private func showPlex(_ answer: PlexHubSearch.Answer, over instant: SearchHits) {
+        plexSearchHits = instant.merging(serverAnswer: answer.hits)
+        plexSearchMusic = answer.music
+        applySnapshot(animated: false)
     }
 
     /// Movies & TV, then each collection and genre shelf, People, Episodes & Seasons, and Music.
@@ -1262,8 +1288,17 @@ final class PlexHomeViewController: UIViewController {
             return [.searchState()]
         }
 
-        let plex = plexSearchHits
-        let others = otherServersSearchHits.joined(servers: MediaProviderRegistry.shared.joinedServers)
+        // Shown as one library, Plex's answer joins the others'; else the two sides are mixed below.
+        let servers = MediaProviderRegistry.shared.joinedServers
+        let joinsPlex = MediaProviderRegistry.shared.plexProvider.map { servers.contains($0.id) } ?? false
+        let plex = joinsPlex ? SearchHits() : plexSearchHits
+        var all = otherServersSearchHits
+        if joinsPlex {
+            all.titles = plexSearchHits.titles + all.titles
+            all.people = plexSearchHits.people + all.people
+            all.shelves = plexSearchHits.shelves + all.shelves
+        }
+        let others = all.joined(servers: servers)
         guard !plex.isEmpty || !others.isEmpty || !plexSearchMusic.isEmpty else { return [.searchState()] }
 
         func titles(_ hits: SearchHits, _ kinds: Set<MediaKind>) -> [MediaItem] {
@@ -1285,7 +1320,8 @@ final class PlexHomeViewController: UIViewController {
                 : String(localized: "\(shelf.name) · Genre")
             var section = HomeSectionData.searchGrid(id: .searchGroup("shelf:\(index):\(shelf.name)"), title: title,
                                                      items: shelf.items)
-            section.sourceBadge = shelf.items.first.flatMap { Self.sourceBadge(for: $0.ref, labelsServers: labelsServers) }
+            section.sourceBadge = Set(shelf.items.map(\.ref.providerID)).count > 1 ? nil
+                : shelf.items.first.flatMap { Self.sourceBadge(for: $0.ref, labelsServers: labelsServers) }
             sections.append(section)
         }
         if !people.isEmpty {
@@ -4880,11 +4916,11 @@ final class PlexHomeViewController: UIViewController {
         // With more than one server, Continue Watching is one merged row under one id (#87).
         // The order is the user's from Settings > Home > Rows (`HomeRowOrder`).
         let labelsServers = servers.labelsServers
-        let rail = HomeRowOrder.arrange(
+        let rail = Self.joiningRecentlyAdded(HomeRowOrder.arrange(
             Self.homeRail(plex: dataStore.homeItems, otherServers: servers.visibleHomeRows,
                           personal: PersonalHomeRows.shared.homeRows, libraryOrder: Self.sidebarLibraryOrder(),
                           kindOf: { MediaProviderRegistry.shared.kind(of: $0) }),
-            key: { HomeRowOrder.key(for: $0.row) })
+            key: { HomeRowOrder.key(for: $0.row) }), servers: MediaProviderRegistry.shared.joinedServers)
         var cwOthers: [MediaItemRef: [MediaItem]] = [:]
         var mergedContinueWatching: HomeSectionData?
         if labelsServers {
@@ -4933,7 +4969,7 @@ final class PlexHomeViewController: UIViewController {
                 hubIdentifier: hub.hubIdentifier,
                 totalSize: merged.totalSize ?? hub.totalSize
             )
-            section.sourceBadge = !labelsServers ? nil : hub.isOfJoinedServers ? Self.joinedServersBadge
+            section.sourceBadge = !labelsServers || hub.isOfJoinedServers ? nil
                 : Self.serverName(providerID: hub.items.first?.ref.providerID, kind: kind)
             sections.append(section)
         }
@@ -4986,7 +5022,20 @@ final class PlexHomeViewController: UIViewController {
         return sections
     }
 
-    /// Home's rows with two servers, never merged: each server's Continue
+    /// `rail`, in Home's order, with the Recently Added rows of the joined servers as one of films and one of shows.
+    /// Settings > Home Rows lists them apart: one hidden there leaves the joined row too.
+    static func joiningRecentlyAdded(_ rail: [(row: CachedHomeHub, kind: MediaProviderKind)], servers: [String])
+        -> [(row: CachedHomeHub, kind: MediaProviderKind)] {
+        JoinedTitles.recentlyAdded(
+            rail, servers: servers,
+            server: { $0.row.isOfJoinedServers ? JoinedTitles.providerID : $0.row.items.first?.ref.providerID ?? "" },
+            id: { $0.row.hubIdentifier ?? $0.row.id }, items: \.row.items) { first, id, title, items in
+                (CachedHomeHub(id: id, title: title, isContinueWatching: false, hubKey: nil, hubIdentifier: id,
+                               totalSize: nil, items: items, libraryKey: first.row.libraryKey), first.kind)
+            }
+    }
+
+    /// Home's rows with two servers, before the additions are joined: each server's Continue
     /// Watching side by side at the top, then Plex's library rows, then
     /// the other servers'. Each server's rows keep their own order (its sidebar
     /// library order), so Plex's pinned collections stay right after their
@@ -5045,11 +5094,6 @@ final class PlexHomeViewController: UIViewController {
     static func sourceBadge(for ref: MediaItemRef, labelsServers: Bool) -> String? {
         guard labelsServers else { return nil }
         return serverName(providerID: ref.providerID, kind: MediaProviderRegistry.shared.kind(of: ref.providerID) ?? .plex)
-    }
-
-    /// What a row of all the Emby servers is badged with: nothing, unless there is a server of another kind.
-    private static var joinedServersBadge: String? {
-        MediaProviderRegistry.shared.enabledProviders().contains { $0.kind != .emby && $0.kind != .iptv } ? MediaProviderKind.emby.displayName : nil
     }
 
     /// The server's own name ("Angel", "Rivulet Test"), falling back to the
@@ -5905,6 +5949,7 @@ final class PlexHomeViewController: UIViewController {
         }
 
         Task { @MainActor in
+            if await ProviderPlayer.playCopy(insteadOf: item, fromBeginning: fromBeginning, from: self) { return }
             guard let meta = try? await PlexNetworkManager.shared.getFullMetadata(
                 serverURL: serverURL, authToken: token, ratingKey: ratingKey
             ) else { return }
@@ -5946,6 +5991,7 @@ final class PlexHomeViewController: UIViewController {
               let serverURL = authManager.selectedServerURL,
               let token = authManager.selectedServerToken else { return }
         Task { @MainActor in
+            if await ProviderPlayer.playCopy(insteadOf: item, fromBeginning: fromBeginning, from: self) { return }
             guard let meta = try? await PlexNetworkManager.shared.getFullMetadata(
                 serverURL: serverURL, authToken: token, ratingKey: ratingKey
             ) else { return }
@@ -6377,7 +6423,7 @@ final class PlexHomeViewController: UIViewController {
         // Titles the selected server lacks, on the account's other Plex servers (#459): one request per
         // server, the first server in sidebar order wins.
         var elsewhere: [Int: MediaItem] = [:]
-        let extraPlex = MediaProviderRegistry.shared.secondaryProviders.compactMap { $0 as? PlexProvider }
+        let extraPlex = MediaProviderRegistry.shared.secondaryProviders.compactMap { $0.alone as? PlexProvider }
         let missingGUIDs = Array(Set(entries.indices.filter { lookups[$0] == nil }.compactMap { entries[$0].plexGUID }))
         if !extraPlex.isEmpty, !missingGUIDs.isEmpty {
             let found = await withTaskGroup(of: (String, [PlexMetadata]).self) { group in
@@ -7690,7 +7736,11 @@ extension PlexHomeViewController: UICollectionViewDelegate {
             middle.append(TileMenuAction(title: "Mark as Unwatched",
                                          systemImage: "eye.slash.fill") {
                 Self.changeOnServer {
-                    try await network.markUnwatched(serverURL: serverURL, authToken: token, ratingKey: ratingKey)
+                    // Its provider takes the mark off the copies on the joined servers too.
+                    guard let provider = MediaProviderRegistry.shared.plexProvider else {
+                        return try await network.markUnwatched(serverURL: serverURL, authToken: token, ratingKey: ratingKey)
+                    }
+                    try await provider.markUnplayed(MediaItemRef(providerID: provider.id, itemID: ratingKey))
                 }
             })
         }

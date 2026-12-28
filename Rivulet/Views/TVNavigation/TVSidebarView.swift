@@ -731,7 +731,7 @@ struct TVSidebarView: View {
                 if lib.isPhotoLibrary {
                     return PhotoLibraryViewController {
                         guard let provider = MediaProviderRegistry.shared.plexProvider,
-                              let photos = provider as? any PhotoProvider else { return nil }
+                              let photos = provider.alone as? any PhotoProvider else { return nil }
                         return (photos, PlexMediaMapper.library(lib, providerID: provider.id))
                     }
                 }
@@ -961,6 +961,8 @@ struct TVSidebarView: View {
               let serverURL = authManager.selectedServerURL,
               let token = authManager.selectedServerToken else { return }
         Task { @MainActor in
+            if let top = Self.topPresentedViewController(),
+               await ProviderPlayer.playCopy(insteadOf: item, startOffset: startOffset, from: top) { return }
             guard let meta = try? await PlexNetworkManager.shared.getFullMetadata(
                 serverURL: serverURL, authToken: token, ratingKey: ratingKey
             ) else { return }

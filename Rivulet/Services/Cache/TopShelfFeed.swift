@@ -86,6 +86,8 @@ enum TopShelfFeed {
     /// other servers' Recently Added rows.
     private static func recentlyAdded(serverURL: String?, token: String?) -> [TopShelfItem] {
         var plex: [TopShelfItem] = []
+        var plexKeys = Set<String>()
+        let joins = !MediaProviderRegistry.shared.joinedServers.isEmpty
         if let serverURL, let token {
             let store = PlexDataStore.shared
             let metadata = store.librariesPinnedToHome
@@ -93,12 +95,17 @@ enum TopShelfFeed {
                 .filter { !HomeRowSettings.isHidden($0.hubIdentifier) }
                 .filter { ($0.hubIdentifier ?? "").lowercased().contains("recentlyadded") }
                 .flatMap { $0.Metadata ?? [] }
+            if joins {
+                let items = metadata.map { PlexMediaMapper.item($0, providerID: "", serverURL: serverURL, authToken: token) }
+                plexKeys = Set(items.flatMap(JoinedTitles.showKeys(of:)))
+            }
             plex = TopShelfMapper.recentlyAddedItems(from: metadata, serverURL: serverURL, token: token, limit: limit * 2)
         }
         let others = ServerDataStore.shared.visibleHomeRows
             .filter { $0.id.hasSuffix(".recentlyAdded") }
             // A music library's row lists albums, which Top Shelf leaves out as it does Plex's.
-            .flatMap { TopShelfMapper.items(from: $0.items.filter { !$0.userState.isPlayed && $0.isMusic != true },
+            .flatMap { TopShelfMapper.items(from: $0.items.filter { !$0.userState.isPlayed && $0.isMusic != true
+                && plexKeys.isDisjoint(with: JoinedTitles.showKeys(of: $0)) },
                                             limit: limit * 2) }
         return TopShelfMapper.merge(plex, others, limit: limit)
     }

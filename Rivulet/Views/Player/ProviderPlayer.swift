@@ -56,18 +56,22 @@ enum ProviderPlayer {
         guard claimStart() else { onFailedToStart?(); return }
         Task { @MainActor in
             defer { finishStart() }
-            var target = item
+            var target = item, provider = provider, sourceID = sourceID
             var explicitStartOffset = explicitStartOffset
             if item.kind == .show || item.kind == .season {
                 target = await EpisodePicker.resolvePlayTarget(for: item, provider: provider) ?? item
                 explicitStartOffset = nil  // an offset names a time in one title, not in a show
+            }
+            if playQueue == nil, let copy = await copyElsewhere(of: target),
+               let other = MediaProviderRegistry.shared.provider(for: copy.ref.providerID) {
+                (target, provider, sourceID) = (copy, other, nil)
             }
             // The loading screen's art, fetched while the stream is resolved.
             async let loadingImages = HeroBackdropResolver.shared.playerLoadingImages(
                 for: target.heroBackdropRequest())
             // Another Plex server's item takes the full Plex player with its own
             // server: markers, transcode fallback, content filter, BIF (#87).
-            if let plex = provider as? PlexProvider {
+            if let plex = provider.alone as? PlexProvider {
                 do {
                     let metadata = try await PlexNetworkManager.shared.getFullMetadata(
                         serverURL: plex.serverURL, authToken: plex.authToken, ratingKey: target.ref.itemID)
@@ -105,6 +109,25 @@ enum ProviderPlayer {
                 onFailedToStart?()
             }
         }
+    }
+
+    /// A Plex title's copy on another of the joined servers, when its own cannot be reached; nil when it plays from there.
+    @MainActor
+    private static func copyElsewhere(of item: MediaItem) async -> MediaItem? {
+        let registry = MediaProviderRegistry.shared
+        let provider = item.ref.isPlex ? registry.plexProvider : registry.provider(for: item.ref.providerID)
+        guard let joined = provider as? JoinedProvider, joined.kind == .plex else { return nil }
+        let playable = await joined.playable(item)
+        return playable.ref.providerID == item.ref.providerID ? nil : playable
+    }
+
+    /// Plays the copy of a title of the selected Plex server when that server cannot be reached. False when it plays itself.
+    @MainActor
+    static func playCopy(insteadOf item: MediaItem, fromBeginning: Bool = false, startOffset: TimeInterval? = nil,
+                         from presenter: UIViewController) async -> Bool {
+        guard let copy = await copyElsewhere(of: item) else { return false }
+        play(copy, fromBeginning: fromBeginning, explicitStartOffset: startOffset, from: presenter, onDismiss: nil)
+        return true
     }
 
     /// What the error popup says for a failed start.

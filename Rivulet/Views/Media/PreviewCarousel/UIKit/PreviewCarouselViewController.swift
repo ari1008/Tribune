@@ -1071,9 +1071,12 @@ final class PreviewCarouselViewController: UIViewController {
         // 0, not nil: nil means ask the server for its resume point.
         let offsetSec = item.userState.viewOffset
         let resume: Double? = fromBeginning ? 0 : (offsetSec > 0 ? offsetSec : nil)
-        // The item's own server: a version picked from another copy is not always the one on screen.
-        ExtraPlayer.presentPlayer(ratingKey: item.ref.itemID, resumeOffset: resume, mediaID: sourceID,
-                                  server: MediaProviderRegistry.shared.plexServer(for: item.ref.providerID), from: self)
+        Task { [weak self] in
+            guard let self, await !ProviderPlayer.playCopy(insteadOf: item, fromBeginning: fromBeginning, from: self) else { return }
+            // The item's own server: a version picked from another copy is not always the one on screen.
+            ExtraPlayer.presentPlayer(ratingKey: item.ref.itemID, resumeOffset: resume, mediaID: sourceID,
+                                      server: MediaProviderRegistry.shared.plexServer(for: item.ref.providerID), from: self)
+        }
     }
 
     private func presentEpisodePage(_ episode: MediaItem) {

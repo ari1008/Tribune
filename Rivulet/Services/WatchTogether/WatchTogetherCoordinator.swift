@@ -82,7 +82,7 @@ final class WatchTogetherCoordinator {
         } else {
             let url = viewModel.serverURL
             guard let ratingKey = viewModel.metadata.ratingKey,
-                  let provider = WatchTogetherResolver.providers.first(where: { ($0 as? PlexProvider)?.serverURL == url })
+                  let provider = WatchTogetherResolver.providers.first(where: { ($0.alone as? PlexProvider)?.serverURL == url })
                     ?? MediaProviderRegistry.shared.plexProvider
             else { throw PartyError(.invalidMessage) }
             ref = MediaItemRef(providerID: provider.id, itemID: ratingKey)

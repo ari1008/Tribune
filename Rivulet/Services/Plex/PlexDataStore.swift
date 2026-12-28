@@ -1365,6 +1365,22 @@ class PlexDataStore: ObservableObject {
 
         allHomeItems = all
         setHomeItems(rail)
+        identifyRecentlyAdded(in: all)
+    }
+
+    /// The additions' shows and titles by the ids other servers know, which joins them there; the rows are drawn again once known.
+    private func identifyRecentlyAdded(in rail: CachedHomeRail) {
+        guard !MediaProviderRegistry.shared.joinedServers.isEmpty, identifying == nil,
+              let serverURL = authManager.selectedServerURL, let token = authManager.selectedServerToken else { return }
+        let items = rail.filter { JoinedTitles.isRecentlyAdded(rowID: $0.hubIdentifier ?? $0.id) }.flatMap(\.items)
+        identifying = Task { [weak self] in
+            let learned = await PlexSharedIDs.shared.learn(items) {
+                try await PlexNetworkManager.shared.getGuids(serverURL: serverURL, authToken: token, ratingKeys: $0)
+            }
+            guard let self else { return }
+            identifying = nil
+            if learned, authManager.selectedServerToken == token { projectHomeItems() }
+        }
     }
 
     /// Whether a promoted hub belongs to the Continue Watching family, meaning
@@ -1416,15 +1432,19 @@ class PlexDataStore: ObservableObject {
             ))
         }
         libraryItemsByKey[key] = rail
+        KnownTitles.shared.learn(rail.flatMap(\.items))
         // Bump so library-mode home observers (which watch libraryHubsVersion)
         // re-apply their snapshot from the refreshed per-library projection.
         libraryHubsVersion = UUID()
         Task { await cacheManager.cacheLibraryItems(rail, forLibrary: key) }
     }
 
+    private var identifying: Task<Void, Never>?
+
     /// Assigns `homeItems`, bumps `homeItemsVersion`, and persists the rail.
     private func setHomeItems(_ rail: CachedHomeRail) {
         homeItems = rail
+        KnownTitles.shared.learn(rail.flatMap(\.items))
         homeItemsVersion = UUID()
         let totalItems = rail.reduce(0) { $0 + $1.items.count }
         DiagLog.notice(.home, "Home rows=\(rail.count) items=\(totalItems) per row=\(rail.map(\.items.count)) cw_row=\(rail.contains(where: \.isContinueWatching))")
@@ -1434,12 +1454,14 @@ class PlexDataStore: ObservableObject {
     /// Launch fast-paint from the on-disk cache, without writing it back.
     private func setHomeItemsFromCache(_ rail: CachedHomeRail) {
         homeItems = rail
+        KnownTitles.shared.learn(rail.flatMap(\.items))
         homeItemsVersion = UUID()
     }
 
     /// Library launch fast-paint from the on-disk cache, without writing it back.
     private func setLibraryItemsFromCache(_ rail: CachedHomeRail, forKey key: String) {
         libraryItemsByKey[key] = rail
+        KnownTitles.shared.learn(rail.flatMap(\.items))
         libraryHubsVersion = UUID()
     }
 
@@ -1486,7 +1508,7 @@ class PlexDataStore: ObservableObject {
             hubKey: hubKey,
             hubIdentifier: hubIdentifier,
             totalSize: nil,
-            items: items
+            items: PlexSharedIDs.shared.filled(items)
         )
     }
 
