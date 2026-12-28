@@ -498,8 +498,6 @@
     <string name="mood_learn">Pour apprendre</string>
     <string name="collections_decade">Années %1$d</string>
     <string name="collections">Collections</string>
-    <string name="collections_platforms">Plateformes</string>
-    <string name="collections_justwatch">Disponibilité par JustWatch</string>
     <string name="collections_moods">Envies</string>
     <string name="collections_awards">Récompenses</string>
     <string name="collections_directors">Réalisateurs</string>
@@ -928,7 +926,6 @@
     <string name="less_short">Moins</string>
     <string name="download_season">Télécharger la saison</string>
     <string name="live_every">Toutes les chaînes</string>
-    <string name="sort_released">Plus récents</string>
     <string name="good_day">Bonjour</string>
     <string name="good_evening">Bonsoir</string>
     <string name="home_live">En direct sur vos chaînes</string>
@@ -991,5 +988,6 @@
     <string name="home_settings_open">Organiser l’accueil</string>
     <string name="hero_trending">Tendances</string>
     <string name="hero_added">Ajouts récents</string>
-    <string name="home_platforms">Plateformes</string>
+    <string name="collections_platforms">Plateformes de streaming</string>
+    <string name="sort_released">Date de sortie</string>
 </resources>

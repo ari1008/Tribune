@@ -100,7 +100,7 @@ fun Modifier.remembersFocus(key: String, first: Boolean = false): Modifier = com
 @Composable
 fun Pressable(
     onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(10.dp), grows: Boolean = true,
-    outlined: Boolean = true, label: String? = null, enabled: Boolean = true, stretches: Boolean = false, onLongClick: (() -> Unit)? = null,
+    outlined: Boolean = true, label: String? = null, enabled: Boolean = true, stretches: Boolean = false, growth: Float = 1.06f, onLongClick: (() -> Unit)? = null,
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val touches = remember { MutableInteractionSource() }
@@ -108,7 +108,7 @@ fun Pressable(
     val pressed by touches.collectIsPressedAsState()
     val m = LocalMetrics.current
     val lifts = focused && grows && m.isTv
-    val scale by animateFloatAsState(if (lifts && !m.isStill) 1.06f else 1f, label = "focus")
+    val scale by animateFloatAsState(if (lifts && !m.isStill) growth else 1f, label = "focus")
     Box(
         modifier
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressed) 0.7f else 1f; if (lifts) { shadowElevation = 14.dp.toPx(); this.shape = shape } }
@@ -212,8 +212,12 @@ fun Modifier.shadeStart(color: Color = Palette.background) = drawWithContent {
 
 /** The heading of a row, and what leads to all of it. */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, onAll: (() -> Unit)? = null) {
+fun SectionTitle(text: String, modifier: Modifier = Modifier, /** In grey beside it. */ aside: String? = null, onAll: (() -> Unit)? = null) {
     val m = LocalMetrics.current
+    if (aside != null) return Row(modifier.fillMaxWidth().padding(horizontal = m.margin), Arrangement.spacedBy(10.dp)) {
+        Text(text, Modifier.alignByBaseline(), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(aside, Modifier.alignByBaseline(), Palette.secondary, style = Type.note, maxLines = 1)
+    }
     if (onAll == null) return Text(text, modifier.padding(horizontal = m.margin), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
     Row(modifier.fillMaxWidth().padding(start = m.margin, end = m.margin - 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Text(text, Modifier.weight(1f), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)

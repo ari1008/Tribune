@@ -3,6 +3,13 @@
 
 package com.ari1008.tribune.catalog
 
+import com.ari1008.tribune.data.Picture
+import coil3.compose.AsyncImage
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.ari1008.tribune.ui.PageFrame
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -104,12 +111,40 @@ fun CollectionsPage(app: TribuneApp, server: MediaServer, navigator: Navigator, 
     }
 }
 
-/** The collections by streaming service, here and on Home. */
+/** The streaming services the titles come from, as square tiles, here and on Home. */
 @Composable
 fun PlatformShelf(app: TribuneApp, platforms: List<SmartCollection>, navigator: Navigator, takesFocus: Boolean = false) {
-    CollectionShelf("platforms", stringResource(R.string.collections_platforms), platforms, navigator, takesFocus)
+    val m = LocalMetrics.current
+    LaunchedEffect(Unit) { app.platformLogos.load() }
+    val logos by app.platformLogos.logos.collectAsStateWithLifecycle()
     // TMDB asks for JustWatch to be named wherever its data shows.
-    if (app.catalog.guide?.isAvailable == true) Text(stringResource(R.string.collections_justwatch), Modifier.padding(horizontal = LocalMetrics.current.margin), Palette.secondary, style = Type.small)
+    val credit = if (app.catalog.guide?.isAvailable == true) "JustWatch" else null
+    Column(Modifier.padding(top = m.rowGap)) {
+        SectionTitle(stringResource(R.string.collections_platforms), aside = credit)
+        Shelf(gap = if (m.isTv) 18.dp else 12.dp) {
+            items(platforms, key = { it.kind.value }) {
+                PlatformTile(it, logos[StreamingPlatform.valueOf(it.kind.value)], Modifier.remembersFocus("platforms:${it.kind.value}", first = takesFocus && it === platforms[0])) { navigator.open(Page.Collection(it.kind)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PlatformTile(platform: SmartCollection, logo: Picture?, spot: Modifier, onOpen: () -> Unit) {
+    val m = LocalMetrics.current
+    val name = platform.kind.name(LocalResources.current)
+    val side = if (m.isTv) 92.dp else 104.dp
+    val shape = RoundedCornerShape(if (m.isTv) 16.dp else 24.dp)
+    var failed by remember(logo) { mutableStateOf(false) }
+    Column(Modifier.width(side), Arrangement.spacedBy(8.dp), Alignment.CenterHorizontally) {
+        Pressable(onOpen, Modifier.size(side).then(spot), shape, label = "$name, ${pluralStringResource(R.plurals.titles, platform.count, platform.count)}", growth = 1.1f) {
+            Box(Modifier.fillMaxSize().background(Palette.surface), Alignment.Center) {
+                if (logo == null || failed) Text(name, Modifier.padding(8.dp), style = Type.card, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                else AsyncImage(logo.address, null, Modifier.size(side * 0.62f).clip(RoundedCornerShape(side * 0.14f)), onError = { failed = true })
+            }
+        }
+        Text(name, color = Palette.secondary, style = Type.note, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
 }
 
 @Composable
@@ -176,7 +211,10 @@ fun CollectionPage(app: TribuneApp, kind: CollectionKind, navigator: Navigator) 
         when {
             titles == null -> Waiting()
             titles.isEmpty() -> Message(stringResource(R.string.empty_library))
-            else -> TitleGrid(titles, navigator, takesFocus = true)
+            else -> {
+                Text(pluralStringResource(R.plurals.titles, titles.size, titles.size), Modifier.padding(horizontal = LocalMetrics.current.margin), Palette.secondary, style = Type.detail)
+                TitleGrid(titles, navigator, takesFocus = true)
+            }
         }
     }
 }

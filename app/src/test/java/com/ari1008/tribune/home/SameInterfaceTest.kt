@@ -4,6 +4,9 @@
 package com.ari1008.tribune.home
 
 import com.ari1008.tribune.catalog.CatalogEntry
+import com.ari1008.tribune.catalog.ListedProvider
+import com.ari1008.tribune.catalog.PlatformLogos
+import com.ari1008.tribune.catalog.StreamingPlatform
 import com.ari1008.tribune.data.Device
 import com.ari1008.tribune.data.Home
 import com.ari1008.tribune.data.Ids
@@ -127,6 +130,17 @@ class SameInterfaceTest {
         time += 1_000_000; assertEquals(2, trending.keys().single().tmdb)
         isOff = true; time += 4_000_000; assertEquals(2, trending.keys().single().tmdb)
         assertEquals(emptyList<TitleKey>(), Trending { null }.keys())
+    }
+
+    @Test fun aServiceShowsItsOwnLogo() {
+        val listed = listOf(ListedProvider("Netflix Standard with Ads", "/ads.jpg", 1), ListedProvider("Netflix", "/netflix.jpg", 5), ListedProvider("Disney Plus", "/disney.jpg", 2), ListedProvider("Paramount Plus Apple TV Channel", "/channel.jpg", 0), ListedProvider("Canal+", "nowhere", 0), ListedProvider("Netflixou", "/other.jpg", 0))
+        val logos = PlatformLogos.pick(listed)
+        assertEquals("https://image.tmdb.org/t/p/w185/netflix.jpg", logos[StreamingPlatform.NETFLIX]?.address)
+        assertEquals(setOf(StreamingPlatform.NETFLIX, StreamingPlatform.DISNEY, StreamingPlatform.PARAMOUNT), logos.keys)
+        var asked = 0; var isOff = true
+        val store = PlatformLogos { { asked++; if (isOff) throw ServerError.NotFound(); listed } }
+        runBlocking { store.load(); isOff = false; store.load(); store.load() }
+        assertEquals(2, asked); assertEquals(logos, store.logos.value)
     }
 
     // My Space

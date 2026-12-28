@@ -498,8 +498,6 @@
     <string name="mood_learn">To learn something</string>
     <string name="collections_decade">%1$ds</string>
     <string name="collections">Collections</string>
-    <string name="collections_platforms">Streaming services</string>
-    <string name="collections_justwatch">Availability by JustWatch</string>
     <string name="collections_moods">Moods</string>
     <string name="collections_awards">Awards</string>
     <string name="collections_directors">Directors</string>
@@ -925,7 +923,6 @@
     <string name="less_short">Less</string>
     <string name="download_season">Download Season</string>
     <string name="live_every">All Channels</string>
-    <string name="sort_released">Newest</string>
     <string name="good_day">Good morning</string>
     <string name="good_evening">Good evening</string>
     <string name="home_live">Live on Your Channels</string>
@@ -988,5 +985,6 @@
     <string name="home_settings_open">Arrange Home</string>
     <string name="hero_trending">Trending</string>
     <string name="hero_added">Recently Added</string>
-    <string name="home_platforms">Platforms</string>
+    <string name="collections_platforms">Streaming Services</string>
+    <string name="sort_released">Release Date</string>
 </resources>

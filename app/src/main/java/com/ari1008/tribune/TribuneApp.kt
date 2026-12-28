@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune
 
+import com.ari1008.tribune.catalog.PlatformLogos
 import com.ari1008.tribune.player.Shuffle
 import com.ari1008.tribune.data.MyList
 import com.ari1008.tribune.data.PlexWatchlist
@@ -236,6 +237,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val shuffle = Shuffle()
     /** How the person here arranged their Home. */
     val homeStore by lazy { HomeStore(getSharedPreferences("home", Context.MODE_PRIVATE)) { viewer } }
+    val platformLogos by lazy { PlatformLogos { keys.tmdb?.let { tmdb -> suspend { tmdb.providers() } } } }
     /** Told by TMDB with the person's key, or by their Seerr. */
     val trending by lazy {
         Trending {

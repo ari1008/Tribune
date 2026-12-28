@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.services
 
+import com.ari1008.tribune.catalog.ListedProvider
 import com.ari1008.tribune.catalog.StreamingPlatform
 import kotlinx.serialization.Serializable
 import okhttp3.Request
@@ -25,6 +26,10 @@ class TmdbClient(private val key: String, private val http: ServiceHttp, private
     /** The numbers of what is watched most this week. */
     suspend fun trending(isFilm: Boolean): List<Int> = ask("trending/${if (isFilm) "movie" else "tv"}/week").read<Trends>(SnakeJson).results.map { it.id }
 
+    /** Every service TMDB knows, films' and series', in any country: a library can hold what is not sold here. */
+    suspend fun providers(): List<ListedProvider> = listOf("movie", "tv").flatMap { kind -> ask("watch/providers/$kind").read<Providers>(SnakeJson).results }
+        .mapNotNull { one -> one.logoPath?.let { ListedProvider(one.providerName, it, one.displayPriority) } }
+
     /** TMDB gives a short key and a long token; people paste either. */
     private suspend fun ask(path: String): ServiceHttp.Answer {
         val isToken = key.length > 40
@@ -36,5 +41,6 @@ class TmdbClient(private val key: String, private val http: ServiceHttp, private
     @Serializable private class Trends(val results: List<Trend> = emptyList())
     @Serializable private class Trend(val id: Int)
     @Serializable private class Offers(val flatrate: List<Provider> = emptyList(), val ads: List<Provider> = emptyList())
-    @Serializable private class Provider(val providerName: String = "")
+    @Serializable private class Providers(val results: List<Provider> = emptyList())
+    @Serializable private class Provider(val providerName: String = "", val logoPath: String? = null, val displayPriority: Int = Int.MAX_VALUE)
 }

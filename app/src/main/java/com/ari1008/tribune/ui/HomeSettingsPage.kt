@@ -84,7 +84,7 @@ private fun name(source: HeroSource): Int = when (source) {
 @Composable
 private fun rowName(id: String, libraries: List<Library>): String = when (id) {
     HomeRows.RESUME -> stringResource(R.string.continue_watching)
-    HomeRows.PLATFORMS -> stringResource(R.string.home_platforms)
+    HomeRows.PLATFORMS -> stringResource(R.string.collections_platforms)
     HomeRows.LIVE -> stringResource(R.string.home_live)
     HomeRows.FAVORITES -> stringResource(R.string.favorites)
     HomeRows.PANEL -> stringResource(R.string.iptv_newest)
