@@ -115,7 +115,7 @@ private fun Progress(state: TransferState, transfer: Transfer, isReceiving: Bool
     when (state) {
         is TransferState.Checking -> {
             Text(stringResource(R.string.transfer_check, state.other), color = Palette.secondary)
-            Text(state.code.chunked(3).joinToString(" "), style = Type.hero)
+            Text(state.code.chunked(3).joinToString(" "), style = Type.heading)
             if (isReceiving) Text(stringResource(R.string.transfer_replaces), color = Palette.secondary)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionButton(stringResource(R.string.transfer_same), { transfer.answer(true) }, Modifier.remembersFocus("same", first = true), main = true)

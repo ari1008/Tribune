@@ -37,7 +37,7 @@ fun SubtitlesPage(app: TribuneApp, navigator: Navigator) {
     val logins by app.subtitles.logins.collectAsStateWithLifecycle()
     var typing by remember { mutableStateOf<SubtitleService?>(null) }
     PageScroll {
-        Column(Modifier.fillMaxSize().underBar().imePadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.fillMaxSize().openedPage().imePadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), Arrangement.spacedBy(14.dp)) {
             PageHeader(stringResource(R.string.online_services), navigator::back)
             Column(Modifier.padding(horizontal = LocalMetrics.current.margin).widthIn(max = 620.dp), Arrangement.spacedBy(10.dp)) {
                 Text(stringResource(R.string.online_about), color = Palette.secondary)

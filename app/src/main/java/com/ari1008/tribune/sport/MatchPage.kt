@@ -67,7 +67,7 @@ import com.ari1008.tribune.ui.RoundButton
 import com.ari1008.tribune.ui.SectionTitle
 import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.remembersFocus
-import com.ari1008.tribune.ui.underBar
+import com.ari1008.tribune.ui.openedPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import java.time.ZoneId
@@ -127,7 +127,7 @@ fun MatchPage(app: TribuneApp, first: SportEvent, navigator: Navigator) {
     val event = scene.hidden.shown(loaded)
     val hides = scene.hidden.hides(loaded)
     val ask = rememberNotificationAsk()
-    Column(Modifier.fillMaxSize().underBar()) {
+    Column(Modifier.fillMaxSize().openedPage()) {
         PageHeader(event.competition?.shownName().orEmpty(), navigator::back)
         PageScroll {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 12.dp, bottom = 24.dp)) {
@@ -204,7 +204,7 @@ private fun Scoreboard(scene: SportScene, event: SportEvent, loaded: SportEvent,
         if (home != null && away != null) Row(Modifier.fillMaxWidth().widthIn(max = 720.dp), verticalAlignment = Alignment.CenterVertically) {
             BoardSide(scene, event, home, true)
             Column(Modifier.widthIn(min = 84.dp).padding(horizontal = 12.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
-                if (home.score != null && away.score != null) Text("${home.score} – ${away.score}", style = Type.hero, maxLines = 1)
+                if (home.score != null && away.score != null) Text("${home.score} – ${away.score}", style = Type.heading, maxLines = 1)
                 EventStatus(event, showsDay = true, color = Color.White)
             }
             BoardSide(scene, event, away, false)

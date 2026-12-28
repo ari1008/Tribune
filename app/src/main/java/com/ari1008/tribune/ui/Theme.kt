@@ -6,12 +6,14 @@ package com.ari1008.tribune.ui
 import android.app.UiModeManager
 import android.content.Context
 import android.content.res.Configuration
+import android.provider.Settings
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
@@ -38,10 +40,20 @@ object Palette {
 
 enum class Form { PHONE, TABLET, TV }
 
-/** The sizes that change between a phone, a tablet and a television. */
-data class Metrics(val form: Form, val margin: Dp, val gap: Dp, val wideCard: Dp, val poster: Dp, val hero: Dp) {
+/**
+ * The sizes that change between a phone, a tablet and a television, the same as on Apple's devices. A television draws
+ * its 1920 points as 960 here, so that what is 80 there is 40.
+ */
+data class Metrics(
+    val form: Form, val margin: Dp, /** Between the cards of a row. */ val gap: Dp, /** Between those of a grid. */ val gridGap: Dp,
+    val wideCard: Dp, val resumeCard: Dp, val poster: Dp, /** The narrowest a poster of a grid gets. */ val gridPoster: Dp,
+    val button: Dp, val chip: Dp, /** Above the heading of a row. */ val rowGap: Dp,
+    /** The person asked the device for no movement. */ val isStill: Boolean = false,
+) {
     val isTv get() = form == Form.TV
     val isPhone get() = form == Form.PHONE
+    /** The corners of a button. */
+    val corner get() = if (isTv) 8.dp else 12.dp
 }
 
 val LocalMetrics = staticCompositionLocalOf<Metrics> { error("No metrics") }
@@ -50,32 +62,51 @@ fun isTelevision(context: Context): Boolean =
     (context.getSystemService(Context.UI_MODE_SERVICE) as UiModeManager).currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
         context.packageManager.hasSystemFeature("android.software.leanback")
 
-object Type {
-    val hero = TextStyle(fontSize = 34.sp, fontWeight = FontWeight.Bold, lineHeight = 38.sp)
-    val page = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold)
-    val section = TextStyle(fontSize = 19.sp, fontWeight = FontWeight.Bold)
-    val button = TextStyle(fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-    val body = TextStyle(fontSize = 15.sp, lineHeight = 21.sp)
-    val label = TextStyle(fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-    val small = TextStyle(fontSize = 13.sp, lineHeight = 17.sp)
+/** The text styles of one kind of screen. */
+class Styles(private val form: Form) {
+    private fun size(phone: Int, tablet: Int, tv: Double) = when (form) { Form.PHONE -> phone.sp; Form.TABLET -> tablet.sp; Form.TV -> tv.sp }
+    /** The title over a wide picture. */
+    val hero = size(34, 60, 36.0).let { TextStyle(fontSize = it, fontWeight = FontWeight.Bold, lineHeight = it * 1.1f) }
+    val page = TextStyle(fontSize = size(28, 32, 21.0), fontWeight = FontWeight.Bold)
+    /** What a page is about, where the picture beside it leaves less room. */
+    val heading = size(24, 30, 22.0).let { TextStyle(fontSize = it, fontWeight = FontWeight.Bold, lineHeight = it * 1.15f) }
+    val section = TextStyle(fontSize = size(20, 20, 15.5), fontWeight = FontWeight.Bold)
+    val button = TextStyle(fontSize = size(16, 16, 14.5), fontWeight = FontWeight.SemiBold)
+    val body = size(17, 17, 13.5).let { TextStyle(fontSize = it, lineHeight = it * 1.32f) }
+    /** The line of facts under a title. */
+    val detail = size(15, 15, 12.5).let { TextStyle(fontSize = it, lineHeight = it * 1.3f) }
+    /** Chips and the lines of a list. */
+    val label = TextStyle(fontSize = size(15, 15, 13.5), fontWeight = FontWeight.SemiBold)
+    /** What is on a channel, and the channel's name. */
+    val programme = TextStyle(fontSize = size(16, 16, 14.0), fontWeight = FontWeight.Bold)
+    val channel = TextStyle(fontSize = size(13, 13, 11.0))
+    /** Under a card. */
+    val card = TextStyle(fontSize = size(13, 13, 12.0), fontWeight = FontWeight.SemiBold)
+    val note = TextStyle(fontSize = size(12, 12, 11.0))
+    val small = TextStyle(fontSize = size(13, 13, 12.0), lineHeight = if (form == Form.TV) 16.sp else 17.sp)
 }
+
+private val LocalStyles = staticCompositionLocalOf<Styles> { error("No styles") }
+val Type: Styles @Composable @ReadOnlyComposable get() = LocalStyles.current
 
 @Composable
 fun TribuneTheme(content: @Composable () -> Unit) {
     val context = LocalContext.current
     val television = remember { isTelevision(context) }
     val narrowest = LocalConfiguration.current.smallestScreenWidthDp
-    val height = LocalConfiguration.current.screenHeightDp
-    val metrics = when {
-        television -> Metrics(Form.TV, 40.dp, 14.dp, 190.dp, 124.dp, 255.dp)
-        narrowest >= 600 -> Metrics(Form.TABLET, 32.dp, 14.dp, 250.dp, 150.dp, (height * 0.55f).coerceIn(320f, 560f).dp)
-        else -> Metrics(Form.PHONE, 16.dp, 10.dp, 210.dp, 118.dp, 453.dp)
+    val still = remember { Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f }
+    val form = if (television) Form.TV else if (narrowest >= 600) Form.TABLET else Form.PHONE
+    val styles = remember(form) { Styles(form) }
+    val metrics = when (form) {
+        Form.TV -> Metrics(form, 40.dp, 20.dp, 20.dp, 205.dp, 160.dp, 130.dp, 124.dp, 33.dp, 32.dp, 26.dp, still)
+        Form.TABLET -> Metrics(form, 20.dp, 8.dp, 12.dp, 260.dp, 240.dp, 146.dp, 146.dp, 48.dp, 44.dp, 30.dp, still)
+        Form.PHONE -> Metrics(form, 20.dp, 8.dp, 12.dp, 210.dp, 210.dp, 118.dp, 100.dp, 48.dp, 44.dp, 30.dp, still)
     }
     val colors = darkColorScheme(
         primary = Color.White, onPrimary = Palette.onWhite, background = Palette.background, onBackground = Palette.text,
         surface = Palette.surface, onSurface = Palette.text, onSurfaceVariant = Palette.secondary, error = Palette.progress,
     )
     MaterialTheme(colorScheme = colors) {
-        CompositionLocalProvider(LocalMetrics provides metrics, LocalContentColor provides Palette.text, LocalTextStyle provides Type.body, content = content)
+        CompositionLocalProvider(LocalMetrics provides metrics, LocalStyles provides styles, LocalContentColor provides Palette.text, LocalTextStyle provides styles.body, content = content)
     }
 }

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -49,16 +50,17 @@ import java.util.Date
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator: Navigator) {
-    Column(
-        Modifier.fillMaxSize().underBar().verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.margin, vertical = 12.dp).widthIn(max = 620.dp),
+    Column(Modifier.fillMaxSize().openedPage()) {
+    PageHeader(stringResource(R.string.tab_account), navigator::back)
+    PageScroll { Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.margin, vertical = 12.dp).navigationBarsPadding().widthIn(max = 620.dp),
         Arrangement.spacedBy(14.dp),
     ) {
-        Text(stringResource(R.string.tab_account), style = Type.page)
         val people = access.people
         people.active?.let { me ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { ViewerBadge(me, 44.dp); Text(me.name, style = Type.section) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(stringResource(R.string.people_change), app.people::offer, Modifier.remembersFocus("who"), Icons.person)
+                ActionButton(stringResource(R.string.people_change), app.people::offer, Modifier.remembersFocus("who", first = true), Icons.person)
                 if (!access.isManager && !access.isChild) ActionButton(stringResource(R.string.people_mine), { navigator.open(Page.PersonSettings(me.id)) }, Modifier.remembersFocus("mine"), Icons.lock)
             }
         }
@@ -121,6 +123,7 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
         Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)
         Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)
         Text(stringResource(R.string.open_source), color = Palette.secondary, style = Type.small)
+    } }
     }
 }
 
@@ -212,8 +215,12 @@ private fun LiveSection(app: TribuneApp, access: Access, navigator: Navigator) {
     var asking by remember { mutableStateOf(false) }
     val recordings by app.recordings.all.collectAsStateWithLifecycle()
     val recorder by app.dispatcharr.state.collectAsStateWithLifecycle()
-    if (state.source == null && recordings.isEmpty() && recorder.link == null) return
     Text(stringResource(R.string.tab_live), Modifier.padding(top = 16.dp), style = Type.section)
+    if (state.opened && state.source == null) {
+        Text(stringResource(R.string.live_add_about), color = Palette.secondary)
+        ActionButton(stringResource(R.string.live_add), { navigator.open(Page.Live) }, Modifier.remembersFocus("addLive"), Icons.plus)
+        if (recordings.isEmpty() && recorder.link == null) return
+    }
     ActionButton(stringResource(R.string.recordings), { navigator.open(Page.Recordings) }, Modifier.remembersFocus("recordings"), Icons.record)
     val source = state.source ?: return
     val locked by app.folderLock.state.collectAsStateWithLifecycle()

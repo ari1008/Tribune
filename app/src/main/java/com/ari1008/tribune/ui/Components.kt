@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -60,6 +61,7 @@ import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -94,7 +96,7 @@ fun Modifier.remembersFocus(key: String, first: Boolean = false): Modifier = com
     Modifier.focusRequester(requester).onFocusChanged { if (it.isFocused) memory.value = key }
 }
 
-/** Everything that can be pressed: with a finger, or with a remote, where the focused item grows inside a white line. */
+/** Everything that can be pressed: with a finger, or with a remote, where the focused item grows and takes light and shadow. */
 @Composable
 fun Pressable(
     onClick: () -> Unit, modifier: Modifier = Modifier, shape: Shape = RoundedCornerShape(10.dp), grows: Boolean = true,
@@ -104,12 +106,13 @@ fun Pressable(
     val touches = remember { MutableInteractionSource() }
     val focused by touches.collectIsFocusedAsState()
     val pressed by touches.collectIsPressedAsState()
-    val tv = LocalMetrics.current.isTv
-    val scale by animateFloatAsState(if (focused && grows && tv) 1.06f else 1f, label = "focus")
+    val m = LocalMetrics.current
+    val lifts = focused && grows && m.isTv
+    val scale by animateFloatAsState(if (lifts && !m.isStill) 1.06f else 1f, label = "focus")
     Box(
         modifier
-            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressed) 0.7f else 1f }
-            .then(if (focused && outlined) Modifier.border(3.dp, Color.White, shape) else Modifier)
+            .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressed) 0.7f else 1f; if (lifts) { shadowElevation = 14.dp.toPx(); this.shape = shape } }
+            .then(if (focused && outlined) Modifier.border(if (m.isTv) 2.dp else 3.dp, Color.White, shape) else Modifier)
             .clip(shape)
             .combinedClickable(touches, indication = null, enabled = enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
@@ -122,21 +125,22 @@ fun Pressable(
 fun ActionButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, main: Boolean = false, enabled: Boolean = true,
 ) {
-    Pressable(onClick, modifier, RoundedCornerShape(12.dp), outlined = false, enabled = enabled, stretches = true) { focused ->
-        val white = if (LocalMetrics.current.isTv) focused else main
+    val m = LocalMetrics.current
+    Pressable(onClick, modifier, RoundedCornerShape(m.corner), outlined = false, enabled = enabled, stretches = true) { focused ->
+        val white = if (m.isTv) focused else main
         val ink = if (white) Palette.onWhite else Palette.text
         Row(
-            Modifier.background(if (white) Color.White else Palette.raised).defaultMinSize(minHeight = 46.dp).padding(horizontal = 18.dp),
+            Modifier.background(if (white) Color.White else Palette.raised).defaultMinSize(minHeight = m.button).padding(horizontal = if (m.isTv) 15.dp else 18.dp),
             Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) {
-            if (icon != null) Icon(icon, null, Modifier.size(20.dp), ink)
+            if (icon != null) Icon(icon, null, Modifier.size(if (m.isTv) 17.dp else 20.dp), ink)
             Text(text, color = ink.copy(alpha = if (enabled) 1f else 0.5f), style = Type.button, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
 @Composable
-fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = 44.dp, tint: Color = Palette.surface, ink: Color = Palette.text) {
+fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = LocalMetrics.current.chip, tint: Color = Palette.surface, ink: Color = Palette.text) {
     Pressable(onClick, modifier, CircleShape, outlined = false, label = label) { focused ->
         Box(Modifier.size(size).background(if (focused) Color.White else tint), Alignment.Center) {
             Icon(icon, null, Modifier.size(size * 0.5f), if (focused) Palette.onWhite else ink)
@@ -146,13 +150,14 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
 
 @Composable
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, onLong: (() -> Unit)? = null) {
-    Pressable(onClick, modifier, CircleShape, grows = false, onLongClick = onLong) { focused ->
+    val m = LocalMetrics.current
+    Pressable(onClick, modifier.semantics { this.selected = selected }, CircleShape, outlined = false, onLongClick = onLong) { focused ->
         // On a TV white is where the remote is, so the chosen chip is only lighter.
-        val white = if (LocalMetrics.current.isTv) focused else selected
-        Box(Modifier.background(if (white) Color.White else if (selected) Palette.raised else Palette.surface).defaultMinSize(minHeight = 44.dp).padding(horizontal = 18.dp), Alignment.Center) {
+        val white = if (m.isTv) focused else selected
+        Box(Modifier.background(if (white) Color.White else if (selected) Palette.raised else Palette.surface).defaultMinSize(minHeight = m.chip).padding(horizontal = if (m.isTv) 14.dp else 18.dp), Alignment.Center) {
             val ink = if (white) Palette.onWhite else Palette.text
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                if (icon != null) Icon(icon, null, Modifier.size(18.dp), ink)
+                if (icon != null) Icon(icon, null, Modifier.size(if (m.isTv) 15.dp else 18.dp), ink)
                 Text(text, color = ink, style = Type.label, maxLines = 1)
             }
         }
@@ -194,21 +199,38 @@ fun Modifier.shadeBottom(color: Color = Palette.background, from: Float = 0.35f)
     drawRect(Brush.verticalGradient(from to Color.Transparent, 1f to color))
 }
 
+/** Behind the bar and the clock. */
+fun Modifier.shadeTop() = drawWithContent {
+    drawContent()
+    drawRect(Brush.verticalGradient(0f to Color.Black.copy(alpha = 0.6f), 0.25f to Color.Transparent))
+}
+
 fun Modifier.shadeStart(color: Color = Palette.background) = drawWithContent {
     drawContent()
     drawRect(Brush.horizontalGradient(0f to color.copy(alpha = 0.9f), 0.7f to Color.Transparent))
 }
 
+/** The heading of a row, and what leads to all of it. */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier) {
-    Text(text, modifier.padding(horizontal = LocalMetrics.current.margin), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
+fun SectionTitle(text: String, modifier: Modifier = Modifier, onAll: (() -> Unit)? = null) {
+    val m = LocalMetrics.current
+    if (onAll == null) return Text(text, modifier.padding(horizontal = m.margin), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    Row(modifier.fillMaxWidth().padding(start = m.margin, end = m.margin - 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+        Text(text, Modifier.weight(1f), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Pressable(onAll, grows = false) {
+            Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+                Text(stringResource(R.string.see_all), color = Palette.secondary, style = Type.card)
+                Icon(Icons.chevron, null, Modifier.size(18.dp), Palette.secondary)
+            }
+        }
+    }
 }
 
 /** A row of titles: wide pictures with their progress, or posters. */
 @Composable
 fun TitleRow(id: String, heading: String, titles: List<Title>, wide: Boolean, onOpen: (Title) -> Unit) {
     val m = LocalMetrics.current
-    Column(Modifier.padding(top = 22.dp)) {
+    Column(Modifier.padding(top = m.rowGap)) {
         SectionTitle(heading)
         Shelf {
             items(titles, key = { it.id }) { title ->
@@ -219,12 +241,47 @@ fun TitleRow(id: String, heading: String, titles: List<Title>, wide: Boolean, on
     }
 }
 
+/** What was begun: its name on the picture, and under it how far it is and what is left. */
 @Composable
-fun PosterCard(title: Title, modifier: Modifier, width: Dp, spot: Modifier = Modifier, onClick: () -> Unit) {
-    Pressable(onClick, modifier.aspectRatio(2f / 3f).then(spot), label = describe(title)) {
-        Artwork(title.poster, width, title.headline, Modifier.fillMaxSize())
-        if (title.played) SeenMark(Modifier.align(Alignment.TopEnd))
-        if (title.progress > 0) ProgressLine(title.progress, Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape))
+fun ResumeCard(title: Title, spot: Modifier = Modifier, onClick: () -> Unit) {
+    val m = LocalMetrics.current
+    Pressable(onClick, Modifier.width(m.resumeCard).aspectRatio(1.29f).then(spot), RoundedCornerShape(12.dp), label = describe(title)) {
+        Artwork(title.still ?: title.backdrop ?: title.poster, m.resumeCard, "", Modifier.fillMaxSize().shadeBottom(Color.Black, from = 0.4f))
+        Column(Modifier.align(Alignment.BottomStart).padding(if (m.isTv) 9.dp else 12.dp), Arrangement.spacedBy(if (m.isTv) 4.dp else 7.dp)) {
+            if (title.logo != null) AsyncImage(title.logo.sized(320), null, Modifier.height(if (m.isTv) 26.dp else 36.dp).widthIn(max = m.resumeCard * 0.7f), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
+            else Text(title.headline, style = Type.programme, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.play, null, Modifier.size(if (m.isTv) 12.dp else 15.dp), Palette.text)
+                if (title.progress > 0) ProgressLine(title.progress, Modifier.width(if (m.isTv) 20.dp else 30.dp).clip(CircleShape))
+                Text(underline(title), style = Type.note, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+    }
+}
+
+@Composable
+fun ResumeRow(id: String, titles: List<Title>, onOpen: (Title) -> Unit) {
+    Column(Modifier.padding(top = LocalMetrics.current.rowGap)) {
+        SectionTitle(stringResource(R.string.continue_watching))
+        Shelf { items(titles, key = { it.id }) { title -> ResumeCard(title, Modifier.remembersFocus("$id:${title.id}")) { onOpen(title) } } }
+    }
+}
+
+/** A poster with its name and year under it. [place] names the server it is on, when there are several. */
+@Composable
+fun PosterCard(title: Title, modifier: Modifier, width: Dp, spot: Modifier = Modifier, place: String? = null, onClick: () -> Unit) {
+    Column(modifier) {
+        Pressable(onClick, Modifier.fillMaxWidth().aspectRatio(2f / 3f).then(spot), RoundedCornerShape(10.dp), label = listOfNotNull(describe(title), place).joinToString(", ")) {
+            Artwork(title.poster, width, title.headline, Modifier.fillMaxSize())
+            if (title.played) SeenMark(Modifier.align(Alignment.TopEnd))
+            Column(Modifier.align(Alignment.BottomStart).padding(8.dp), Arrangement.spacedBy(6.dp)) {
+                if (place != null) Text(place, Modifier.background(Color.Black.copy(alpha = 0.7f), RoundedCornerShape(5.dp)).padding(horizontal = 6.dp, vertical = 2.dp), Color.White, style = Type.note, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (title.progress > 0) ProgressLine(title.progress, Modifier.clip(CircleShape))
+            }
+        }
+        Spacer(Modifier.height(if (LocalMetrics.current.isTv) 9.dp else 6.dp))
+        Text(title.headline, style = Type.card, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(title.year?.toString().orEmpty(), color = Palette.secondary, style = Type.note, maxLines = 1)
     }
 }
 
@@ -243,18 +300,18 @@ fun WideCard(title: Title, modifier: Modifier, spot: Modifier = Modifier, onClic
             if (title.played) SeenMark(Modifier.align(Alignment.TopEnd))
             if (title.progress > 0) ProgressLine(title.progress, Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape))
         }
-        Spacer(Modifier.height(8.dp))
-        Text(title.headline, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(underline(title), color = Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Spacer(Modifier.height(if (LocalMetrics.current.isTv) 10.dp else 8.dp))
+        Text(title.headline, style = Type.card, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(underline(title), color = Palette.secondary, style = Type.note, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
-/** "S2 É4, reste 18 min" */
+/** "S2, É4 · Il reste 18 min" */
 @Composable
 fun underline(title: Title): String {
     val place = if (title.kind == Kind.EPISODE) episodeCode(title) else null
     val left = if (title.positionMs > 0) stringResource(R.string.time_left, duration(title.remainingMs)) else null
-    return listOfNotNull(place, left).joinToString(", ").ifEmpty { title.year?.toString().orEmpty() }
+    return listOfNotNull(place, left).joinToString(" · ").ifEmpty { title.year?.toString().orEmpty() }
 }
 
 /** Its own name, or its number for a source that gives none. */

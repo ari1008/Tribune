@@ -39,7 +39,7 @@ import com.ari1008.tribune.ui.PageHeader
 import com.ari1008.tribune.ui.Palette
 import com.ari1008.tribune.ui.Switch
 import com.ari1008.tribune.ui.Type
-import com.ari1008.tribune.ui.underBar
+import com.ari1008.tribune.ui.openedPage
 
 /** Which alerts to send, and what they are about to say. */
 @Composable
@@ -52,7 +52,7 @@ fun AlertsPage(app: TribuneApp, navigator: Navigator) {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { isAllowed = manager.areNotificationsEnabled() }
     val ask = rememberNotificationAsk()
     LaunchedEffect(Unit) { ask(); app.alerts.refresh() }
-    Column(Modifier.fillMaxSize().underBar()) {
+    Column(Modifier.fillMaxSize().openedPage()) {
         PageHeader(stringResource(R.string.alerts), navigator::back)
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.margin, vertical = 14.dp).widthIn(max = 620.dp), Arrangement.spacedBy(12.dp)) {
             if (!isAllowed) {

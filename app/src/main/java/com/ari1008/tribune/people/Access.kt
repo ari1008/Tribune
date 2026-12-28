@@ -7,6 +7,7 @@ import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.live.ReplayId
 import com.ari1008.tribune.player.RecordedId
 import com.ari1008.tribune.ui.Page
+import com.ari1008.tribune.ui.Tab
 
 /**
  * What the person here may open. A page they may not is never offered; this is for what leads to one all the same, such as
@@ -16,11 +17,15 @@ data class Access(
     val people: People,
     /** Whether there is live TV for them: the home's, or their own. */ val hasLive: Boolean,
     /** Whether that subscription is one they set up. */ val ownsLive: Boolean,
+    /** Whether there is a subscription at all: whoever runs the app may open Live TV without one, to add it. */ val hasSource: Boolean = hasLive,
 ) {
     val isManager get() = people.isManager
     val isChild get() = people.childAge != null
     /** The films of a subscription say nothing of the age they are for. */
     val hasPanelFilms get() = hasLive && !isChild
+
+    /** Live TV has its tab once there is something to watch in it. */
+    fun shows(tab: Tab): Boolean = allows(tab.page) && (tab != Tab.LIVE || hasSource)
 
     fun allows(page: Page): Boolean = when (page) {
         Page.Live, is Page.Watch, is Page.Multiview, is Page.CatchUp, Page.Recordings -> hasLive

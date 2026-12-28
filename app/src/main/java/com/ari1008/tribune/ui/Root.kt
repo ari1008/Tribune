@@ -15,6 +15,16 @@ import com.ari1008.tribune.manage.NewUserPage
 import com.ari1008.tribune.people.PeopleStore
 import com.ari1008.tribune.people.Access
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import com.ari1008.tribune.people.ViewerBadge
+import com.ari1008.tribune.people.peopleHere
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -36,7 +46,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.MutableFloatState
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
@@ -189,7 +203,7 @@ sealed interface Page {
     /** The song that plays. */
     @Serializable data object Playing : Page
     @Serializable data class Person(val id: String, val name: String) : Page
-    @Serializable data class Play(val id: String, val version: String? = null, val atMs: Long? = null, /** The match whose score may show once this was seen to its end. */ val reveals: String? = null) : Page
+    @Serializable data class Play(val id: String, val version: String? = null, val atMs: Long? = null, /** The match whose score may show once this was seen to its end. */ val reveals: String? = null, /** One of a series' episodes in an order of chance. */ val isMixed: Boolean = false) : Page
 }
 
 /** The pages opened one over the other. Survives the system closing the app behind another one. */
@@ -212,15 +226,21 @@ class Navigator(first: List<Page>) {
     }
 }
 
-private data class Tab(val page: Page, val label: Int, val icon: ImageVector)
-private val TABS = listOf(
-    Tab(Page.Home, R.string.tab_home, Icons.home),
-    Tab(Page.Live, R.string.tab_live, Icons.live),
-    Tab(Page.Sport, R.string.sport, Icons.trophy),
-    Tab(Page.Library(), R.string.tab_library, Icons.library),
-    Tab(Page.Search, R.string.tab_search, Icons.search),
-    Tab(Page.Account, R.string.tab_account, Icons.person),
-)
+/** How far the bar over the pages is gone: a page whose picture goes up behind it takes it away as it scrolls. */
+val LocalBarFade = staticCompositionLocalOf<MutableFloatState?> { null }
+
+/** In the order they have on every device. */
+enum class Tab(val page: Page, val label: Int, val icon: ImageVector) {
+    HOME(Page.Home, R.string.tab_home, Icons.home),
+    LIVE(Page.Live, R.string.tab_live, Icons.live),
+    SPORT(Page.Sport, R.string.sport, Icons.sport),
+    SPACE(Page.Library(), R.string.tab_library, Icons.person),
+    SEARCH(Page.Search, R.string.tab_search, Icons.search);
+
+    companion object {
+        fun of(page: Page): Tab? = entries.firstOrNull { it.page::class == page::class }
+    }
+}
 
 @Composable
 fun TribuneRoot(app: TribuneApp) = TribuneTheme {
@@ -245,7 +265,7 @@ fun TribuneRoot(app: TribuneApp) = TribuneTheme {
             else pages.SaveableStateProvider(here) {
                 key(here) {
                     val hasLive by subscription.live.hasSource.collectAsStateWithLifecycle()
-                    SignedIn(app, current, Access(people, people.isManager || hasLive, people.isManager || !subscription.isHome))
+                    SignedIn(app, current, Access(people, people.isManager || hasLive, people.isManager || !subscription.isHome, hasLive))
                 }
             }
         }
@@ -301,13 +321,22 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     // Never over the player: only once it has closed.
     val toRate by app.tracking.toRate.collectAsStateWithLifecycle()
     toRate?.let { RatingSheet(app.tracking, it) { app.tracking.toRate.value = null } }
-    val tab = TABS.firstOrNull { it.page::class == page::class }
+    val tab = Tab.of(page)?.takeIf(access::shows)
     val metrics = LocalMetrics.current
+    // With a remote, Back goes up one step at a time: from the page to its tab, then to Home, then out of the app.
+    val bar = remember { FocusRequester() }
+    var isInBar by remember { mutableStateOf(false) }
+    val activity = LocalActivity.current
+    BackHandler(metrics.isTv && tab != null && !isInBar) {
+        // A finger or a mouse leaves nothing to focus.
+        if (!runCatching { bar.requestFocus() }.getOrDefault(false)) if (navigator.pages.size > 1) navigator.back() else activity?.moveTaskToBack(true)
+    }
+    val fade = remember { mutableFloatStateOf(0f) }
     val content = @Composable {
         saved.SaveableStateProvider("${navigator.pages.size}:$page") {
             // Null until something was focused here: the page then says what comes first.
             val memory = rememberSaveable { mutableStateOf<String?>(null) }
-            CompositionLocalProvider(LocalFocusMemory provides memory) {
+            CompositionLocalProvider(LocalFocusMemory provides memory, LocalBarFade provides fade) {
                 when (page) {
                     Page.Home -> HomePage(app, server, navigator)
                     Page.Live -> LivePage(app, navigator)
@@ -380,14 +409,9 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
         }
         // A page opened from another has the whole screen, and Back to leave it.
         tab == null -> Column { Box(Modifier.weight(1f)) { content() }; bars() }
-        metrics.isTv -> Column {
-            TopBar(tab, access, navigator, Modifier.padding(top = 20.dp, bottom = 10.dp).align(Alignment.CenterHorizontally))
-            Box(Modifier.weight(1f)) { content() }
-            bars()
-        }
         else -> Box {
             Column { Box(Modifier.weight(1f)) { content() }; bars() }
-            TopBar(tab, access, navigator, Modifier.statusBarsPadding().padding(start = metrics.margin, top = 12.dp))
+            TopBar(app, tab, access, navigator, Modifier.statusBarsPadding().padding(top = if (metrics.isTv) 20.dp else 12.dp).graphicsLayer { alpha = 1 - fade.floatValue }.focusProperties { canFocus = isInBar || fade.floatValue < 1f }.onFocusChanged { isInBar = it.hasFocus }, bar)
         }
     }
 }
@@ -395,37 +419,60 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
 @Composable
 private fun BottomBar(tab: Tab?, access: Access, navigator: Navigator) {
     Row(Modifier.fillMaxWidth().background(Color(0xFF101012)).navigationBarsPadding().padding(vertical = 6.dp), Arrangement.SpaceEvenly) {
-        // Five is what fits: Sport opens from Live, or takes its place for who has none.
-        TABS.filter { it.page != if (access.hasLive) Page.Sport else Page.Live }.forEach { item ->
-            val here = item == tab || access.hasLive && item.page == Page.Live && tab?.page == Page.Sport
-            Pressable({ navigator.tab(item.page) }, Modifier.weight(1f)) {
+        Tab.entries.filter(access::shows).forEach { item ->
+            val here = item == tab
+            Pressable({ navigator.tab(item.page) }, Modifier.weight(1f).semantics { selected = here }) {
                 Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
                     val ink = if (here) Palette.text else Palette.secondary
                     Icon(item.icon, null, Modifier.size(24.dp), ink)
-                    Text(stringResource(item.label), color = ink, style = Type.small.copy(fontSize = 11.sp), maxLines = 1)
+                    Text(stringResource(item.label), color = ink, style = Type.small.copy(fontSize = 11.sp), maxLines = 1, softWrap = false)
                 }
             }
         }
     }
 }
 
+/** The tabs in the middle on a television and at the start on a tablet, the account at the end. */
 @Composable
-private fun TopBar(tab: Tab?, access: Access, navigator: Navigator, modifier: Modifier) {
+private fun TopBar(app: TribuneApp, tab: Tab?, access: Access, navigator: Navigator, modifier: Modifier, current: FocusRequester = remember { FocusRequester() }) {
+    val m = LocalMetrics.current
     // Coming up from a page, the remote lands on that page's tab and not on the nearest one.
-    val current = remember { FocusRequester() }
     val enter = if (tab == null) Modifier else Modifier.focusProperties { onEnter = { current.requestFocus() } }.focusGroup()
-    Row(modifier.then(enter).background(Palette.surface.copy(alpha = 0.92f), CircleShape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
-        TABS.filter { access.allows(it.page) }.forEach { item ->
-            val here = item == tab
-            Pressable({ if (!here || navigator.top != item.page) navigator.tab(item.page) }, if (here) Modifier.focusRequester(current) else Modifier, CircleShape, grows = false, label = stringResource(item.label)) { focused ->
-                // On a TV white is where the remote is, as for the chips.
-                val white = if (LocalMetrics.current.isTv) focused else here
-                val ink = if (white) Palette.onWhite else Palette.text
-                Box(Modifier.background(if (white) Color.White else if (here) Palette.raised else Color.Transparent).padding(horizontal = 16.dp, vertical = 8.dp), Alignment.Center) {
-                    if (item.page == Page.Search || item.page == Page.Account) Icon(item.icon, null, Modifier.size(20.dp), ink)
-                    else Text(stringResource(item.label), color = ink, style = Type.label)
+    Box(modifier.fillMaxWidth().then(enter).padding(horizontal = m.margin)) {
+        Row(Modifier.align(if (m.isTv) Alignment.Center else Alignment.CenterStart).background(Palette.surface.copy(alpha = 0.92f), CircleShape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+            Tab.entries.filter(access::shows).forEach { item ->
+                val here = item == tab
+                Pressable({ if (!here || navigator.top != item.page) navigator.tab(item.page) }, (if (here) Modifier.focusRequester(current) else Modifier).semantics { selected = here }, CircleShape, grows = false, outlined = false, label = stringResource(item.label)) { focused ->
+                    // On a TV white is where the remote is, as for the chips.
+                    val white = if (m.isTv) focused else here
+                    val ink = if (white) Palette.onWhite else Palette.text
+                    Box(Modifier.background(if (white) Color.White else if (here) Palette.raised else Color.Transparent).height(m.chip - 4.dp).padding(horizontal = 16.dp), Alignment.Center) {
+                        if (item == Tab.SEARCH) Icon(item.icon, null, Modifier.size(20.dp), ink)
+                        else Text(stringResource(item.label), color = ink, style = Type.label)
+                    }
                 }
             }
         }
+        AccountButton(app, navigator, Modifier.align(Alignment.CenterEnd), m.chip + 2.dp)
+    }
+}
+
+/** The person's own badge when several share the app. */
+@Composable
+fun AccountButton(app: TribuneApp, navigator: Navigator, modifier: Modifier = Modifier, size: Dp = LocalMetrics.current.chip) {
+    val me = peopleHere(app).active
+    val label = stringResource(R.string.tab_account)
+    if (me == null) RoundButton(Icons.person, label, { navigator.open(Page.Account) }, modifier, size)
+    else Pressable({ navigator.open(Page.Account) }, modifier, CircleShape, label = label) { ViewerBadge(me, size) }
+}
+
+/** The name of a main page on a phone, with its buttons and the account at the end. A wider screen has them in its bar. */
+@Composable
+fun MainHeader(app: TribuneApp, navigator: Navigator, name: String, modifier: Modifier = Modifier, buttons: @Composable RowScope.() -> Unit = {}) {
+    val m = LocalMetrics.current
+    Row(modifier.fillMaxWidth().padding(horizontal = m.margin), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f), style = Type.page, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        buttons()
+        if (m.isPhone) AccountButton(app, navigator)
     }
 }

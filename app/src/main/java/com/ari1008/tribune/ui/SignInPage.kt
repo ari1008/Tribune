@@ -87,7 +87,7 @@ fun SignInPage(app: TribuneApp) {
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
             Image(painterResource(R.drawable.ic_mosaic), null, Modifier.size(if (tv) 44.dp else 60.dp))
-            Text(stringResource(R.string.app_name), style = Type.hero)
+            Text(stringResource(R.string.app_name), style = Type.heading)
         }
         Spacer(Modifier.height(10.dp))
         Text(stringResource(R.string.sign_in_intro), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
@@ -146,7 +146,7 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account wit
         val shown = code
         if (shown != null) {
             Text(stringResource(if (shown.second == ServerKind.SILO) R.string.silo_code else R.string.quick_connect_code), Modifier.widthIn(max = 420.dp), Palette.secondary, textAlign = TextAlign.Center)
-            Text(shown.first, Modifier.padding(vertical = 12.dp), style = Type.hero)
+            Text(shown.first, Modifier.padding(vertical = 12.dp), style = Type.heading)
             ActionButton(stringResource(R.string.cancel), { waiting?.cancel(); busy = false; code = null })
         } else if (choices.isNotEmpty()) {
             Text(stringResource(R.string.choose_server), style = Type.section)
@@ -217,7 +217,7 @@ internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit) {
         when {
             shown != null -> {
                 Text(stringResource(R.string.tracking_type_code, "plex.tv/link"), color = Palette.secondary, textAlign = TextAlign.Center)
-                Text(shown.code.uppercase(), style = Type.hero)
+                Text(shown.code.uppercase(), style = Type.heading)
                 Text(stringResource(R.string.tracking_waiting, "Plex"), color = Palette.secondary)
                 if (!isTv) ActionButton(stringResource(R.string.tracking_open, "Plex"), { runCatching { browser.openUri(PlexSignIn.page(shown.code)) } }, Modifier.fillMaxWidth(), main = true)
                 ActionButton(stringResource(R.string.cancel), { work?.cancel(); pin = null }, Modifier.fillMaxWidth())

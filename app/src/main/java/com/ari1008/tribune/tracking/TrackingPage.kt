@@ -118,7 +118,7 @@ private fun Connect(hub: TrackingHub, service: TrackingService, known: String, s
     when {
         given != null -> {
             Text(stringResource(R.string.tracking_type_code, given.page.removePrefix("https://")), color = Palette.secondary)
-            Text(given.typed, style = Type.hero)
+            Text(given.typed, style = Type.heading)
             Text(stringResource(R.string.tracking_waiting, service.title), color = Palette.secondary)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!isTv) ActionButton(stringResource(R.string.tracking_open, service.title), { runCatching { browser.openUri(given.page) } }, main = true)

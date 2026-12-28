@@ -68,7 +68,7 @@ fun WhoPage(app: TribuneApp) {
             val viewer = chosen
             when {
                 viewer == null -> {
-                    Text(stringResource(R.string.people_who), style = Type.hero, textAlign = TextAlign.Center)
+                    Text(stringResource(R.string.people_who), style = Type.heading, textAlign = TextAlign.Center)
                     val here = remember { FocusRequester() }
                     LaunchedEffect(Unit) { runCatching { here.requestFocus() } }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(18.dp)) {

@@ -50,7 +50,7 @@ import com.ari1008.tribune.ui.SectionTitle
 import com.ari1008.tribune.ui.Switch
 import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.remembersFocus
-import com.ari1008.tribune.ui.underBar
+import com.ari1008.tribune.ui.openedPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -86,7 +86,7 @@ fun LeaguePage(app: TribuneApp, id: String, navigator: Navigator) {
         broadcasts = app.broadcasts.broadcasts(found)
     }
     val parts = listOfNotNull(Part.MATCHES, Part.TABLE.takeIf { tables.isNotEmpty() }, Part.TEAMS.takeIf { teams.isNotEmpty() })
-    Column(Modifier.fillMaxSize().underBar()) {
+    Column(Modifier.fillMaxSize().openedPage()) {
         Row(Modifier.padding(end = m.margin), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.weight(1f)) { PageHeader(competition.shownName(), navigator::back) }
             FollowButton(scene.follows.has(competition), Modifier.remembersFocus("follow", first = true)) { app.sport.toggle(competition) }
@@ -161,7 +161,7 @@ fun TeamPage(app: TribuneApp, team: SportTeam, navigator: Navigator) {
         events = found
         broadcasts = app.broadcasts.broadcasts(found)
     }
-    Column(Modifier.fillMaxSize().underBar()) {
+    Column(Modifier.fillMaxSize().openedPage()) {
         if (!m.isTv) PageHeader("", navigator::back)
         PageScroll {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 10.dp, bottom = 24.dp)) {
@@ -192,7 +192,7 @@ fun TeamPage(app: TribuneApp, team: SportTeam, navigator: Navigator) {
 fun SportBrowsePage(app: TribuneApp, navigator: Navigator) {
     val m = LocalMetrics.current
     val scene = rememberSportScene(app, navigator)
-    Column(Modifier.fillMaxSize().underBar()) {
+    Column(Modifier.fillMaxSize().openedPage()) {
         PageHeader(stringResource(R.string.sport_browse), navigator::back)
         PageScroll {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {

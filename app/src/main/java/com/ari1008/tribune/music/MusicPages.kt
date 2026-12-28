@@ -155,8 +155,8 @@ private fun <T : Any> LoadedGrid(items: List<T>?, error: Throwable?, onRetry: ()
 private fun <T : Any> Covers(items: List<T>, name: (T) -> String, state: LazyGridState, card: @Composable (T) -> Unit) {
     val m = LocalMetrics.current
     PageScroll { LazyVerticalGrid(
-        GridCells.Adaptive(if (m.isPhone) 104.dp else m.poster), Modifier.fillMaxSize(), state,
-        PaddingValues(m.margin, 6.dp, m.margin, 24.dp), verticalArrangement = Arrangement.spacedBy(m.gap + 4.dp), horizontalArrangement = Arrangement.spacedBy(m.gap),
+        GridCells.Adaptive(m.gridPoster), Modifier.fillMaxSize(), state,
+        PaddingValues(m.margin, 6.dp, m.margin, 24.dp), verticalArrangement = Arrangement.spacedBy(m.gap + 4.dp), horizontalArrangement = Arrangement.spacedBy(m.gridGap),
     ) { cells(items, key = name) { card(it) } } }
 }
 
@@ -266,7 +266,7 @@ private fun Head(name: String, about: List<String>, picture: Picture?, isRound: 
     val shape = if (isRound) CircleShape else RoundedCornerShape(12.dp)
     val words = @Composable { centered: Boolean ->
         val align = if (centered) TextAlign.Center else TextAlign.Start
-        Text(name, style = if (m.isPhone) Type.page else Type.hero, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = align)
+        Text(name, style = if (m.isPhone) Type.page else Type.heading, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = align)
         about.forEachIndexed { i, line ->
             if (line.isNotEmpty()) if (i == 0 && onAbout != null) Pressable(onAbout, grows = false) { Text(line, Modifier.padding(horizontal = 4.dp, vertical = 2.dp), style = Type.section, textAlign = align) } else Text(line, color = Palette.secondary, style = Type.label, textAlign = align)
         }
@@ -349,8 +349,8 @@ fun ArtistPage(app: TribuneApp, server: MediaServer, id: String, navigator: Navi
         if (!m.isTv) Row(Modifier.padding(horizontal = m.margin)) { RoundButton(Icons.back, stringResource(R.string.back), navigator::back) }
         if (detail == null) { if (loaded.error != null) Message(explain(loaded.error!!), action = stringResource(R.string.retry), onAction = loaded::retry) else Waiting(); return@Column }
         PageScroll { LazyVerticalGrid(
-            GridCells.Adaptive(if (m.isPhone) 104.dp else m.poster), Modifier.fillMaxSize(), contentPadding = PaddingValues(m.margin, 0.dp, m.margin, 28.dp),
-            verticalArrangement = Arrangement.spacedBy(m.gap + 4.dp), horizontalArrangement = Arrangement.spacedBy(m.gap),
+            GridCells.Adaptive(m.gridPoster), Modifier.fillMaxSize(), contentPadding = PaddingValues(m.margin, 0.dp, m.margin, 28.dp),
+            verticalArrangement = Arrangement.spacedBy(m.gap + 4.dp), horizontalArrangement = Arrangement.spacedBy(m.gridGap),
         ) {
             item("head", { GridItemSpan(maxLineSpan) }) {
                 Column(Modifier.padding(bottom = 6.dp), Arrangement.spacedBy(14.dp), if (m.isPhone) Alignment.CenterHorizontally else Alignment.Start) {
