@@ -1083,7 +1083,8 @@ final class PlexHomeViewController: UIViewController {
     /// The Apple TV app has none; this spares a remote server a request per key.
     private static let searchDebounceNs: UInt64 = 100_000_000
     private static let maxRecentSearches = 10
-    private static let recentSearchItemsKey = "recentSearchItems"
+    /// Each person's own: a child must not see what an adult looked for.
+    private static var recentSearchItemsKey: String { ViewerKeys.current(ViewerKeys.recentSearchItems, in: .standard) }
 
     private var trimmedSearchQuery: String {
         searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
