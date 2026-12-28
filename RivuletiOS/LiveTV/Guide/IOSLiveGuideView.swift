@@ -849,6 +849,8 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
     private let logoView = UIImageView()
     private let nameLabel = UILabel()
     private let numberLabel = UILabel()
+    /// The channel keeps its programmes.
+    private let replayMark = UIImageView(image: UIImage(systemName: ReplayMark.symbol))
     private var logoTask: Task<Void, Never>?
     private var onTap: (() -> Void)?
 
@@ -883,8 +885,14 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(stack)
+        replayMark.preferredSymbolConfiguration = .init(pointSize: 10, weight: .bold)
+        replayMark.tintColor = UIColor(AppTheme.secondaryText)
+        replayMark.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(replayMark)
 
         NSLayoutConstraint.activate([
+            replayMark.topAnchor.constraint(equalTo: box.topAnchor, constant: 4),
+            replayMark.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -4),
             box.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
             box.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -3),
             box.topAnchor.constraint(equalTo: topAnchor, constant: 1.5),
@@ -918,8 +926,9 @@ private final class IOSLiveGuideChannelView: UICollectionReusableView {
         let details = [channel.channelNumber.map(String.init), ChannelName(channel.providerName).quality?.label].compactMap { $0 }
         numberLabel.text = details.joined(separator: " · ")
         numberLabel.isHidden = details.isEmpty
+        replayMark.isHidden = !channel.canReplay
         accessibilityLabel = channel.numberAndName
-        accessibilityValue = nowTitle
+        accessibilityValue = [nowTitle, channel.canReplay ? String(localized: "Replay") : nil].compactMap(\.self).joined(separator: ", ")
 
         logoTask?.cancel()
         let cached = channel.logoURL.flatMap { IOSArtworkCache.shared.cachedImage(for: $0) }

@@ -1888,6 +1888,8 @@ final class ChannelColumnView: UICollectionReusableView {
     /// The channel's name, in place of a logo it does not have. Without this a
     /// playlist with no `tvg-logo` gave the column nothing to identify a row by.
     private let nameLabel = UILabel()
+    /// The channel keeps its programmes.
+    private let replayMark = UIImageView(image: UIImage(systemName: ReplayMark.symbol))
     private var logoLoadTask: Task<Void, Never>?
     private var currentLogoURL: URL?
     private var logoHeight: NSLayoutConstraint!
@@ -1932,9 +1934,16 @@ final class ChannelColumnView: UICollectionReusableView {
         nameLabel.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(nameLabel)
 
+        replayMark.preferredSymbolConfiguration = .init(pointSize: 18, weight: .bold)
+        replayMark.tintColor = AppColors.secondaryText
+        replayMark.translatesAutoresizingMaskIntoConstraints = false
+        box.addSubview(replayMark)
+
         logoHeight = logo.heightAnchor.constraint(equalToConstant: 48)
         let gap = EPGTheme.cellSpacing
         NSLayoutConstraint.activate([
+            replayMark.topAnchor.constraint(equalTo: box.topAnchor, constant: 8),
+            replayMark.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -8),
             numberLabel.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 4),
             numberLabel.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -4),
             numberLabel.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -6),
@@ -1966,6 +1975,7 @@ final class ChannelColumnView: UICollectionReusableView {
         let title = [channel.channelNumber.map(String.init), channel.plainName].compactMap(\.self).joined(separator: " · ")
         numberLabel.text = title
         nameLabel.text = title
+        replayMark.isHidden = !channel.canReplay
         showsName(channel.logoURL == nil)
 
         // Reused cells get reconfigured rapidly during fast guide scrolling.
