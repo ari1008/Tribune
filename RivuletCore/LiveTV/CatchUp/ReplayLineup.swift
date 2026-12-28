@@ -38,6 +38,13 @@ nonisolated extension Station {
     /// The longest any copy goes back, in days.
     var replayDays: Int { copies.compactMap(\.archive?.days).max() ?? 0 }
 
+    /// The copy that goes back the furthest first, as `replayText` tells its days; then the best picture.
+    var copiesByReach: [UnifiedChannel] {
+        copies.enumerated()
+            .sorted { ($1.element.archive?.days ?? 0, $0.offset) < ($0.element.archive?.days ?? 0, $1.offset) }
+            .map(\.element)
+    }
+
     /// "Last 7 days"
     var replayText: String {
         replayDays > 1 ? String(localized: "Last \(replayDays) days") : String(localized: "Last 24 hours")

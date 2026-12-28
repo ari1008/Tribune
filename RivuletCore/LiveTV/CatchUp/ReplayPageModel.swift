@@ -92,7 +92,7 @@ final class ReplayPageModel: ObservableObject {
 
     private func listing(of station: Station) async -> Listing {
         var hasFailed = false
-        for channel in station.copies.prefix(Self.copiesAsked) {
+        for channel in station.copiesByReach.prefix(Self.copiesAsked) {
             guard let archive = channel.archive, !Task.isCancelled else { continue }
             do {
                 let now = Date()
