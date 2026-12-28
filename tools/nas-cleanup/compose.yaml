@@ -1,0 +1,31 @@
+# Ménage du NAS : à mettre dans un dossier à part, avec les fichiers .py à côté.
+# Démarrer : docker compose up -d     Page : http://ADRESSE-DU-NAS:8765
+# Le programme ne voit aucun dossier de films : il passe toujours par Plex.
+name: tribune-menage
+
+services:
+  menage:
+    image: python:3.14-alpine
+    container_name: menage
+    command: python /app/menage.py
+    environment:
+      TZ: Europe/Paris
+      PYTHONDONTWRITEBYTECODE: "1"
+      # Au moins 8 caractères, à écrire dans le fichier .env : MENAGE_MOT_DE_PASSE=...
+      MENAGE_MOT_DE_PASSE: ${MENAGE_MOT_DE_PASSE:?à renseigner dans .env}
+    ports:
+      - "8765:8765"
+    volumes:
+      - ./menage.py:/app/menage.py:ro
+      - ./page.py:/app/page.py:ro
+      - ./regles.py:/app/regles.py:ro
+      - ./serveurs.py:/app/serveurs.py:ro
+      - menage-data:/data
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+
+volumes:
+  menage-data:
+    name: menage-data
