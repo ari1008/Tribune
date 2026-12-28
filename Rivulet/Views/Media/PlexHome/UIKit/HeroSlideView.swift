@@ -22,11 +22,11 @@ final class HeroSlideView: UIView {
     private let stack = UIStackView()
 
     // Apple's measured slide values; `MediaItemSlideView` (non-Plex hero sources) reads the same ones.
-    static let maxLogoHeight: CGFloat = 180, maxLogoWidth: CGFloat = 420, maxTaglineWidth: CGFloat = 580
+    static let maxLogoHeight: CGFloat = 180, maxLogoWidth: CGFloat = 420, maxTaglineWidth: CGFloat = 760
     static let rowSpacing: CGFloat = 18, metadataSpacing: CGFloat = 8.5
     static let metadataFont = UIFont.systemFont(ofSize: 25, weight: .medium)
     static let taglineFont = UIFont.systemFont(ofSize: 25, weight: .regular)
-    static let taglineColor = UIColor.white.withAlphaComponent(0.5)
+    static let taglineColor = AppColors.secondaryText
     /// Apple's tagline line pitch.
     static let taglineLineHeight: CGFloat = 32
     private static let taglineStyle: NSParagraphStyle = {
@@ -254,6 +254,7 @@ final class HeroSlideView: UIView {
         if let firstGenre = item.Genre?.first?.tag, !firstGenre.isEmpty {
             parts.append(firstGenre)
         }
+        if item.type == "movie" || item.type == "show", let year = item.year { parts.append(String(year)) }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 

@@ -86,36 +86,6 @@ extension EpisodeCollectionCell: PreviewSourceTile {
     var previewArtworkLoaded: Bool { episodeView.artworkLoaded }
 }
 
-// MARK: - Season pill
-
-final class SeasonPillCollectionCell: UICollectionViewCell {
-    static let reuseID = "SeasonPillCollectionCell"
-    private let pillView = SeasonPillView()
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        contentView.addSubview(pillView)
-        pinFilling(pillView, to: contentView)
-    }
-    @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError() }
-
-    func configure(label: String, isSelected: Bool) {
-        pillView.configure(label: label, isSelected: isSelected)
-    }
-    func setSelected(asSeason selected: Bool) { pillView.setSelected(selected) }
-
-    override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
-        let focused = isSelfFocused(context)
-        coordinator.addCoordinatedAnimations { [weak self] in self?.pillView.setFocused(focused) }
-    }
-
-    override func prepareForReuse() {
-        super.prepareForReuse()
-        pillView.setFocused(false)
-    }
-}
-
 // MARK: - Trailer
 
 final class TrailerCollectionCell: UICollectionViewCell {
@@ -307,7 +277,7 @@ final class BelowFoldSectionHeader: UICollectionReusableView {
         super.init(frame: frame)
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.font = MediaRowMetrics.headerFont
-        titleLabel.textColor = MediaRowMetrics.pageHeaderColor
+        titleLabel.textColor = MediaRowMetrics.headerColor
         addSubview(titleLabel)
         baselineConstraint = titleLabel.lastBaselineAnchor.constraint(equalTo: bottomAnchor, constant: -Self.cardBaseline)
         NSLayoutConstraint.activate([

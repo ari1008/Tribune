@@ -4,7 +4,7 @@
 // Bottom bar shared by `ContinueWatchingCell` and in-progress `PosterCell` tiles:
 // play glyph, 34 x 6 progress pill, "S1, E2 · 35m". Sizes and colours are the Apple TV app's
 // Up Next row: white at half alpha, full white on focus. Glyph and pill show only while
-// 0 < progress < 1.
+// 0 < progress < 1. On a Continue Watching card, "S1, E2 · 35m left" over a bar as wide as the card.
 
 import UIKit
 
@@ -20,8 +20,11 @@ final class MediaProgressInfoBar: UIView {
 
     private var progressFillWidthConstraint: NSLayoutConstraint!
 
-    override init(frame: CGRect) {
-        super.init(frame: frame)
+    private let spansCard: Bool
+
+    init(spansCard: Bool = false) {
+        self.spansCard = spansCard
+        super.init(frame: .zero)
         isUserInteractionEnabled = false
         backgroundColor = .clear
 
@@ -35,7 +38,7 @@ final class MediaProgressInfoBar: UIView {
 
         progressContainer.translatesAutoresizingMaskIntoConstraints = false
         progressBackground.translatesAutoresizingMaskIntoConstraints = false
-        progressBackground.backgroundColor = .quaternaryLabel
+        progressBackground.backgroundColor = spansCard ? UIColor.white.withAlphaComponent(0.3) : .quaternaryLabel
         progressBackground.layer.cornerRadius = Self.barSize.height / 2
         progressBackground.layer.cornerCurve = .continuous
         progressBackground.clipsToBounds = true
@@ -55,9 +58,18 @@ final class MediaProgressInfoBar: UIView {
         stack.spacing = 9
         stack.alignment = .center
         stack.translatesAutoresizingMaskIntoConstraints = false
-        stack.addArrangedSubview(playIcon)
-        stack.addArrangedSubview(progressContainer)
-        stack.addArrangedSubview(infoLabel)
+        if spansCard {
+            stack.axis = .vertical
+            stack.alignment = .fill
+            stack.spacing = 5
+            infoLabel.font = .systemFont(ofSize: 21, weight: .semibold)
+            stack.addArrangedSubview(infoLabel)
+            stack.addArrangedSubview(progressContainer)
+        } else {
+            stack.addArrangedSubview(playIcon)
+            stack.addArrangedSubview(progressContainer)
+            stack.addArrangedSubview(infoLabel)
+        }
         addSubview(stack)
 
         progressFillWidthConstraint = progressFill.widthAnchor.constraint(equalToConstant: 0)
@@ -70,7 +82,7 @@ final class MediaProgressInfoBar: UIView {
 
             // Width at 999: TVCardView lays its content host out at width 0
             // on the first pass; a required width there spams constraint breaks.
-            progressContainer.widthAnchor.constraint(equalToConstant: Self.barSize.width).withPriority(999),
+            progressContainer.widthAnchor.constraint(equalToConstant: Self.barSize.width).withPriority(spansCard ? 1 : 999),
             progressContainer.heightAnchor.constraint(equalToConstant: Self.barSize.height),
             progressBackground.topAnchor.constraint(equalTo: progressContainer.topAnchor),
             progressBackground.bottomAnchor.constraint(equalTo: progressContainer.bottomAnchor),
@@ -96,7 +108,7 @@ final class MediaProgressInfoBar: UIView {
     /// Glyph and label go full white on the focused card. Call it
     /// inside the focus animation coordinator.
     func setFocused(_ focused: Bool) {
-        let text = UIColor.white.withAlphaComponent(focused ? 1 : 0.5)
+        let text = UIColor.white.withAlphaComponent(focused ? 1 : (spansCard ? 0.85 : 0.5))
         playIcon.tintColor = text
         infoLabel.textColor = text
     }
@@ -111,7 +123,7 @@ final class MediaProgressInfoBar: UIView {
             parts.append(String(localized: "S\(season), E\(episode)"))
         }
         if let remaining = item.remainingTimeFormatted {
-            parts.append(remaining)
+            parts.append(spansCard ? String(localized: "\(remaining) left") : remaining)
         } else if let duration = item.durationFormatted {
             parts.append(duration)
         }
@@ -141,7 +153,7 @@ final class MediaProgressInfoBar: UIView {
             let remaining = max(0, rt - offset)
             let timeString: String?
             if remaining > 0 && fraction > 0 && fraction < 1 {
-                timeString = formatSeconds(remaining)
+                timeString = formatSeconds(remaining).map { spansCard ? String(localized: "\($0) left") : $0 }
             } else {
                 timeString = formatSeconds(rt)
             }
@@ -156,7 +168,6 @@ final class MediaProgressInfoBar: UIView {
     func reset() {
         playIcon.isHidden = true
         progressContainer.isHidden = true
-        progressFillWidthConstraint.constant = 0
         infoLabel.text = nil
         setFocused(false)
     }
@@ -172,11 +183,12 @@ final class MediaProgressInfoBar: UIView {
             playIcon.isHidden = false
             progressContainer.isHidden = false
             // Apple draws any progress as at least 2 percent.
-            progressFillWidthConstraint.constant = Self.barSize.width * CGFloat(max(p, 0.02))
+            progressFillWidthConstraint.isActive = false
+            progressFillWidthConstraint = progressFill.widthAnchor.constraint(equalTo: progressContainer.widthAnchor, multiplier: max(p, 0.02))
+            progressFillWidthConstraint.isActive = true
         } else {
             playIcon.isHidden = true
             progressContainer.isHidden = true
-            progressFillWidthConstraint.constant = 0
         }
         infoLabel.text = infoText
     }

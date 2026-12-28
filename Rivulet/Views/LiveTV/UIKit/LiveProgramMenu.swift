@@ -182,7 +182,7 @@ enum LiveProgramMenu {
     }
 
     /// The ways to record, once the recorder has given them, with what the recording gets in the way of.
-    private static func offerRecording(_ program: UnifiedProgram?, on channel: UnifiedChannel, from presenter: UIViewController) {
+    static func offerRecording(_ program: UnifiedProgram?, on channel: UnifiedChannel, from presenter: UIViewController) {
         run(on: presenter) {
             let store = LiveTVDataStore.shared
             let options = try await store.recordOptions(for: program, on: channel)

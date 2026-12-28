@@ -12,7 +12,7 @@ final class LiveChannelPageViewController: UIViewController {
         static let listWidth: CGFloat = 680
         static let paneLeading: CGFloat = 860
         static let chipsTop = ShellPillMetrics.contentClearance + 4
-        static let listTop = chipsTop + LiveChipBarView.height + 20
+        static let listTop = chipsTop + ChipBarView<LiveChip>.height + 20
         static let artHeight: CGFloat = 720
     }
 
@@ -25,7 +25,7 @@ final class LiveChannelPageViewController: UIViewController {
     private let lists = ChannelListStore.shared
 
     private let backdrop = LiveBackdropView()
-    private let chips = LiveChipBarView()
+    private let chips = ChipBarView<LiveChip>()
     private let list = LiveChannelListView()
     private let pane = LiveProgrammePaneView()
     private let messageLabel = UILabel()
@@ -62,6 +62,16 @@ final class LiveChannelPageViewController: UIViewController {
         list.onHold = { [weak self] station, frame in
             guard let self else { return }
             presentMenu(store.program(on: station, at: Date()), on: station.channel, frame: frame)
+        }
+        pane.onWatch = { [weak self] in self?.play($0) }
+        pane.onRecord = { [weak self] program, channel, frame in
+            guard let self else { return }
+            // One under way is stopped from its menu.
+            if store.activeRecording(for: program, on: channel) == nil {
+                LiveProgramMenu.offerRecording(program, on: channel, from: self)
+            } else {
+                presentMenu(program, on: channel, frame: frame)
+            }
         }
         pane.onOpen = { [weak self] in self?.presentMenu($0, on: $1, frame: $2) }
 

@@ -11,6 +11,7 @@ final class LiveNextProgrammeCard: UIView {
     private let nameLabel = UILabel()
     private let timeLabel = UILabel()
     private let titleLabel = UILabel()
+    private let kindLabel = UILabel()
     private var program: UnifiedProgram?
     private var pictureTask: Task<Void, Never>?
 
@@ -30,7 +31,9 @@ final class LiveNextProgrammeCard: UIView {
         timeLabel.textColor = AppColors.secondaryText
         titleLabel.font = .systemFont(ofSize: 25, weight: .semibold)
         titleLabel.textColor = AppColors.text
-        [picture, nameLabel, timeLabel, titleLabel].forEach {
+        kindLabel.font = .systemFont(ofSize: 22, weight: .medium)
+        kindLabel.textColor = AppColors.secondaryText
+        [picture, nameLabel, timeLabel, titleLabel, kindLabel].forEach {
             $0.translatesAutoresizingMaskIntoConstraints = false
             addSubview($0)
         }
@@ -47,7 +50,12 @@ final class LiveNextProgrammeCard: UIView {
             titleLabel.topAnchor.constraint(equalTo: timeLabel.bottomAnchor, constant: 2),
             titleLabel.leadingAnchor.constraint(equalTo: leadingAnchor),
             titleLabel.trailingAnchor.constraint(equalTo: trailingAnchor),
-            titleLabel.bottomAnchor.constraint(equalTo: bottomAnchor),
+            kindLabel.topAnchor.constraint(equalTo: titleLabel.bottomAnchor, constant: 2),
+            kindLabel.leadingAnchor.constraint(equalTo: leadingAnchor),
+            kindLabel.trailingAnchor.constraint(equalTo: trailingAnchor),
+            // The same line in every card, with a kind or not.
+            kindLabel.heightAnchor.constraint(equalToConstant: 28),
+            kindLabel.bottomAnchor.constraint(equalTo: bottomAnchor),
         ])
         isAccessibilityElement = true
         accessibilityTraits = .button
@@ -65,6 +73,7 @@ final class LiveNextProgrammeCard: UIView {
         self.program = program
         timeLabel.text = program.startTime.formatted(date: .omitted, time: .shortened)
         titleLabel.text = program.displayTitle
+        kindLabel.text = program.category
         accessibilityLabel = [timeLabel.text, program.displayTitle].compactMap(\.self).joined(separator: ", ")
         picture.image = nil
         nameLabel.text = channel.plainName

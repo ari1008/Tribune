@@ -718,6 +718,8 @@ struct TVSidebarView: View {
                 nestedNavState.isNested = isNested
             }
             return search
+        case .mySpace:
+            return MySpaceViewController()
         case .page(let page):
             switch page {
             case .channels: return LiveChannelsViewController()
@@ -792,7 +794,7 @@ struct TVSidebarView: View {
                 // Unreachable: mounted directly as a UIKit VC above. Kept so
                 // this switch stays exhaustive over SidebarTab.
                 Color.clear
-            case .watchlist, .favorites, .playlists, .nowPlaying, .page:
+            case .watchlist, .favorites, .playlists, .nowPlaying, .page, .mySpace:
                 // Unreachable: mounted directly as a UIKit VC above. Kept so
                 // this switch stays exhaustive over SidebarTab.
                 Color.clear
@@ -837,6 +839,11 @@ struct TVSidebarView: View {
         guard !didApplyDebugLaunch,
               let name = ProcessInfo.processInfo.environment["RIVULET_OPEN_LIBRARY"] else { return }
         #if DEBUG
+        if name == "My Space" {
+            didApplyDebugLaunch = true
+            selectedTab = .mySpace
+            return
+        }
         if name == "Live TV" {
             didApplyDebugLaunch = true
             selectedTab = .liveTV(sourceId: nil)

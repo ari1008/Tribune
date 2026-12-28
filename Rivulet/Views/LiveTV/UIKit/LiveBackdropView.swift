@@ -20,7 +20,7 @@ final class LiveBackdropView: UIView {
         addSubview(picture)
         let page = AppColors.background
         bottomFade.colors = [page.withAlphaComponent(0).cgColor, page.cgColor]
-        bottomFade.locations = [0.45, 1]
+        bottomFade.locations = [0.2, 0.95]
         sideFade.colors = [page.cgColor, page.withAlphaComponent(0).cgColor]
         sideFade.startPoint = CGPoint(x: 0, y: 0.5)
         sideFade.endPoint = CGPoint(x: 0.7, y: 0.5)

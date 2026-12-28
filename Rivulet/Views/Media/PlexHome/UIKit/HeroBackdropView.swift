@@ -5,10 +5,10 @@
 //  HeroBackdropView.swift
 //  Rivulet
 //
-//  The featured card's picture and scrim, behind the collection view. A page
+//  The featured title's picture and scrim, behind the collection view. A page
 //  change slides the art over with the image at half the page's speed, as the
 //  Apple TV app's home hero does (VideosUI, read on tvOS 26.5); scrolling moves
-//  the card with the page.
+//  it with the page.
 //
 
 import UIKit
@@ -86,17 +86,15 @@ final class HeroBackdropView: UIView {
 
     init(frame: CGRect = .zero, themeVideo: ThemeVideoBackdropView? = nil) {
         self.themeVideo = themeVideo ?? ThemeVideoBackdropView()
-        // Dark on the left, under the text; then Apple's home hero scrim
-        // (`MediaShowcasingGradientLayout`, stage). Constant, no per-image darkening.
+        // Dark on the left, under the text, and on top, under the bar; at the bottom the picture ends in
+        // the page's background. Constant, no per-image darkening.
         scrimLayers = [
             Self.gradient(.axial, from: CGPoint(x: 0, y: 0.5), to: CGPoint(x: 0.6, y: 0.5),
-                          alphas: [0.75, 0], locations: nil),
+                          alphas: [0.8, 0], locations: nil),
             Self.gradient(.axial, from: CGPoint(x: 0.5, y: 0), to: CGPoint(x: 0.5, y: 1),
-                          alphas: [0, 0, 0.02, 0.09, 0.18, 0.27, 0.36, 0.45],
-                          locations: [0, 0.64, 0.71, 0.78, 0.84, 0.91, 0.95, 1.0]),
-            Self.gradient(.radial, from: CGPoint(x: 0.6671875, y: 0), to: CGPoint(x: 1.7270833, y: 1.8842593),
-                          alphas: [0, 0.04, 0.15, 0.30, 0.33, 0.49, 0.67, 0.85, 1.0],
-                          locations: [0, 0.19, 0.36, 0.51, 0.53, 0.65, 0.77, 0.89, 1.0])
+                          alphas: [0.55, 0], locations: [0, 0.28]),
+            Self.gradient(.axial, from: CGPoint(x: 0.5, y: 0), to: CGPoint(x: 0.5, y: 1), color: AppColors.background,
+                          alphas: [0, 0.35, 0.8, 1], locations: [0.45, 0.7, 0.88, 1])
         ]
         super.init(frame: frame)
         setUp()
@@ -105,10 +103,10 @@ final class HeroBackdropView: UIView {
     required init?(coder: NSCoder) { fatalError() }
 
     private static func gradient(_ type: CAGradientLayerType, from start: CGPoint, to end: CGPoint,
-                                 alphas: [CGFloat], locations: [NSNumber]?) -> CAGradientLayer {
+                                 color: UIColor = .black, alphas: [CGFloat], locations: [NSNumber]?) -> CAGradientLayer {
         let g = CAGradientLayer()
         g.type = type
-        g.colors = alphas.map { UIColor.black.withAlphaComponent($0).cgColor }
+        g.colors = alphas.map { color.withAlphaComponent($0).cgColor }
         g.locations = locations
         g.startPoint = start
         g.endPoint = end
@@ -119,8 +117,6 @@ final class HeroBackdropView: UIView {
         backgroundColor = AppColors.surface
         isUserInteractionEnabled = false
         clipsToBounds = true
-        layer.cornerRadius = HeroCardMetrics.cornerRadius
-        layer.cornerCurve = .continuous
 
         // Placeholder gradient (dark grey -> nearly-black) shows before the
         // first image resolves. Sits beneath both pages.
@@ -297,7 +293,7 @@ final class HeroBackdropView: UIView {
         previousPage.imageView.image = nil
     }
 
-    /// Follows the page as it scrolls. The theme video stops once half of the card is gone.
+    /// Follows the page as it scrolls. The theme video stops once half of it is gone.
     func applyScrollOffset(_ offset: CGFloat) {
         transform = CGAffineTransform(translationX: 0, y: -max(0, offset))
         isShowcased = offset < HeroCardMetrics.height / 2

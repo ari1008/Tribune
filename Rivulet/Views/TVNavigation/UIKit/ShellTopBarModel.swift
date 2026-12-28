@@ -6,19 +6,20 @@ import Foundation
 /// One place in the bar on top of the main pages.
 struct ShellTopBarItem: Hashable {
     enum Kind: Hashable {
-        case home, liveTV, sport
-        /// Every library, list and request page. It opens the sidebar, which names them all.
-        case library
+        case home, liveTV, sport, discover
+        /// Every library, list and request page.
+        case mySpace
         case search
 
-        /// The place `tab` belongs to; nil for a page the bar does not lead to, which keeps the sidebar's pill.
+        /// The place `tab` belongs to; nil for a page only the account menu leads to.
         init?(_ tab: SidebarTab) {
             switch tab {
             case .home: self = .home
             case .liveTV, .page(.channels): self = .liveTV
             case .page(.sport): self = .sport
-            case .library, .providerLibrary, .playlists, .discover, .watchlist, .favorites, .page(.collections), .page(.requests):
-                self = .library
+            case .discover: self = .discover
+            case .mySpace, .library, .providerLibrary, .playlists, .watchlist, .favorites, .page(.collections), .page(.requests):
+                self = .mySpace
             case .search: self = .search
             case .account, .settings, .nowPlaying, .watchTogether: return nil
             }
@@ -26,7 +27,7 @@ struct ShellTopBarItem: Hashable {
     }
 
     let kind: Kind
-    /// Where it goes. For the libraries, the first one of the sidebar.
+    /// Where it goes.
     let tab: SidebarTab
 
     var title: String {
@@ -34,7 +35,8 @@ struct ShellTopBarItem: Hashable {
         case .home: String(localized: "Home")
         case .liveTV: String(localized: "Live TV")
         case .sport: String(localized: "Sport")
-        case .library: String(localized: "Library")
+        case .discover: String(localized: "Discover")
+        case .mySpace: String(localized: "My Space")
         case .search: String(localized: "Search")
         }
     }
@@ -45,9 +47,10 @@ enum ShellTopBarModel {
     /// Empty when there is nowhere else to go: the pages then keep the sidebar's pill.
     static func items(from sections: [ShellSidebarSection]) -> [ShellTopBarItem] {
         let tabs = sections.flatMap(\.items).map(\.tab)
-        let items = [ShellTopBarItem.Kind.home, .liveTV, .sport, .library, .search].compactMap { kind in
+        let items = [ShellTopBarItem.Kind.home, .liveTV, .sport, .discover, .mySpace, .search].compactMap { kind -> ShellTopBarItem? in
             // The Channels page is part of Live TV, but Live TV itself is where its place leads.
-            tabs.first { ShellTopBarItem.Kind($0) == kind && $0 != .page(.channels) }.map { ShellTopBarItem(kind: kind, tab: $0) }
+            guard let tab = tabs.first(where: { ShellTopBarItem.Kind($0) == kind && $0 != .page(.channels) }) else { return nil }
+            return ShellTopBarItem(kind: kind, tab: kind == .mySpace ? .mySpace : tab)
         }
         return items.count > 1 ? items : []
     }
@@ -56,5 +59,12 @@ enum ShellTopBarModel {
     static func shows(on tab: SidebarTab, items: [ShellTopBarItem]) -> Bool {
         guard let kind = ShellTopBarItem.Kind(tab), kind != .search else { return false }
         return items.contains { $0.kind == kind }
+    }
+
+    /// What Back opens on `tab` once focus has left its content: My Space from one of its pages, the last main page
+    /// from one without the bar; nil where Back goes to the bar.
+    static func parent(of tab: SidebarTab, lastMainTab: SidebarTab, items: [ShellTopBarItem]) -> SidebarTab? {
+        guard shows(on: tab, items: items) else { return tab == lastMainTab ? items.first?.tab : lastMainTab }
+        return ShellTopBarItem.Kind(tab) == .mySpace && tab != .mySpace ? .mySpace : nil
     }
 }

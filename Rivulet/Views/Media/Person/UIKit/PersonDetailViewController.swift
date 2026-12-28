@@ -69,13 +69,6 @@ final class PersonDetailViewController: UIViewController {
 
     // MARK: - Views
 
-    private let gradientLayer = CAGradientLayer()
-    /// Full-bleed backdrop image from the originating title. Hidden when no URL.
-    private let backdropImageView = UIImageView()
-    /// Dark blur over the backdrop to keep text readable.
-    private let backdropBlurView = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
-    /// Subtle dark scrim (0.35 alpha black) on top of the blur for legibility.
-    private let backdropScrimView = UIView()
     private var collectionView: FocusScrollControlledCollectionView!
     private var dataSource: UICollectionViewDiffableDataSource<Int, ItemID>!
 
@@ -108,20 +101,13 @@ final class PersonDetailViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
-        view.backgroundColor = .black
-        configureBackdrop()
-        configureGradient()
+        view.backgroundColor = AppColors.background
         configureCollectionView()
         configureDataSource()
 
         // Show the skeleton/empty state immediately, then fetch.
         applySnapshot(animated: false)
         loadTask = Task { [weak self] in await self?.reload() }
-    }
-
-    override func viewDidLayoutSubviews() {
-        super.viewDidLayoutSubviews()
-        gradientLayer.frame = view.bounds
     }
 
     override func viewDidAppear(_ animated: Bool) {
@@ -150,72 +136,6 @@ final class PersonDetailViewController: UIViewController {
     }
 
     // MARK: - Setup
-
-    /// Blurred backdrop layer — the originating title's art behind everything.
-    /// Falls back to the existing gradient when `person.backdropURL` is nil.
-    private func configureBackdrop() {
-        guard let url = person.backdropURL else { return }
-
-        // All three views are pinned full-bleed (ignore safe area — backdrops
-        // should reach screen edges, matching the tvOS HIG backdrop convention).
-        backdropImageView.translatesAutoresizingMaskIntoConstraints = false
-        backdropImageView.contentMode = .scaleAspectFill
-        backdropImageView.clipsToBounds = true
-        backdropImageView.alpha = 0  // Fade in once the image loads
-
-        backdropBlurView.translatesAutoresizingMaskIntoConstraints = false
-
-        backdropScrimView.translatesAutoresizingMaskIntoConstraints = false
-        backdropScrimView.backgroundColor = UIColor.black.withAlphaComponent(0.35)
-
-        // Insert below the gradient and collection view so focus/interaction is
-        // unaffected. Insertion order: imageView → blurView → scrimView, then the
-        // existing gradientLayer (a sublayer) sits on top for color-grading.
-        view.insertSubview(backdropImageView, at: 0)
-        view.insertSubview(backdropBlurView, aboveSubview: backdropImageView)
-        view.insertSubview(backdropScrimView, aboveSubview: backdropBlurView)
-
-        let edgeConstraints: (UIView) -> [NSLayoutConstraint] = { v in
-            [
-                v.topAnchor.constraint(equalTo: self.view.topAnchor),
-                v.bottomAnchor.constraint(equalTo: self.view.bottomAnchor),
-                v.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
-                v.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
-            ]
-        }
-        NSLayoutConstraint.activate(
-            edgeConstraints(backdropImageView) +
-            edgeConstraints(backdropBlurView) +
-            edgeConstraints(backdropScrimView)
-        )
-
-        // Load the image off-main using the same ImageCacheManager pattern as
-        // CastCell / PersonHeaderCell — no new dependency.
-        Task { [weak self] in
-            let image = await ImageCacheManager.shared.image(for: url)
-            await MainActor.run {
-                guard let self, let image else { return }
-                self.backdropImageView.image = image
-                UIView.animate(withDuration: 0.4) {
-                    self.backdropImageView.alpha = 1
-                }
-            }
-        }
-    }
-
-    /// Dark blue → black vertical gradient, less artwork-specific than the show
-    /// detail pages (ref: "dark blue/black gradient").
-    private func configureGradient() {
-        gradientLayer.colors = [
-            UIColor(red: 0.05, green: 0.07, blue: 0.16, alpha: 1).cgColor,
-            UIColor(red: 0.02, green: 0.02, blue: 0.05, alpha: 1).cgColor,
-            UIColor.black.cgColor,
-        ]
-        gradientLayer.locations = [0.0, 0.6, 1.0]
-        gradientLayer.startPoint = CGPoint(x: 0.5, y: 0.0)
-        gradientLayer.endPoint = CGPoint(x: 0.5, y: 1.0)
-        view.layer.insertSublayer(gradientLayer, at: 0)
-    }
 
     private func configureCollectionView() {
         let layout = UICollectionViewCompositionalLayout { [weak self] sectionIndex, environment in
@@ -254,7 +174,7 @@ final class PersonDetailViewController: UIViewController {
                   let title = self.sections[indexPath.section].shelfTitle else { return nil }
             let header = collectionView.dequeueReusableSupplementaryView(
                 ofKind: kind, withReuseIdentifier: HubHeaderView.reuseID, for: indexPath) as! HubHeaderView
-            header.configure(title: title, style: .swiftUIInfiniteRow, color: MediaRowMetrics.pageHeaderColor)
+            header.configure(title: title, style: .swiftUIInfiniteRow)
             return header
         }
     }

@@ -15,6 +15,6 @@ final class HeroCardMetricsTests: XCTestCase {
 
     /// Continue Watching is the usual first shelf.
     @MainActor func test_theCard_leavesRoomForContinueWatching() {
-        XCTAssertLessThan(HeroCardMetrics.bottom + HeroCardMetrics.shelfGap + MediaRowMetrics.cwHeight, 1080)
+        XCTAssertLessThan(HeroCardMetrics.height + HeroCardMetrics.shelfGap + MediaRowMetrics.cwHeight, 1080)
     }
 }

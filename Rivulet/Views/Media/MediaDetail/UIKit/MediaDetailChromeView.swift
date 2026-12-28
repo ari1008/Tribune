@@ -17,20 +17,13 @@ final class MediaDetailChromeView: UIView {
 
     /// Sizes shared with the home hero's buttons. The pill width is a floor; long titles grow past it.
     private static let actionButtonHeight: CGFloat = HeroPillButton.buttonHeight
-    private static let actionPillWidth: CGFloat = HeroPillButton.pillWidth
-    /// The glyph's box: the 30 pt hero box drew 19.5 x 22, Apple's is 23 x 26.
-    private static let playGlyphSize: CGFloat = 35.5
     private static let playProgressTrackWidth: CGFloat = 50
     private static let playProgressTrackHeight: CGFloat = 8
-    /// Apple's description cap: wider on an episode.
-    private static let descriptionMaxWidth: CGFloat = 677
-    private static let episodeDescriptionMaxWidth: CGFloat = 860
+    private static let descriptionMaxWidth: CGFloat = 860
+    private static let titleMaxWidth: CGFloat = 1200
     private static let captionFont = UIFont.systemFont(ofSize: 25, weight: .medium)
-    private static let descriptionFont = UIFont.systemFont(ofSize: 23, weight: .medium)
-    private static let rolesLabelAlpha: CGFloat = 0.6
-    private static let descriptionAlpha: CGFloat = 0.5
-    /// Apple's line pitches: 30 for the synopsis, 32.5 for the Starring block.
-    private static let descriptionLineHeight: CGFloat = 30
+    private static let descriptionFont = UIFont.systemFont(ofSize: 27, weight: .regular)
+    private static let descriptionLineHeight: CGFloat = 35
     private static let castLineHeight: CGFloat = 32.5
 
     private static func paragraphStyle(lineHeight: CGFloat) -> NSParagraphStyle {
@@ -94,7 +87,6 @@ final class MediaDetailChromeView: UIView {
     /// rewrite them: the pill is built once and only its watch-derived bits change.
     private weak var playTitleLabel: UILabel?
     private weak var playProgressTrack: UIView?
-    private var descriptionMaxWidth: NSLayoutConstraint?
 
     // MARK: - State
 
@@ -131,8 +123,7 @@ final class MediaDetailChromeView: UIView {
         return s
     }()
 
-    /// Logo slot (126 pt), genre row, description and quality row, at most 860 pt wide
-    /// and content height.
+    /// Logo or title, facts, description and quality.
     private let metadataBlock: UIStackView = {
         let s = UIStackView()
         s.translatesAutoresizingMaskIntoConstraints = false
@@ -142,9 +133,7 @@ final class MediaDetailChromeView: UIView {
         return s
     }()
 
-    /// Logo slot — fixed 126pt tall, bottom-leading aligned. The logo image
-    /// (420pt max wide) or the fallback label (600pt max wide) occupies it
-    /// depending on whether `artwork.logo` loaded.
+    /// The logo, or the title in its place until `artwork.logo` loads.
     private let logoSlotView: UIView = {
         let v = UIView()
         v.translatesAutoresizingMaskIntoConstraints = false
@@ -161,14 +150,14 @@ final class MediaDetailChromeView: UIView {
     private let titleFallbackLabel: UILabel = {
         let l = UILabel()
         l.translatesAutoresizingMaskIntoConstraints = false
-        l.font = .systemFont(ofSize: 48, weight: .bold)
-        l.textColor = .white
+        l.font = .systemFont(ofSize: 72, weight: .bold)
+        l.textColor = AppColors.text
         l.numberOfLines = 2
         l.lineBreakMode = .byTruncatingTail
         return l
     }()
 
-    /// "Movie · Adventure · Sci-Fi  [TV-14]"
+    /// "2024 · 2 h 10 · Drama  [12]"
     private let genreRow: UIStackView = {
         let s = UIStackView()
         s.translatesAutoresizingMaskIntoConstraints = false
@@ -178,19 +167,18 @@ final class MediaDetailChromeView: UIView {
         return s
     }()
 
-    /// The overview (Apple shows no tagline), up to 4 lines / 677pt wide (860 on
-    /// an episode).
+    /// The overview (Apple shows no tagline), up to 3 lines.
     private let descriptionLabel: UILabel = {
         let l = UILabel()
         l.translatesAutoresizingMaskIntoConstraints = false
         l.font = MediaDetailChromeView.descriptionFont
-        l.textColor = UIColor.white.withAlphaComponent(MediaDetailChromeView.descriptionAlpha)
-        l.numberOfLines = 4
+        l.textColor = AppColors.text
+        l.numberOfLines = 3
         l.lineBreakMode = .byTruncatingTail
         return l
     }()
 
-    /// "2023 · 49 min   ⭐ 7.8   [4K] [DV] [5.1]", dimmer than the genre row.
+    /// "⭐ 7.8  [4K] [DV] [5.1]  Server".
     private let qualityRow: UIStackView = {
         let s = UIStackView()
         s.translatesAutoresizingMaskIntoConstraints = false
@@ -209,7 +197,7 @@ final class MediaDetailChromeView: UIView {
         return v
     }()
 
-    /// Left cluster — Play pill + Watched / Watchlist / Info circles.
+    /// Left cluster — the white main button, then the named actions.
     private let actionButtonsStack: UIStackView = {
         let s = UIStackView()
         s.translatesAutoresizingMaskIntoConstraints = false
@@ -275,10 +263,6 @@ final class MediaDetailChromeView: UIView {
         actionButtonsStack.setContentHuggingPriority(.required, for: .horizontal)
         actionButtonsStack.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        let descMaxWidth = descriptionLabel.widthAnchor.constraint(
-            lessThanOrEqualToConstant: Self.descriptionMaxWidth)
-        descriptionMaxWidth = descMaxWidth
-
         let castWidth = castLabel.widthAnchor.constraint(equalToConstant: 410)
         castWidth.priority = .defaultHigh
 
@@ -289,10 +273,10 @@ final class MediaDetailChromeView: UIView {
             chromeStack.topAnchor.constraint(equalTo: topAnchor),
             chromeStack.bottomAnchor.constraint(equalTo: bottomAnchor),
 
-            // Logo slot: 126pt tall; the image caps at 420 wide, the text
-            // title at 600.
-            logoSlotView.heightAnchor.constraint(equalToConstant: 126),
-            logoSlotView.widthAnchor.constraint(lessThanOrEqualToConstant: 600),
+            // Logo slot: 126pt tall for the image, or as tall as a title of two lines.
+            logoSlotView.heightAnchor.constraint(greaterThanOrEqualToConstant: 126),
+            logoSlotView.widthAnchor.constraint(lessThanOrEqualTo: metadataBlock.widthAnchor),
+            titleFallbackLabel.topAnchor.constraint(greaterThanOrEqualTo: logoSlotView.topAnchor),
             titleLogoImageView.widthAnchor.constraint(lessThanOrEqualToConstant: 420),
 
             // Logo image: aspectFit, bottom-leading inside the slot.
@@ -314,35 +298,29 @@ final class MediaDetailChromeView: UIView {
             titleFallbackLabel.trailingAnchor.constraint(lessThanOrEqualTo: logoSlotView.trailingAnchor),
             titleFallbackLabel.bottomAnchor.constraint(equalTo: logoSlotView.bottomAnchor),
 
-            descMaxWidth,
+            descriptionLabel.widthAnchor.constraint(lessThanOrEqualToConstant: Self.descriptionMaxWidth),
 
-            // 860 pt cap; height follows content.
-            metadataBlock.widthAnchor.constraint(lessThanOrEqualToConstant: Self.episodeDescriptionMaxWidth),
+            metadataBlock.widthAnchor.constraint(lessThanOrEqualToConstant: Self.titleMaxWidth),
 
             // The action+cast row spans the full chrome width (the stack is
             // .leading now, so this must be explicit) — buttons leading, cast
             // trailing.
             actionAndCastRow.widthAnchor.constraint(equalTo: chromeStack.widthAnchor),
 
-            // Action buttons pin to leading + centerY of the row.
             actionButtonsStack.leadingAnchor.constraint(equalTo: actionAndCastRow.leadingAnchor),
-            actionButtonsStack.centerYAnchor.constraint(equalTo: actionAndCastRow.centerYAnchor),
-            actionButtonsStack.topAnchor.constraint(greaterThanOrEqualTo: actionAndCastRow.topAnchor),
-            actionButtonsStack.bottomAnchor.constraint(lessThanOrEqualTo: actionAndCastRow.bottomAnchor),
+            actionButtonsStack.topAnchor.constraint(equalTo: actionAndCastRow.topAnchor),
+            actionButtonsStack.heightAnchor.constraint(equalToConstant: HeroPillButton.buttonHeight),
+            // The words stand under the buttons.
+            actionButtonsStack.bottomAnchor.constraint(equalTo: actionAndCastRow.bottomAnchor, constant: -FocusableActionButton.captionSpace),
 
-            // Row height derives from the action buttons stack
-            // (54pt circle/pill height).
-            actionAndCastRow.heightAnchor.constraint(greaterThanOrEqualTo: actionButtonsStack.heightAnchor),
-
-            // Cast box: 410pt on the trailing margin, bottom on the buttons'
-            // bottom. It may grow upward past the row; nothing sits there.
+            // Cast box: 410pt on the trailing margin, at the row's bottom. It may grow upward past the row; nothing sits there.
             castLabel.trailingAnchor.constraint(equalTo: actionAndCastRow.trailingAnchor),
-            castLabel.bottomAnchor.constraint(equalTo: actionButtonsStack.bottomAnchor),
+            castLabel.bottomAnchor.constraint(equalTo: actionAndCastRow.bottomAnchor),
             castWidth,
 
-            // Min 10pt gap between buttons and cast box: a very long button
+            // Min 24pt gap between buttons and cast box: a very long button
             // row narrows the box, the buttons keep their widths.
-            castLabel.leadingAnchor.constraint(greaterThanOrEqualTo: actionButtonsStack.trailingAnchor, constant: 10)
+            castLabel.leadingAnchor.constraint(greaterThanOrEqualTo: actionButtonsStack.trailingAnchor, constant: 24)
         ])
 
         applyMode()
@@ -473,8 +451,6 @@ final class MediaDetailChromeView: UIView {
 
         guard let item = item else { return }
 
-        descriptionMaxWidth?.constant = item.kind == .episode
-            ? Self.episodeDescriptionMaxWidth : Self.descriptionMaxWidth
         rebuildGenreRow(item: item, detail: nil)
         rebuildQualityRow(item: item, detail: nil)
         rebuildActionButtons(item: item)
@@ -651,7 +627,7 @@ final class MediaDetailChromeView: UIView {
         let topCast = detail.cast.prefix(3).map { $0.name }
         if !topCast.isEmpty {
             let attr = NSMutableAttributedString(string: String(localized: "Starring "), attributes: [
-                .foregroundColor: UIColor.white.withAlphaComponent(Self.rolesLabelAlpha)])
+                .foregroundColor: AppColors.secondaryText])
             attr.append(NSAttributedString(string: topCast.joined(separator: ", ")))
             attr.addAttribute(.paragraphStyle, value: Self.paragraphStyle(lineHeight: Self.castLineHeight),
                               range: NSRange(location: 0, length: attr.length))
@@ -664,11 +640,11 @@ final class MediaDetailChromeView: UIView {
     }
 
     private func renderDescription(item: MediaItem, detail: MediaItemDetail) {
-        let color = UIColor.white.withAlphaComponent(Self.descriptionAlpha)
+        let color = AppColors.text
         let style = Self.paragraphStyle(lineHeight: Self.descriptionLineHeight)
         func prefixed(_ prefix: String, _ body: String) {
             let attr = NSMutableAttributedString(string: prefix, attributes: [
-                .font: UIFont.systemFont(ofSize: 23, weight: .bold), .foregroundColor: color,
+                .font: UIFont.systemFont(ofSize: 27, weight: .bold), .foregroundColor: color,
                 .paragraphStyle: style])
             attr.append(NSAttributedString(string: body, attributes: [
                 .font: Self.descriptionFont, .foregroundColor: color, .paragraphStyle: style]))
@@ -732,7 +708,7 @@ final class MediaDetailChromeView: UIView {
         }
         guard versionsButton == nil, let info = infoButton,
               let index = actionButtonsStack.arrangedSubviews.firstIndex(of: info) else { return }
-        let button = makeCircleButton(systemImage: "square.stack")
+        let button = FocusableActionButton.action(String(localized: "Versions"), systemImage: "square.stack")
         button.onPrimaryAction = { [weak self, weak button] in
             guard let self, let button, let host = self.hostViewController,
                   let subject = self.versionSubject, let shown = self.item else { return }
@@ -793,13 +769,13 @@ final class MediaDetailChromeView: UIView {
         // the Play target resolves async in `resolvePlayTarget`.
         setPlayTarget(item)
 
-        let watched = makeCircleButton(systemImage: "checkmark")
+        let watched = FocusableActionButton.action(String(localized: "Watched"), systemImage: "checkmark")
         watchedButton = watched
         heroWatched = item.isWatched
         updateWatchedIcon()
         watched.onPrimaryAction = { [weak self] in self?.toggleWatched(item) }
 
-        let watchlist = makeCircleButton(systemImage: "plus")     // add to watchlist
+        let watchlist = FocusableActionButton.action(String(localized: "My List"), systemImage: "plus")
         watchlistButton = watchlist
         heroOnWatchlist = false
         updateWatchlistIcon()
@@ -812,13 +788,13 @@ final class MediaDetailChromeView: UIView {
         watchlist.onPrimaryAction = { [weak self] in self?.toggleWatchlist(item) }
 
         // Movies and shows on a server that keeps favorites.
-        let favorite: FocusableActionButton? = FavoritesFeed.canFavorite(item) ? makeCircleButton(systemImage: "heart") : nil
+        let favorite: FocusableActionButton? = FavoritesFeed.canFavorite(item) ? FocusableActionButton.action(String(localized: "Favorite"), systemImage: "heart") : nil
         favoriteButton = favorite
         heroFavorite = item.userState.isFavorite
         updateFavoriteIcon()
         favorite?.onPrimaryAction = { [weak self] in self?.toggleFavorite(item) }
 
-        let info = makeCircleButton(systemImage: "text.page")     // open details popup
+        let info = FocusableActionButton.action(String(localized: "Details"), systemImage: "info.circle")
         infoButton = info
         info.onPrimaryAction = { [weak self] in
             guard let self, let detail = self.detail else { return }
@@ -826,28 +802,27 @@ final class MediaDetailChromeView: UIView {
         }
 
         actionButtonsStack.addArrangedSubview(play)
+        // Jellyfin has no watchlist: its add throws, so the button would flip
+        // and snap back. Nil provider keeps today's behaviour.
+        if MediaProviderRegistry.shared.provider(for: item.ref.providerID)?.supportsWatchlist ?? true {
+            actionButtonsStack.addArrangedSubview(watchlist)
+        }
+        actionButtonsStack.addArrangedSubview(watched)
+        if let favorite { actionButtonsStack.addArrangedSubview(favorite) }
         // A show shuffles every episode.
         if item.kind == .show {
-            let shuffle = makeCircleButton(systemImage: "shuffle")
-            shuffle.accessibilityLabel = String(localized: "Shuffle")
+            let shuffle = FocusableActionButton.action(String(localized: "Shuffle"), systemImage: "shuffle")
             shuffle.onPrimaryAction = { [weak self] in
                 guard let self, let host = self.hostViewController else { return }
                 ShufflePlayback.shuffle(show: item, from: host)
             }
             actionButtonsStack.addArrangedSubview(shuffle)
         }
-        actionButtonsStack.addArrangedSubview(watched)
-        // Jellyfin has no watchlist: its add throws, so the button would flip
-        // and snap back. Nil provider keeps today's behaviour.
-        if MediaProviderRegistry.shared.provider(for: item.ref.providerID)?.supportsWatchlist ?? true {
-            actionButtonsStack.addArrangedSubview(watchlist)
-        }
-        if let favorite { actionButtonsStack.addArrangedSubview(favorite) }
         actionButtonsStack.addArrangedSubview(info)
         // An episode's Watched acts on the episode alone; the whole show is
         // marked from the show's own page, which this opens.
         if item.kind == .episode, let showRef = item.grandparentRef, !showRef.itemID.isEmpty {
-            let goToShow = makeCircleButton(systemImage: "tv")
+            let goToShow = FocusableActionButton.action(String(localized: "Show"), systemImage: "tv")
             goToShow.onPrimaryAction = { [weak self] in
                 guard let self, let host = self.hostViewController else { return }
                 PreviewCarouselViewController.openShowDetail(showRef, from: host)
@@ -882,7 +857,7 @@ final class MediaDetailChromeView: UIView {
     private func rebuildMetadataOnlyActions(item: MediaItem) {
         let pill = makeWatchlistPill(item: item)
 
-        let info = makeCircleButton(systemImage: "text.page")
+        let info = FocusableActionButton.action(String(localized: "Details"), systemImage: "info.circle")
         info.onPrimaryAction = { [weak self] in
             guard let self, let detail = self.detail else { return }
             self.onShowFullDescription?(detail)
@@ -895,50 +870,15 @@ final class MediaDetailChromeView: UIView {
         playButton = pill
     }
 
-    /// Watchlist pill — same hardcoded geometry as the Play pill
-    /// (Self.actionPillWidth × Self.actionButtonHeight) with bookmark
-    /// icon + state-reflecting label.
     private func makeWatchlistPill(item: MediaItem) -> FocusableActionButton {
-        let pill = FocusableActionButton()
-        pill.translatesAutoresizingMaskIntoConstraints = false
-        pill.layer.cornerRadius = Self.actionButtonHeight / 2
-        pill.layer.cornerCurve = .continuous
-
-        let icon = UIImageView()
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.tintColor = .white
-        icon.contentMode = .scaleAspectFit
-
-        let label = UILabel()
-        label.translatesAutoresizingMaskIntoConstraints = false
-        label.font = HeroPillButton.titleFont
-        label.textColor = .white
-
-        let contentStack = UIStackView(arrangedSubviews: [icon, label])
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
-        contentStack.axis = .horizontal
-        contentStack.alignment = .center
-        contentStack.spacing = HeroPillButton.iconGap
-
-        pill.addSubview(contentStack)
-        NSLayoutConstraint.activate(Self.pillConstraints(pill, content: contentStack) + [
-            icon.widthAnchor.constraint(equalToConstant: 24),
-            icon.heightAnchor.constraint(equalToConstant: 24)
-        ])
-        pill.invertOnFocus = [icon, label]
-
-        guard let tmdbID = item.tmdbID else {
-            icon.image = UIImage(systemName: "bookmark")
-            label.text = String(localized: "Watchlist")
-            return pill
-        }
+        let (pill, _, icon, _) = FocusableActionButton.pill(title: String(localized: "My List"), systemImage: "plus")
+        guard let tmdbID = item.tmdbID else { return pill }
         let guid = "tmdb://\(tmdbID)"
 
         func render() {
             let isOn = PlexWatchlistService.shared.contains(guid: guid)
                 || PlexWatchlistService.shared.contains(tmdbId: tmdbID)
-            icon.image = UIImage(systemName: isOn ? "bookmark.fill" : "bookmark")
-            label.text = String(localized: "Watchlist")
+            icon.image = UIImage(systemName: isOn ? "checkmark" : "plus")
         }
         render()
 
@@ -1041,76 +981,61 @@ final class MediaDetailChromeView: UIView {
     }
 
     private func updateFavoriteIcon() {
-        Self.setCircleIcon(favoriteButton, heroFavorite ? "heart.fill" : "heart")
+        favoriteButton?.setAction(String(localized: "Favorite"), systemImage: heroFavorite ? "heart.fill" : "heart")
         favoriteButton?.accessibilityLabel = heroFavorite
             ? String(localized: "Remove from Favorites") : String(localized: "Add to Favorites")
     }
 
-    // Distinct active glyphs so watched ≠ watchlist when both are on.
     private func updateWatchedIcon() {
-        Self.setCircleIcon(watchedButton, heroWatched ? "checkmark.circle.fill" : "checkmark")
+        watchedButton?.setWatched(heroWatched)
     }
     private func updateWatchlistIcon() {
-        Self.setCircleIcon(watchlistButton, heroOnWatchlist ? "bookmark.fill" : "plus")
-    }
-    static func setCircleIcon(_ button: FocusableActionButton?, _ name: String) {
-        (button?.subviews.compactMap { $0 as? UIImageView }.first)?.image = UIImage(systemName: name)
+        watchlistButton?.setOnMyList(heroOnWatchlist)
     }
 
+    /// "2024 · 48 min · Drama · Mystery", then the age rating.
     private func rebuildGenreRow(item: MediaItem, detail: MediaItemDetail?) {
         genreRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
-        // resolvedGenres includes the parent show's genres for episodes (an
-        // episode's own detail has none).
-        let parts = ([Self.kindLabel(item.kind)] + resolvedGenres.prefix(2)).filter { !$0.isEmpty }
-        if !parts.isEmpty {
-            genreRow.addArrangedSubview(Self.makeCaptionLabel(parts.joined(separator: " · "), alpha: 1))
+        var facts: [String] = []
+        if item.kind == .episode, let raw = item.releaseDate, let formatted = Self.formattedAirDate(raw) {
+            facts.append(formatted)
+        } else if let year = item.year {
+            facts.append(String(year))
         }
+        if let runtime = item.runtime, runtime > 0 { facts.append(Self.formatRuntime(runtime)) }
+        // resolvedGenres includes the parent show's genres for episodes (an episode's own detail has none).
+        facts += resolvedGenres.prefix(2)
+        if let edition = detail?.item.editionTitle ?? item.editionTitle, !edition.isEmpty { facts.append(edition) }
+        if facts.isEmpty { facts = [Self.kindLabel(item.kind)].filter { !$0.isEmpty } }
+        if !facts.isEmpty { genreRow.addArrangedSubview(Self.makeCaptionLabel(facts.joined(separator: " · "))) }
 
         if let contentRating = detail?.contentRating, !contentRating.isEmpty {
-            genreRow.addArrangedSubview(Self.makeBadge(contentRating, alpha: 1))
+            genreRow.addArrangedSubview(Self.makeBadge(contentRating))
         }
     }
 
-    /// Apple dims the whole metadata row, text and badges alike.
-    private static let qualityRowAlpha: CGFloat = 0.75
-
+    /// The score, the age, the file's quality and where it comes from.
     private func rebuildQualityRow(item: MediaItem, detail: MediaItemDetail?) {
         qualityRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
 
-        var parts: [String] = []
-        if item.kind == .episode,
-           let raw = item.releaseDate,
-           let formatted = Self.formattedAirDate(raw) {
-            parts.append(formatted)
-        } else if let year = item.year {
-            parts.append(String(year))
-        }
-        if let runtime = item.runtime, runtime > 0 { parts.append(Self.formatRuntime(runtime)) }
-        if let edition = detail?.item.editionTitle ?? item.editionTitle, !edition.isEmpty { parts.append(edition) }
-
-        if !parts.isEmpty {
-            qualityRow.addArrangedSubview(
-                Self.makeCaptionLabel(parts.joined(separator: " · "), alpha: Self.qualityRowAlpha))
-        }
-
         // One score, from the source chosen in Appearance, and the Common Sense age; episodes show neither.
         if item.kind != .episode {
-            Self.scoreAndAgeViews(ratings: detail?.ratings ?? [], age: detail?.contentAdvisory?.ageRating,
-                                  alpha: Self.qualityRowAlpha).forEach(qualityRow.addArrangedSubview)
+            Self.scoreAndAgeViews(ratings: detail?.ratings ?? [], age: detail?.contentAdvisory?.ageRating)
+                .forEach(qualityRow.addArrangedSubview)
         }
 
         for badge in (detail?.primarySource ?? playTargetSource)?.detailBadges ?? [] {
-            qualityRow.addArrangedSubview(Self.makeBadge(badge, alpha: Self.qualityRowAlpha,
-                                                         filled: MediaSource.filledBadges.contains(badge)))
+            qualityRow.addArrangedSubview(Self.makeBadge(badge, filled: MediaSource.filledBadges.contains(badge)))
         }
         // With more than one server signed in, which copy this is matters.
         if let server = Self.serverName(for: item) {
             let summary = SourceSummary(server: server, options: versionOptions, copies: otherCopies)
             let others = summary.flatMap { $0.otherServers.isEmpty ? nil : $0.alternatives }
-            qualityRow.addArrangedSubview(Self.makeCaptionLabel([server, others].compactMap(\.self).joined(separator: " · "),
-                                                                alpha: Self.qualityRowAlpha))
+            qualityRow.addArrangedSubview(Self.makeCaptionLabel([server, others].compactMap(\.self).joined(separator: " · ")))
         }
+        // An empty row would leave its gap above the buttons.
+        qualityRow.isHidden = qualityRow.arrangedSubviews.isEmpty
     }
 
     /// The item's server by name, only while more than one server is signed in.
@@ -1122,10 +1047,10 @@ final class MediaDetailChromeView: UIView {
     }
 
     /// The score (glyph or source name, then value) and the Common Sense age with its green seal.
-    static func scoreAndAgeViews(ratings: [MediaRating], age: String?, alpha: CGFloat) -> [UIView] {
+    static func scoreAndAgeViews(ratings: [MediaRating], age: String?) -> [UIView] {
         var views: [UIView] = []
         if let rating = MediaRating.detailRating(in: ratings) {
-            let label = makeCaptionLabel(rating.badgeText, alpha: alpha)
+            let label = makeCaptionLabel(rating.badgeText)
             let ratingStack: UIStackView
             let emoji: String? = switch rating.source {
             case .rottenTomatoes: rating.value >= 6 ? "🍅" : "🤢"
@@ -1144,7 +1069,7 @@ final class MediaDetailChromeView: UIView {
                 ratingStack = UIStackView(arrangedSubviews: [glyph, label])
                 ratingStack.spacing = 2
             } else {
-                ratingStack = UIStackView(arrangedSubviews: [makeCaptionLabel(rating.name, alpha: alpha), label])
+                ratingStack = UIStackView(arrangedSubviews: [makeCaptionLabel(rating.name), label])
                 ratingStack.spacing = 6
             }
             ratingStack.axis = .horizontal
@@ -1160,7 +1085,7 @@ final class MediaDetailChromeView: UIView {
                 seal.widthAnchor.constraint(equalToConstant: 20),
                 seal.heightAnchor.constraint(equalToConstant: 20)
             ])
-            let ageStack = UIStackView(arrangedSubviews: [seal, makeCaptionLabel(age, alpha: alpha)])
+            let ageStack = UIStackView(arrangedSubviews: [seal, makeCaptionLabel(age)])
             ageStack.axis = .horizontal
             ageStack.spacing = 2
             ageStack.alignment = .center
@@ -1183,86 +1108,32 @@ final class MediaDetailChromeView: UIView {
 
     // MARK: - Factories
 
+    /// Its text is `setPlayTarget`'s, called right after this returns and again on every refresh.
     private func makePlayPill(item: MediaItem) -> FocusableActionButton {
-        let pill = FocusableActionButton()
-        pill.translatesAutoresizingMaskIntoConstraints = false
-        pill.layer.cornerRadius = Self.actionButtonHeight / 2
-        pill.layer.cornerCurve = .continuous
+        let (pill, title, _, content) = FocusableActionButton.pill(title: "", systemImage: "play.fill")
+        playTitleLabel = title
 
-        let playIcon = UIImageView(image: UIImage(systemName: "play.fill")?.withConfiguration(
-            UIImage.SymbolConfiguration(pointSize: Self.playGlyphSize, weight: .semibold)))
-        playIcon.translatesAutoresizingMaskIntoConstraints = false
-        playIcon.tintColor = .white
-        playIcon.contentMode = .scaleAspectFit
-
-        let titleLabel = UILabel()
-        titleLabel.translatesAutoresizingMaskIntoConstraints = false
-        titleLabel.font = HeroPillButton.titleFont
-        titleLabel.textColor = .white
-        // Text is set by `setPlayTarget`, called right after this returns (and
-        // again on every refresh) — building it here too would just be a second
-        // rule to keep in sync.
-        playTitleLabel = titleLabel
-
-        let progressTrack = UIView()
-        progressTrack.translatesAutoresizingMaskIntoConstraints = false
-        progressTrack.backgroundColor = UIColor.white.withAlphaComponent(0.5)
-        progressTrack.layer.cornerRadius = Self.playProgressTrackHeight / 2
-        progressTrack.clipsToBounds = true
-        playProgressTrack = progressTrack
-
-        let progressFill = UIView()
-        progressFill.translatesAutoresizingMaskIntoConstraints = false
-        progressFill.backgroundColor = AppColors.progress
-        progressTrack.addSubview(progressFill)
-        let fillWidth = progressFill.widthAnchor.constraint(equalToConstant: 0)
+        let track = UIView()
+        track.backgroundColor = AppColors.progressTrack
+        track.layer.cornerRadius = Self.playProgressTrackHeight / 2
+        track.clipsToBounds = true
+        playProgressTrack = track
+        let fill = UIView()
+        fill.translatesAutoresizingMaskIntoConstraints = false
+        fill.backgroundColor = AppColors.progress
+        track.addSubview(fill)
+        let fillWidth = fill.widthAnchor.constraint(equalToConstant: 0)
         playProgressFillWidth = fillWidth
-
-        // Content is centered in the pill (not leading-anchored) so a pill
-        // wider than its content doesn't leave it stranded on the left.
-        let contentStack = UIStackView(arrangedSubviews: [playIcon, progressTrack, titleLabel])
-        contentStack.translatesAutoresizingMaskIntoConstraints = false
-        contentStack.axis = .horizontal
-        contentStack.alignment = .center
-        contentStack.spacing = HeroPillButton.iconGap
-
-        pill.addSubview(contentStack)
-
-        NSLayoutConstraint.activate(Self.pillConstraints(pill, content: contentStack) + [
-            playIcon.widthAnchor.constraint(equalToConstant: Self.playGlyphSize),
-            playIcon.heightAnchor.constraint(equalToConstant: Self.playGlyphSize),
-
-            progressTrack.heightAnchor.constraint(equalToConstant: Self.playProgressTrackHeight),
-            progressTrack.widthAnchor.constraint(equalToConstant: Self.playProgressTrackWidth),
-
-            progressFill.leadingAnchor.constraint(equalTo: progressTrack.leadingAnchor),
-            progressFill.topAnchor.constraint(equalTo: progressTrack.topAnchor),
-            progressFill.bottomAnchor.constraint(equalTo: progressTrack.bottomAnchor),
+        content.insertArrangedSubview(track, at: 1)
+        NSLayoutConstraint.activate([
+            track.heightAnchor.constraint(equalToConstant: Self.playProgressTrackHeight),
+            track.widthAnchor.constraint(equalToConstant: Self.playProgressTrackWidth),
+            fill.leadingAnchor.constraint(equalTo: track.leadingAnchor),
+            fill.topAnchor.constraint(equalTo: track.topAnchor),
+            fill.bottomAnchor.constraint(equalTo: track.bottomAnchor),
             fillWidth
         ])
-
-        pill.invertOnFocus = [playIcon, titleLabel]
-        pill.invertBackgroundOnFocus = [progressTrack]
-        pill.invertFillOnFocus = [progressFill]
         return pill
-    }
-
-    /// Pill geometry shared with `HeroPillButton`: fixed height, the shared
-    /// width as a floor, content centred inside Apple's side padding.
-    private static func pillConstraints(_ pill: UIView, content: UIView) -> [NSLayoutConstraint] {
-        let restingWidth = pill.widthAnchor.constraint(equalToConstant: actionPillWidth)
-        restingWidth.priority = .defaultLow
-        return [
-            pill.widthAnchor.constraint(greaterThanOrEqualToConstant: actionPillWidth),
-            restingWidth,
-            pill.heightAnchor.constraint(equalToConstant: actionButtonHeight),
-            content.centerXAnchor.constraint(equalTo: pill.centerXAnchor),
-            content.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
-            content.leadingAnchor.constraint(
-                greaterThanOrEqualTo: pill.leadingAnchor, constant: HeroPillButton.sidePadding),
-            content.trailingAnchor.constraint(
-                lessThanOrEqualTo: pill.trailingAnchor, constant: -HeroPillButton.sidePadding)
-        ]
     }
 
     /// Point the Play pill at what pressing it would actually play: `target` is
@@ -1274,30 +1145,6 @@ final class MediaDetailChromeView: UIView {
         playProgressFillWidth?.constant = resumes
             ? Self.playProgressTrackWidth * CGFloat(target.watchProgress ?? 0) : 0
         playTitleLabel?.text = EpisodePicker.playTitle(for: target, on: item?.kind ?? target.kind)
-    }
-
-    private func makeCircleButton(systemImage: String) -> FocusableActionButton {
-        let circle = FocusableActionButton()
-        circle.translatesAutoresizingMaskIntoConstraints = false
-        circle.layer.cornerRadius = Self.actionButtonHeight / 2
-
-        let icon = UIImageView(image: UIImage(systemName: systemImage))
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.tintColor = .white
-        icon.contentMode = .scaleAspectFit
-        circle.addSubview(icon)
-
-        NSLayoutConstraint.activate([
-            circle.widthAnchor.constraint(equalToConstant: Self.actionButtonHeight),
-            circle.heightAnchor.constraint(equalToConstant: Self.actionButtonHeight),
-            icon.centerXAnchor.constraint(equalTo: circle.centerXAnchor),
-            icon.centerYAnchor.constraint(equalTo: circle.centerYAnchor),
-            icon.widthAnchor.constraint(equalToConstant: 30),
-            icon.heightAnchor.constraint(equalToConstant: 30)
-        ])
-
-        circle.invertOnFocus = [icon]
-        return circle
     }
 
     // MARK: - Statics
@@ -1341,37 +1188,49 @@ final class MediaDetailChromeView: UIView {
         }
     }
 
-    static func makeCaptionLabel(_ text: String, alpha: CGFloat) -> UILabel {
+    static func makeCaptionLabel(_ text: String) -> UILabel {
         let l = UILabel()
         l.translatesAutoresizingMaskIntoConstraints = false
         l.text = text
         l.font = captionFont
-        l.textColor = UIColor.white.withAlphaComponent(alpha)
+        l.textColor = AppColors.secondaryText
         return l
     }
 
-    /// Bordered rating / quality badge, 22pt tall in total (Apple's badge cap).
-    static func makeBadge(_ text: String, alpha: CGFloat, filled: Bool = false) -> UIView {
+    /// Bordered rating / quality badge.
+    static func makeBadge(_ text: String, filled: Bool = false) -> UIView {
         let label = UILabel()
         label.translatesAutoresizingMaskIntoConstraints = false
         label.text = text
-        label.font = .systemFont(ofSize: 15, weight: .bold)
-        label.textColor = filled ? .black : UIColor.white.withAlphaComponent(alpha)
+        label.font = .systemFont(ofSize: 20, weight: .bold)
+        label.textColor = filled ? AppColors.onProminent : AppColors.secondaryText
         let container = UIView()
         container.translatesAutoresizingMaskIntoConstraints = false
-        container.layer.borderWidth = filled ? 0 : 1
-        container.layer.borderColor = UIColor.white.withAlphaComponent(alpha * 0.7).cgColor
-        container.layer.cornerRadius = 5
-        container.backgroundColor = filled ? UIColor.white.withAlphaComponent(alpha) : .clear
+        container.layer.borderWidth = filled ? 0 : 1.5
+        container.layer.borderColor = AppColors.progressTrack.cgColor
+        container.layer.cornerRadius = 6
+        container.backgroundColor = filled ? AppColors.secondaryText : .clear
         container.layer.cornerCurve = .continuous
         container.addSubview(label)
         NSLayoutConstraint.activate([
-            container.heightAnchor.constraint(equalToConstant: 22),
-            label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 6),
-            label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -6),
+            container.heightAnchor.constraint(equalToConstant: 30),
+            label.leadingAnchor.constraint(equalTo: container.leadingAnchor, constant: 8),
+            label.trailingAnchor.constraint(equalTo: container.trailingAnchor, constant: -8),
             label.centerYAnchor.constraint(equalTo: container.centerYAnchor)
         ])
         return container
+    }
+}
+
+extension FocusableActionButton {
+    func setWatched(_ watched: Bool) {
+        setAction(String(localized: "Watched"), systemImage: watched ? "checkmark.circle.fill" : "checkmark")
+        accessibilityValue = watched ? String(localized: "On") : String(localized: "Off")
+    }
+
+    func setOnMyList(_ added: Bool) {
+        setAction(String(localized: "My List"), systemImage: added ? "bookmark.fill" : "plus")
+        accessibilityValue = added ? String(localized: "On") : String(localized: "Off")
     }
 }
 

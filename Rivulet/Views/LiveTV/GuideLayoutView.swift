@@ -132,8 +132,7 @@ struct GuideLayoutView: View {
     /// or the guide goes away.
     @State private var miniSession: LiveTVSessionHandoff?
 
-    // Backdrop transition state. Each image is one layer (wash plus crisp
-    // artwork), and the incoming layer fades in over the outgoing one.
+    // Backdrop transition state: the incoming image fades in over the outgoing one.
     @State private var outgoingBackdropImage: UIImage?
     @State private var incomingBackdropImage: UIImage?
     @State private var backdropProgress: Double = 1
@@ -154,9 +153,7 @@ struct GuideLayoutView: View {
         let visibleChannels = channels(for: categories)
         return GeometryReader { geo in
             ZStack(alignment: .topLeading) {
-                // No custom base: when the focused programme has no artwork the
-                // stock system background (the same one Settings uses) shows
-                // through. When artwork exists, `ambiance` paints it on top.
+                AppTheme.background
                 ambiance
 
                 if visibleChannels.isEmpty {
@@ -174,7 +171,7 @@ struct GuideLayoutView: View {
                 if !dataStore.epgIssues.isEmpty {
                     EPGIssueBanner(issues: dataStore.epgIssues)
                         .padding(.horizontal, EPGTheme.pageMargin)
-                        .padding(.top, EPGTheme.pageMargin)
+                        .padding(.top, EPGTheme.topMargin)
                         .frame(maxWidth: .infinity, alignment: .top)
                         .allowsHitTesting(false)
                 }
@@ -183,7 +180,11 @@ struct GuideLayoutView: View {
         // Margins come from `EPGTheme.pageMargin`, like the rest of the app,
         // not from the tvOS safe area (80pt leading, 60pt top).
         .ignoresSafeArea()
-        .onAppear(perform: setupStartTime)
+        .onAppear {
+            setupStartTime()
+            // The viewer's own channels first, as on iPad.
+            if !dataStore.favorites(in: sourceChannels).isEmpty { selectedGroup = Self.favouritesTab }
+        }
         .task {
             if dataStore.channels.isEmpty { await dataStore.loadChannels() }
             if dataStore.epg.isEmpty {
@@ -252,7 +253,8 @@ struct GuideLayoutView: View {
                 onSelect: { channel, _ in selectChannel(channel) },
                 transparent: true,                 // dark see-through boxes + rounded clipping
                 // Reserve the info bar + category bar above the ruler.
-                topInset: EPGTheme.infoBarHeight + EPGTheme.categoryBarHeight,
+                topInset: EPGTheme.infoBarHeight + EPGTheme.periodBarHeight + EPGTheme.categoryBarHeight,
+                loadedThrough: dataStore.epgLoadedThrough,
                 focusRequest: gridFocusRequest,
                 onLongPress: { channel, program, frame in
                     presentProgramMenu(channel: channel, program: program, frame: frame)
@@ -283,19 +285,18 @@ struct GuideLayoutView: View {
     /// A constant full-screen layer. The backdrop image is drawn INSIDE it as an
     /// overlay, so toggling the image (as focus moves between programmes with and
     /// without a backdrop) never changes this layer's geometry — which is what
-    /// was nudging the grid. With no programme art the stock settings
-    /// background shows through the clear.
+    /// was nudging the grid. With no programme art the page stays black.
     private var ambiance: some View {
         GeometryReader { geo in
             ZStack(alignment: .topTrailing) {
                 if let outgoingBackdropImage {
-                    backdropLayer(outgoingBackdropImage, size: geo.size)
+                    crispArtwork(outgoingBackdropImage, size: geo.size)
                         .opacity(Self.outgoingBackdropOpacity(progress: backdropProgress,
                                                               hasIncoming: incomingBackdropImage != nil))
                 }
 
                 if let incomingBackdropImage {
-                    backdropLayer(incomingBackdropImage, size: geo.size)
+                    crispArtwork(incomingBackdropImage, size: geo.size)
                         .opacity(backdropProgress)
                 }
             }
@@ -307,38 +308,9 @@ struct GuideLayoutView: View {
         }
     }
 
-    /// The wash with the crisp artwork over it, crossfaded as one layer so the
-    /// artwork never blinks out ahead of the wash.
-    private func backdropLayer(_ image: UIImage, size: CGSize) -> some View {
-        ZStack(alignment: .topTrailing) {
-            blurredBackdrop(image, size: size)
-            crispArtwork(image, size: size)
-        }
-    }
-
-    private func blurredBackdrop(_ image: UIImage, size: CGSize) -> some View {
-        // Existing main-branch treatment: the source image is blurred and
-        // stretched across the guide, with the same readability scrims.
-        backdropImage(image)
-            .frame(width: size.width, height: size.height)
-            .clipped()
-            .blur(radius: 70, opaque: true)
-            .overlay(
-                LinearGradient(
-                    colors: [Color.black.opacity(0.72), Color.black.opacity(0.05)],
-                    startPoint: .leading, endPoint: .trailing)
-            )
-            .overlay(
-                LinearGradient(
-                    colors: [Color.clear, Color.black.opacity(0.65)],
-                    startPoint: .top, endPoint: .bottom)
-            )
-    }
-
     private func crispArtwork(_ image: UIImage, size: CGSize) -> some View {
-        // Existing main-branch image size and masks are intentionally unchanged.
         backdropImage(image)
-            .frame(width: size.width * 0.5, height: size.height * 0.55)
+            .frame(width: size.width * 0.6, height: size.height * 0.42)
             .clipped()
             .mask(
                 LinearGradient(colors: [.clear, .white],
@@ -395,7 +367,7 @@ struct GuideLayoutView: View {
         }
         guard !Task.isCancelled else { return }
 
-        // Drop the outgoing layer so only one blurred layer stays composited.
+        // Drop the outgoing layer so only one stays composited.
         outgoingBackdropImage = nil
     }
 
@@ -569,7 +541,7 @@ private struct EPGIssueBanner: View {
                 ForEach(issues) { issue in
                     Text("\(issue.sourceName): \(issue.reason)")
                         .font(.system(size: 16, weight: .regular))
-                        .foregroundStyle(.white.opacity(0.7))
+                        .foregroundStyle(AppTheme.secondaryText)
                         .lineLimit(2)
                 }
             }
@@ -581,7 +553,7 @@ private struct EPGIssueBanner: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(
             RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .fill(.white.opacity(0.08))
+                .fill(AppTheme.surface)
         )
         .overlay(
             RoundedRectangle(cornerRadius: 14, style: .continuous)

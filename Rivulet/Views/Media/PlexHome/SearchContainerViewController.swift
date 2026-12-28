@@ -36,6 +36,7 @@ final class SearchContainerViewController: UIViewController {
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        [view, searchContainer.view, searchController.view].forEach { $0?.backgroundColor = AppColors.background }
 
         searchController.searchResultsUpdater = self
         searchController.searchBar.delegate = self

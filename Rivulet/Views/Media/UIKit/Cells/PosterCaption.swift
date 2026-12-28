@@ -41,7 +41,7 @@ final class PosterCaption {
     }
 
     func setFocused(_ focused: Bool) {
-        label.textColor = UIColor.white.withAlphaComponent(focused ? 1 : 0.6)
+        label.textColor = focused ? AppColors.text : AppColors.secondaryText
     }
 
     /// A poster's caption: an episode names itself (the art is its show's), a season its show.

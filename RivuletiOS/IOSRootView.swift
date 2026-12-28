@@ -125,9 +125,9 @@ struct IOSRootView: View {
             .customizationID("discover")
             .hidden(!showsSecondTab)
             // iPhone flattens sections into the tab bar, so libraries live only in the iPad sidebar.
-            TabSection("Library") {
-                // First in the section, so the iPad top bar's Library opens the list, not the last page picked.
-                Tab(isPhone ? "My Space" : "Library", systemImage: isPhone ? "person" : "rectangle.stack", value: "library") {
+            TabSection("My Space") {
+                // First in the section, so the iPad top bar's My Space opens the list, not the last page picked.
+                Tab("My Space", systemImage: "person", value: "library") {
                     libraryTabPage
                         // A server or profile switch drops the pages: they hold the old one's items.
                         .id(pagesID)

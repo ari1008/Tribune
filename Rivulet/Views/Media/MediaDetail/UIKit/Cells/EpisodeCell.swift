@@ -825,7 +825,7 @@ private final class EpisodePlaybackStatusView: UIStackView {
         glyph.tintColor = color
         label.textColor = color
         track.backgroundColor = UIColor.white.withAlphaComponent(showsFocused ? 0.35 : 0.25)
-        fill.backgroundColor = showsFocused ? .white : UIColor.white.withAlphaComponent(0.6)
+        fill.backgroundColor = AppColors.progress
     }
 }
 

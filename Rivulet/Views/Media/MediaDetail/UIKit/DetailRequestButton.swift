@@ -4,7 +4,7 @@
 import UIKit
 
 /// Asking for a title from its own page: reads where it stands, and gives the action row the one button that fits. A catalog
-/// title gets a pill (Request, where the request stands, or the server that has it), a show that lacks seasons a round button.
+/// title gets a pill (Request, where the request stands, or the server that has it), a show that lacks seasons an icon over its word.
 @MainActor
 final class DetailRequestButton {
     private let request = TitleRequest()
@@ -48,8 +48,12 @@ final class DetailRequestButton {
         }
         // The button on screen may hold focus: it changes its words, never its place.
         if let button {
-            button.label?.text = face.title
-            if let icon = button.icon { icon.image = UIImage(systemName: face.symbol) } else { button.view.setIcon(face.symbol) }
+            if let label = button.label {
+                label.text = face.title
+                button.icon?.image = UIImage(systemName: face.symbol)
+            } else {
+                button.view.setAction(face.word, systemImage: face.symbol)
+            }
             button.view.accessibilityLabel = face.title
             return
         }
@@ -57,9 +61,11 @@ final class DetailRequestButton {
         if item.isMetadataOnly {
             let pill = FocusableActionButton.pill(title: face.title, systemImage: face.symbol)
             view = pill.button
+            // The row has one white button, My List.
+            view.isProminent = false
             button = (view, pill.title, pill.icon)
         } else {
-            view = FocusableActionButton.circle(systemImage: face.symbol)
+            view = FocusableActionButton.action(face.word, systemImage: face.symbol)
             button = (view, nil, nil)
         }
         view.accessibilityLabel = face.title
@@ -67,20 +73,20 @@ final class DetailRequestButton {
         show(view)
     }
 
-    /// What the button says, nil when there is nothing to ask for.
-    private var face: (title: String, symbol: String)? {
+    /// What the button says, nil when there is nothing to ask for. `word` is short enough to go under a show's button.
+    private var face: (title: String, word: String, symbol: String)? {
         if let copy = request.copies.first {
             let server = MediaProviderRegistry.shared.provider(for: copy.ref.providerID)?.displayName ?? ""
-            return (String(localized: "Watch on \(server)"), "play.fill")
+            return (String(localized: "Watch on \(server)"), String(localized: "Play"), "play.fill")
         }
         // A show that is here says it with its symbol, and its menu with words.
         if let label = request.status.label, let symbol = request.status.symbol {
-            return (label, item.isMetadataOnly ? symbol : "clock")
+            return (label, String(localized: "Requests"), item.isMetadataOnly ? symbol : "clock")
         }
-        if let unanswered = request.unanswered { return (unanswered, "exclamationmark.triangle") }
+        if let unanswered = request.unanswered { return (unanswered, String(localized: "Try Again"), "exclamationmark.triangle") }
         if request.canRequest || !request.places.isEmpty {
-            return item.isMetadataOnly ? (String(localized: "Request"), "tray.and.arrow.down")
-                : (String(localized: "Request More Seasons"), "rectangle.stack.badge.plus")
+            return item.isMetadataOnly ? (String(localized: "Request"), String(localized: "Request"), "tray.and.arrow.down")
+                : (String(localized: "Request More Seasons"), String(localized: "Request"), "rectangle.stack.badge.plus")
         }
         return nil
     }

@@ -12,14 +12,14 @@ final class ShellTopBarModelTests: XCTestCase {
 
     func test_places_comeInTheirOwnOrder_eachOnce() {
         let bar = items(.account, .search, .home, .library(key: "1"), .library(key: "2"), .page(.channels), .page(.sport),
-                        .liveTV(sourceId: nil), .settings)
-        XCTAssertEqual(bar.map(\.kind), [.home, .liveTV, .sport, .library, .search])
-        XCTAssertEqual(bar.map(\.tab), [.home, .liveTV(sourceId: nil), .page(.sport), .library(key: "1"), .search])
+                        .discover, .liveTV(sourceId: nil), .settings)
+        XCTAssertEqual(bar.map(\.kind), [.home, .liveTV, .sport, .discover, .mySpace, .search])
+        XCTAssertEqual(bar.map(\.tab), [.home, .liveTV(sourceId: nil), .page(.sport), .discover, .mySpace, .search])
     }
 
     /// Hidden from the sidebar, hidden from the bar.
     func test_aPlaceTheSidebarDoesNotHave_isLeftOut() {
-        XCTAssertEqual(items(.search, .home, .library(key: "1")).map(\.kind), [.home, .library, .search])
+        XCTAssertEqual(items(.search, .home, .library(key: "1")).map(\.kind), [.home, .mySpace, .search])
     }
 
     func test_oneSinglePlace_makesNoBar() {
@@ -39,5 +39,25 @@ final class ShellTopBarModelTests: XCTestCase {
         XCTAssertFalse(ShellTopBarModel.shows(on: .settings, items: bar))
         XCTAssertFalse(ShellTopBarModel.shows(on: .page(.sport), items: bar))
         XCTAssertFalse(ShellTopBarModel.shows(on: .home, items: []))
+    }
+
+    func test_back_goesUpOneLevel() {
+        let bar = items(.home, .library(key: "1"), .page(.sport), .search, .settings)
+        func parent(_ tab: SidebarTab, after last: SidebarTab = .home) -> SidebarTab? {
+            ShellTopBarModel.parent(of: tab, lastMainTab: last, items: bar)
+        }
+        // From a main page to the bar, from a library to My Space, from a page without the bar to the one before it.
+        XCTAssertNil(parent(.page(.sport)))
+        XCTAssertNil(parent(.mySpace))
+        XCTAssertEqual(parent(.library(key: "1")), .mySpace)
+        XCTAssertEqual(parent(.settings, after: .page(.sport)), .page(.sport))
+        XCTAssertEqual(parent(.search, after: .mySpace), .mySpace)
+    }
+
+    func test_theLibraryList_leavesOutWhatHasAPlaceOfItsOwn() {
+        let rows = [.home, .library(key: "1"), .watchlist, .page(.collections), .playlists(providerID: "p"), .settings,
+                    .liveTV(sourceId: "a"), .liveTV(sourceId: "b")].map { (tab: SidebarTab) in ShellSidebarItem(tab: tab, title: "", icon: "") }
+        XCTAssertEqual(LibraryListViewController.items(from: [ShellSidebarSection(title: "Server", items: rows)]).map(\.tab),
+                       [.library(key: "1"), .playlists(providerID: "p"), .liveTV(sourceId: "b")])
     }
 }

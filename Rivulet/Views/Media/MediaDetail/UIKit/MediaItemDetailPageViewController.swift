@@ -313,7 +313,7 @@ final class MediaItemDetailPageViewController: UIViewController {
         textColumn.addArrangedSubview(genreRatingRow)
 
         // 4. Synopsis with a bold "S2, E1:" prefix.
-        style(synopsisLabel, size: 23, weight: .medium, alpha: 0.9)
+        style(synopsisLabel, size: 27, weight: .regular, alpha: 0.9)
         synopsisLabel.numberOfLines = 4
         synopsisLabel.attributedText = synopsisAttributed()
         synopsisLabel.isHidden = (synopsisLabel.attributedText?.length ?? 0) == 0
@@ -346,19 +346,17 @@ final class MediaItemDetailPageViewController: UIViewController {
         belowFold.backgroundColor = .clear
         contentView.addSubview(belowFold)
 
-        // Light blurred backdrop for the whole below-fold (the top half stays
-        // light over the fixed backdrop).
-        let blur = UIVisualEffectView(effect: UIBlurEffect(style: .regular))
-        blur.translatesAutoresizingMaskIntoConstraints = false
-        belowFold.addSubview(blur)
+        // From the artwork to black over the top half.
+        let shade = GradientView(.axial, from: CGPoint(x: 0.5, y: 0), to: CGPoint(x: 0.5, y: 1), alphas: [0, 1], locations: nil)
+        shade.translatesAutoresizingMaskIntoConstraints = false
+        belowFold.addSubview(shade)
 
-        // The top half is just the blurred backdrop; the BOTTOM HALF gets a dark
-        // background that the columns sit on.
+        // The bottom half is black, under the columns.
         let topHalf = UILayoutGuide()
         belowFold.addLayoutGuide(topHalf)
         let darkBG = UIView()
         darkBG.translatesAutoresizingMaskIntoConstraints = false
-        darkBG.backgroundColor = UIColor.black.withAlphaComponent(0.62)
+        darkBG.backgroundColor = AppColors.background
         belowFold.addSubview(darkBG)
 
         belowFoldTitle.translatesAutoresizingMaskIntoConstraints = false
@@ -400,10 +398,10 @@ final class MediaItemDetailPageViewController: UIViewController {
         NSLayoutConstraint.activate([
             belowFold.heightAnchor.constraint(greaterThanOrEqualTo: view.heightAnchor),
 
-            blur.topAnchor.constraint(equalTo: belowFold.topAnchor),
-            blur.leadingAnchor.constraint(equalTo: belowFold.leadingAnchor),
-            blur.trailingAnchor.constraint(equalTo: belowFold.trailingAnchor),
-            blur.bottomAnchor.constraint(equalTo: belowFold.bottomAnchor),
+            shade.topAnchor.constraint(equalTo: belowFold.topAnchor),
+            shade.leadingAnchor.constraint(equalTo: belowFold.leadingAnchor),
+            shade.trailingAnchor.constraint(equalTo: belowFold.trailingAnchor),
+            shade.bottomAnchor.constraint(equalTo: topHalf.bottomAnchor),
 
             // topHalf = one half of a viewport from the top of the below-fold.
             topHalf.topAnchor.constraint(equalTo: belowFold.topAnchor),
@@ -440,17 +438,17 @@ final class MediaItemDetailPageViewController: UIViewController {
         // route — the primary action is the Watchlist toggle, and the
         // watched/watchlist circles are dropped (no provider state).
         if item.isMetadataOnly { return makeMetadataOnlyActionRow() }
-        let (pill, title, _) = FocusableActionButton.pill(title: playPillTitle, systemImage: "play.fill")
+        let (pill, title, _, _) = FocusableActionButton.pill(title: playPillTitle, systemImage: "play.fill")
         pill.onPrimaryAction = { [weak self] in guard let self else { return }; self.onPlay(self.item, nil) }
         playButton = pill
         playTitleLabel = title
 
-        // Match the carousel chrome: Watched = checkmark, Watchlist = plus.
-        let watched = FocusableActionButton.circle(systemImage: isWatched ? "checkmark.circle.fill" : "checkmark")
+        let watched = FocusableActionButton.action(String(localized: "Watched"), systemImage: "checkmark")
+        watched.setWatched(isWatched)
         watchedButton = watched
         watched.onPrimaryAction = { [weak self] in self?.toggleWatched() }
 
-        let watchlist = FocusableActionButton.circle(systemImage: "plus")
+        let watchlist = FocusableActionButton.action(String(localized: "My List"), systemImage: "plus")
         watchlistButton = watchlist
         watchlist.onPrimaryAction = { [weak self] in self?.toggleWatchlist() }
         let ref = item.ref
@@ -460,12 +458,12 @@ final class MediaItemDetailPageViewController: UIViewController {
             await MainActor.run { self?.onWatchlist = on; self?.updateWatchlistIcon() }
         }
 
-        let row = UIStackView(arrangedSubviews: [pill, watched, watchlist])
+        let row = UIStackView(arrangedSubviews: [pill, watchlist, watched])
         actionRow = row
         // An episode's Watched acts on the episode alone; the whole show is
         // marked from the show's own page, which this opens.
         if item.kind == .episode, let showRef, !showRef.itemID.isEmpty {
-            let goToShow = FocusableActionButton.circle(systemImage: "tv")
+            let goToShow = FocusableActionButton.action(String(localized: "Show"), systemImage: "tv")
             goToShow.onPrimaryAction = { [weak self] in
                 guard let self else { return }
                 PreviewCarouselViewController.openShowDetail(showRef, show: self.show, from: self)
@@ -479,14 +477,14 @@ final class MediaItemDetailPageViewController: UIViewController {
     }
 
     private func makeMetadataOnlyActionRow() -> UIView {
-        let (pill, _, icon) = FocusableActionButton.pill(title: String(localized: "Watchlist"), systemImage: nil)
+        let (pill, _, icon, _) = FocusableActionButton.pill(title: String(localized: "My List"), systemImage: "plus")
 
         if let tmdbID = item.tmdbID {
             let guid = "tmdb://\(tmdbID)"
             func render() {
                 let isOn = PlexWatchlistService.shared.contains(guid: guid)
                     || PlexWatchlistService.shared.contains(tmdbId: tmdbID)
-                icon.image = UIImage(systemName: isOn ? "bookmark.fill" : "bookmark")
+                icon.image = UIImage(systemName: isOn ? "checkmark" : "plus")
             }
             render()
             let item = self.item
@@ -501,8 +499,6 @@ final class MediaItemDetailPageViewController: UIViewController {
                     render()
                 }
             }
-        } else {
-            icon.image = UIImage(systemName: "bookmark")
         }
         playButton = pill
 
@@ -527,10 +523,10 @@ final class MediaItemDetailPageViewController: UIViewController {
         let color = UIColor.white.withAlphaComponent(0.9)
         if let s = item.seasonNumber, let e = item.episodeNumber {
             body.append(NSAttributedString(string: String(localized: "S\(s), E\(e): "), attributes: [
-                .font: UIFont.systemFont(ofSize: 23, weight: .bold), .foregroundColor: color]))
+                .font: UIFont.systemFont(ofSize: 27, weight: .bold), .foregroundColor: color]))
         }
         body.append(NSAttributedString(string: overview, attributes: [
-            .font: UIFont.systemFont(ofSize: 23, weight: .medium), .foregroundColor: color]))
+            .font: UIFont.systemFont(ofSize: 27, weight: .regular), .foregroundColor: color]))
         return body
     }
 
@@ -622,7 +618,7 @@ final class MediaItemDetailPageViewController: UIViewController {
         }
         guard !versionOptions(detail).isEmpty, versionsButton == nil, let row = actionRow,
               let watchlist = watchlistButton, let index = row.arrangedSubviews.firstIndex(of: watchlist) else { return }
-        let button = FocusableActionButton.circle(systemImage: "square.stack")
+        let button = FocusableActionButton.action(String(localized: "Versions"), systemImage: "square.stack")
         button.onPrimaryAction = { [weak self, weak button] in
             guard let self, let button, let detail = self.detail else { return }
             VersionPicker.present(self.versionOptions(detail), from: self,
@@ -673,7 +669,7 @@ final class MediaItemDetailPageViewController: UIViewController {
         item = refreshed
         isWatched = refreshed.isWatched
         resumeOffset = refreshed.userState.viewOffset
-        watchedButton?.setIcon(isWatched ? "checkmark.circle.fill" : "checkmark")
+        watchedButton?.setWatched(isWatched)
         playTitleLabel?.text = playPillTitle
     }
 
@@ -692,7 +688,7 @@ final class MediaItemDetailPageViewController: UIViewController {
 
     private func toggleWatched() {
         isWatched.toggle()
-        watchedButton?.setIcon(isWatched ? "checkmark.circle.fill" : "checkmark")
+        watchedButton?.setWatched(isWatched)
         // Plex drops the resume point on scrobble and unscrobble (#270).
         resumeOffset = 0
         playTitleLabel?.text = playPillTitle
@@ -724,9 +720,8 @@ final class MediaItemDetailPageViewController: UIViewController {
         }
     }
 
-    // Distinct active glyphs: watched = filled check, watchlist = saved bookmark.
     private func updateWatchlistIcon() {
-        watchlistButton?.setIcon(onWatchlist ? "bookmark.fill" : "plus")
+        watchlistButton?.setOnMyList(onWatchlist)
     }
 
     /// The show above an episode (grandparent) or a season (parent).

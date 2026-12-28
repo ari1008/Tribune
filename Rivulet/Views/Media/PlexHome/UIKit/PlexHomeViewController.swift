@@ -35,6 +35,8 @@ nonisolated struct HomeSectionID: Hashable, Sendable {
     static let searchState = HomeSectionID(raw: "search.state")
     /// Home in December and early January: the Year in Review banner.
     static let yearInReview = HomeSectionID(raw: "yearInReview")
+    /// Home only: the streaming services the libraries' titles are on.
+    static let streaming = HomeSectionID(raw: "streaming")
     static func searchGroup(_ key: String) -> HomeSectionID { .init(raw: "search.group:\(key)") }
     static func hub(_ hubID: String) -> HomeSectionID { .init(raw: "hub:\(hubID)") }
 }
@@ -130,6 +132,8 @@ enum HomeSectionKind: Equatable {
     case yearInReview
     /// Home only — Favorite Channels (#623): What's On's Favorites cards, from `liveCards`.
     case liveChannels
+    /// Home only — Streaming Services, from `services`: each opens its titles.
+    case streaming
 }
 
 struct HomeSectionData {
@@ -161,6 +165,8 @@ struct HomeSectionData {
     var people: [MediaPerson] = []
     /// The Favorite Channels row.
     var liveCards: [LiveCardItem] = []
+    /// The Streaming Services row.
+    var services: [SmartCollection] = []
 
     /// True when this section holds music (artist/album/track). Sections are
     /// content-uniform (a whole row / library is music or not), so the first
@@ -414,6 +420,25 @@ struct HomeSectionData {
             hubKey: nil,
             hubIdentifier: nil
         )
+    }
+
+    static func streaming(_ services: [SmartCollection]) -> HomeSectionData {
+        var section = HomeSectionData(
+            id: .streaming,
+            kind: .streaming,
+            title: String(localized: "Streaming Services"),
+            headerStyle: .swiftUIInfiniteRow,
+            totalSize: nil,
+            items: [],
+            watchlistItems: [],
+            heroItems: [],
+            hubKey: nil,
+            hubIdentifier: nil
+        )
+        section.services = services
+        // TMDB asks for JustWatch to be named wherever its data shows.
+        if DeviceCatalog.shared.catalog.guide?.isAvailable == true { section.sourceBadge = "JustWatch" }
+        return section
     }
 
     static func yearInReview() -> HomeSectionData {
@@ -726,6 +751,9 @@ final class PlexHomeViewController: UIViewController {
     private var recommendationsError: String?
     /// Home's Year in Review, once loaded for this profile; nil shows no card.
     private var yearInReview: YearInReviewSession?
+    /// Home only: the services the libraries' titles are on (`refreshStreamingServices`).
+    private var streamingServices: [SmartCollection] = []
+    private var streamingLoad: Task<Void, Never>?
 
     /// Empty-state copy for the current surface; Discover is TMDB-fed, so it never blames the library.
     private var emptyStateMessage: String {
@@ -2253,6 +2281,7 @@ final class PlexHomeViewController: UIViewController {
             Task { await refreshPageAfterWatchStateChange() }
         }
         refreshYearInReview()
+        refreshStreamingServices()
         if let window = view.window {
             MenuPressInterceptor.install(in: window)
             MenuPressInterceptor.register(self)
@@ -2442,10 +2471,10 @@ final class PlexHomeViewController: UIViewController {
 
         view.addSubview(backdropView)
         NSLayoutConstraint.activate([
-            backdropView.topAnchor.constraint(equalTo: view.topAnchor, constant: HeroCardMetrics.top),
+            backdropView.topAnchor.constraint(equalTo: view.topAnchor),
             backdropView.heightAnchor.constraint(equalToConstant: HeroCardMetrics.height),
-            backdropView.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: HeroCardMetrics.side),
-            backdropView.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -HeroCardMetrics.side)
+            backdropView.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            backdropView.trailingAnchor.constraint(equalTo: view.trailingAnchor)
         ])
         backdropView.isHidden = !hasHeroArea
     }
@@ -3061,6 +3090,8 @@ final class PlexHomeViewController: UIViewController {
             let card = CGSize(width: MediaRowMetrics.liveWidth, height: MediaRowMetrics.liveHeight)
             return makeHubSectionLayout(section: section, isContinueWatching: false,
                                         tile: MediaRowMetrics.Tile(art: card, growth: .zero))
+        case .streaming:
+            return makeHubSectionLayout(section: section, isContinueWatching: false, tile: MediaRowMetrics.streaming)
         case .recommendationsLoading, .recommendationsError:
             return makeRecommendationsStateLayout()
         case .sortHeader:
@@ -3186,7 +3217,7 @@ final class PlexHomeViewController: UIViewController {
 
     private func makeHeroSectionLayout() -> NSCollectionLayoutSection {
         let itemSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1),
-                                              heightDimension: .absolute(HeroCardMetrics.bottom))
+                                              heightDimension: .absolute(HeroCardMetrics.height))
         let item = NSCollectionLayoutItem(layoutSize: itemSize)
         let group = NSCollectionLayoutGroup.horizontal(layoutSize: itemSize, subitems: [item])
         let section = NSCollectionLayoutSection(group: group)
@@ -3214,7 +3245,7 @@ final class PlexHomeViewController: UIViewController {
             : section.isEpisodeRow ? EpisodeCollectionCell.searchTile
             : (section.isMusic ? MediaRowMetrics.music : MediaRowMetrics.poster))
         let rowHeight = tile.frame.height + MediaRowMetrics.focusGrowthPadding  // room for focus growth
-            + (override == nil ? Self.shelfCaptionHeight(section) : 0)
+            + (override == nil || section.kind == .streaming ? Self.shelfCaptionHeight(section) : 0)
 
         let itemSize = NSCollectionLayoutSize(widthDimension: .fractionalWidth(1),
                                               heightDimension: .absolute(rowHeight))
@@ -3303,6 +3334,7 @@ final class PlexHomeViewController: UIViewController {
         case .watchlist, .watchlistGrid: loadedCount = section.watchlistItems.count
         case .searchPeople: loadedCount = section.people.count
         case .liveChannels: loadedCount = section.liveCards.count
+        case .streaming: loadedCount = section.services.count
         }
         header.configure(
             title: section.title ?? "",
@@ -3408,7 +3440,7 @@ final class PlexHomeViewController: UIViewController {
             cell.overlay.autoAdvanceGate = { [weak self] in self?.heroCanAutoAdvance ?? false }
             return cell
 
-        case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .searchGrid, .searchPeople, .liveChannels:
+        case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .searchGrid, .searchPeople, .liveChannels, .streaming:
             let cell = collectionView.dequeueReusableCell(withReuseIdentifier: ShelfRowCell.reuseID, for: indexPath) as! ShelfRowCell
             Perf.interval(.cellPrepare, key: perfKey) {
                 configureShelfRow(cell, sectionID: section.id)
@@ -3551,6 +3583,14 @@ final class PlexHomeViewController: UIViewController {
                 self?.updateHomeState()
             }
             .store(in: &dataStoreObservers)
+
+        if case .home = mode {
+            // The catalog grows by pages while a large library is read for the first time.
+            DeviceCatalog.shared.catalog.$revision
+                .throttle(for: .seconds(3), scheduler: DispatchQueue.main, latest: true)
+                .sink { [weak self] _ in self?.refreshStreamingServices() }
+                .store(in: &dataStoreObservers)
+        }
 
         dataStore.$continueWatchingHub
             .receive(on: DispatchQueue.main)
@@ -4025,7 +4065,7 @@ final class PlexHomeViewController: UIViewController {
                                   itemID: isPlaceholder ? Self.heroLoadingItemToken : "hero-overlay")]
             case .sortHeader:
                 ids = [Self.sortHeaderItemID]
-            case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .searchGrid, .searchPeople, .liveChannels:
+            case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .searchGrid, .searchPeople, .liveChannels, .streaming:
                 // Shelf rows are ONE diffable item — the ShelfRowCell hosts
                 // the tiles in its own horizontal collection view (and shows
                 // the pagination skeleton itself). Content changes don't
@@ -4096,7 +4136,7 @@ final class PlexHomeViewController: UIViewController {
 
     private func isShelfKind(_ kind: HomeSectionKind) -> Bool {
         switch kind {
-        case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .searchGrid, .searchPeople, .liveChannels: return true
+        case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .searchGrid, .searchPeople, .liveChannels, .streaming: return true
         case .hero, .grid, .watchlistGrid, .recommendationsLoading, .recommendationsError,
              .sortHeader, .searchPrompt, .searchState, .yearInReview: return false
         }
@@ -4120,6 +4160,7 @@ final class PlexHomeViewController: UIViewController {
         case .watchlist: return section.watchlistItems[safe: index]?.id
         case .searchPeople: return section.people[safe: index].map { "\(String(describing: $0.providerID))|\($0.id)" }
         case .liveChannels: return section.liveCards[safe: index]?.id
+        case .streaming: return section.services[safe: index]?.title
         default: return section.items[safe: index].map { "\($0.ref.providerID)|\($0.ref.itemID)" }
         }
     }
@@ -4129,6 +4170,7 @@ final class PlexHomeViewController: UIViewController {
         case .watchlist: section.watchlistItems.count
         case .searchPeople: section.people.count
         case .liveChannels: section.liveCards.count
+        case .streaming: section.services.count
         default: section.items.count
         }
     }
@@ -4144,6 +4186,8 @@ final class PlexHomeViewController: UIViewController {
         } else if section.kind == .liveChannels {
             // Identity only, as What's On: new programmes are pushed into the cards on screen.
             for card in section.liveCards.prefix(count) { hasher.combine(card.id) }
+        } else if section.kind == .streaming {
+            for service in section.services.prefix(count) { hasher.combine(service.kind); hasher.combine(service.count) }
         } else {
             for item in section.items.prefix(count) {
                 hasher.combine(item.ref.itemID)
@@ -4191,6 +4235,7 @@ final class PlexHomeViewController: UIViewController {
         cell.configure(
             kind: section.kind == .continueWatching ? .continueWatching
                 : section.kind == .liveChannels ? .homeLive
+                : section.kind == .streaming ? .streaming
                 : section.kind == .searchPeople ? .person
                 : section.isEpisodeRow ? .episode : (section.isMusic ? .music : .poster),
             realCount: shelfRealCount(section),
@@ -4230,6 +4275,8 @@ final class PlexHomeViewController: UIViewController {
             return MediaRowMetrics.posterCaptionSpace
         case .searchGrid:
             return section.isEpisodeRow ? 0 : MediaRowMetrics.posterCaptionSpace
+        case .streaming:
+            return StreamingServiceCell.captionHeight
         default:
             return 0
         }
@@ -4296,6 +4343,10 @@ final class PlexHomeViewController: UIViewController {
             let cell = innerCV.dequeueReusableCell(withReuseIdentifier: LiveCardCell.reuseID, for: indexPath) as! LiveCardCell
             cell.configure(section.liveCards[indexPath.item])
             return cell
+        case .streaming:
+            let cell = innerCV.dequeueReusableCell(withReuseIdentifier: StreamingServiceCell.reuseID, for: indexPath) as! StreamingServiceCell
+            cell.configure(section.services[indexPath.item])
+            return cell
         case .continueWatching:
             let cell = innerCV.dequeueReusableCell(withReuseIdentifier: ContinueWatchingCell.reuseID, for: indexPath) as! ContinueWatchingCell
             Perf.interval(.cellPrepare, key: perfKey) {
@@ -4360,6 +4411,9 @@ final class PlexHomeViewController: UIViewController {
             } else {
                 presentLiveCardMenu(card, sourceFrame: tileFrameInWindow(at: IndexPath(item: itemIndex, section: sectionIndex)))
             }
+        case .streaming:
+            guard presentedViewController == nil else { return }
+            present(SmartCollectionViewController(collection: section.services[itemIndex]), animated: true)
         case .continueWatching:
             // Instant Resume on: a CW tile resumes straight away. Off: it
             // behaves like every other shelf row and opens the preview carousel.
@@ -4411,7 +4465,7 @@ final class PlexHomeViewController: UIViewController {
             break
         case .hero, .watchlist, .watchlistGrid, .recommendations, .grid, .discoverList,
              .recommendationsLoading, .recommendationsError, .sortHeader,
-             .searchPrompt, .searchState, .yearInReview, .searchGrid, .searchPeople, .liveChannels:
+             .searchPrompt, .searchState, .yearInReview, .searchGrid, .searchPeople, .liveChannels, .streaming:
             return  // No pagination for these (hubKey == nil)
         }
         guard itemIndex >= section.items.count - 5 else { return }
@@ -4477,7 +4531,7 @@ final class PlexHomeViewController: UIViewController {
         case .watchlist:
             presentWatchlistTileMenu(sectionID: sectionID, itemIndex: itemIndex)
         case .hero, .grid, .watchlistGrid, .recommendationsLoading, .recommendationsError,
-             .sortHeader, .searchPrompt, .searchState, .yearInReview, .searchPeople:
+             .sortHeader, .searchPrompt, .searchState, .yearInReview, .searchPeople, .streaming:
             return  // hero / state cells and people don't get menus
         }
     }
@@ -4646,7 +4700,7 @@ final class PlexHomeViewController: UIViewController {
             return playableItem(section.items[itemIndex])
         case .watchlist, .watchlistGrid, .hero, .grid, .recommendationsLoading,
              .recommendationsError, .sortHeader, .searchPrompt, .searchState, .yearInReview, .searchPeople,
-             .liveChannels:
+             .liveChannels, .streaming:
             return nil
         }
     }
@@ -4975,6 +5029,12 @@ final class PlexHomeViewController: UIViewController {
         }
         mergedCWOthers = cwOthers
 
+        // Under Continue Watching, or under the hero when there is nothing to resume, as on iPad.
+        if !streamingServices.isEmpty {
+            let anchor = sections.lastIndex { $0.kind == .continueWatching }
+                ?? sections.lastIndex { $0.kind == .hero }
+            sections.insert(.streaming(streamingServices), at: anchor.map { $0 + 1 } ?? 0)
+        }
         if showsYearInReview {
             // Under Continue Watching, or under the hero when there is none.
             let anchor = sections.lastIndex { $0.kind == .continueWatching }
@@ -6075,7 +6135,7 @@ final class PlexHomeViewController: UIViewController {
             return  // the embedded buttons open their own menus
         case .searchPrompt, .searchState:
             return  // recents pills / Try Again are FocusableActionButtons
-        case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .searchGrid, .searchPeople, .liveChannels:
+        case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .searchGrid, .searchPeople, .liveChannels, .streaming:
             return  // shelf rows route taps through their own delegate (handleShelfTap)
         case .grid:
             guard let item = section.items[safe: indexPath.item], !item.isGridPlaceholder else { return }
@@ -6876,7 +6936,7 @@ final class PlexHomeViewController: UIViewController {
         let section = sectionsSnapshot[sectionIndex]
         switch section.kind {
         case .hero, .recommendationsLoading, .recommendationsError, .sortHeader,
-             .searchPrompt, .searchState, .yearInReview, .searchPeople, .liveChannels:
+             .searchPrompt, .searchState, .yearInReview, .searchPeople, .liveChannels, .streaming:
             return nil
         case .continueWatching, .recentlyAdded, .recommendations, .grid, .discoverList,
              .searchGrid:
@@ -7164,7 +7224,7 @@ extension PlexHomeViewController: UICollectionViewDelegate {
         let section = sectionsSnapshot[prevIndexPath.section]
         switch section.kind {
         case .continueWatching, .recentlyAdded, .watchlist, .recommendations, .discoverList, .searchGrid, .searchPeople,
-             .liveChannels:
+             .liveChannels, .streaming:
             break
         case .hero, .recommendationsLoading, .recommendationsError, .sortHeader, .grid,
              .watchlistGrid, .searchPrompt, .searchState, .yearInReview:
@@ -7210,7 +7270,7 @@ extension PlexHomeViewController: UICollectionViewDelegate {
         case .hero, .recommendationsLoading, .recommendationsError, .sortHeader,
              .searchPrompt, .searchState, .yearInReview, .searchGrid, .searchPeople, .watchlistGrid:
             return  // No pagination for these (the watchlist is fetched whole)
-        case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .liveChannels:
+        case .continueWatching, .recentlyAdded, .recommendations, .watchlist, .discoverList, .liveChannels, .streaming:
             return  // Shelf rows paginate from their own willDisplay (shelfWillDisplay)
         case .grid:
             // Sparse grid: fetch the page this slot lives in, plus a
@@ -8099,7 +8159,7 @@ extension PlexHomeViewController: UICollectionViewDelegate {
         let section = sectionsSnapshot[indexPath.section]
         switch section.kind {
         case .continueWatching, .recentlyAdded, .watchlist, .watchlistGrid, .recommendations,
-             .grid, .discoverList, .searchGrid, .searchPeople, .liveChannels:
+             .grid, .discoverList, .searchGrid, .searchPeople, .liveChannels, .streaming:
             // Orthogonal rows AND the grid get the walk-back redirect:
             // point at the previous cell when it's already on screen
             // (ported from MediaLibraryViewController.updateLeftEdgeGuide).
@@ -8256,6 +8316,26 @@ extension PlexHomeViewController: MenuBackHandling, SidebarTabReselecting {
         // The hero's buttons may not be focusable until the next runloop turn; re-assert once they are.
         DispatchQueue.main.async { [weak self] in
             self?.nudgeInitialHeroFocusIfNeeded()
+        }
+    }
+}
+
+// MARK: - Streaming Services
+
+extension PlexHomeViewController {
+    /// The services of the shown libraries' titles, the row iPhone and iPad have on Home.
+    fileprivate func refreshStreamingServices() {
+        guard case .home = mode, view.window != nil else { return }
+        streamingLoad?.cancel()
+        streamingLoad = Task { [weak self] in
+            let found = await DeviceCatalog.shared.smartCollections().platforms
+            guard let self, !Task.isCancelled else { return }
+            DeviceCatalog.shared.catalog.updateStreaming()
+            if found.map(\.kind) != streamingServices.map(\.kind) || found.map(\.count) != streamingServices.map(\.count) {
+                streamingServices = found
+                setNeedsSnapshotApply()
+            }
+            if !found.isEmpty { await StreamingLogos.shared.load() }
         }
     }
 }

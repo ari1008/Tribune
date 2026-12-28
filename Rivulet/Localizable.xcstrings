@@ -381,6 +381,16 @@
         }
       }
     },
+    "%@ isn't answering. Some titles may be missing." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de réponse de %@. Des titres peuvent manquer."
+          }
+        }
+      }
+    },
     "%@ joined" : {
       "localizations" : {
         "de" : {
@@ -5953,6 +5963,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有集"
+          }
+        }
+      }
+    },
+    "All Servers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les serveurs"
           }
         }
       }
@@ -11748,6 +11768,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無法載入"
+          }
+        }
+      }
+    },
+    "Couldn't Load Library" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de charger la bibliothèque"
           }
         }
       }
@@ -18426,6 +18456,46 @@
         }
       }
     },
+    "Filter" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtern"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Φίλτρο"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Filtre"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Фильтр"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "筛选"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "篩選"
+          }
+        }
+      }
+    },
     "Filter List URL" : {
       "localizations" : {
         "de" : {
@@ -22816,6 +22886,56 @@
         }
       }
     },
+    "Join Automatically Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à l'automatique"
+          }
+        }
+      }
+    },
+    "Join Automatically Again?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à l'automatique ?"
+          }
+        }
+      }
+    },
+    "Join With" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunir avec"
+          }
+        }
+      }
+    },
+    "Joined" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunies"
+          }
+        }
+      }
+    },
+    "Joined Libraries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothèques réunies"
+          }
+        }
+      }
+    },
     "Jumped ahead %lld min. The pause ran past what the rewind buffer holds." : {
       "localizations" : {
         "de" : {
@@ -23300,6 +23420,16 @@
         }
       }
     },
+    "Leave it empty to use the name from your server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laissez vide pour utiliser le nom donné par votre serveur."
+          }
+        }
+      }
+    },
     "Leave Room" : {
       "localizations" : {
         "de" : {
@@ -23330,6 +23460,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "離開房間"
+          }
+        }
+      }
+    },
+    "Lets the names of the libraries decide again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laisse de nouveau les noms des bibliothèques décider."
           }
         }
       }
@@ -23390,6 +23530,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bibliothèques"
+          }
+        }
+      }
+    },
+    "Libraries with the same content and an equivalent name join by themselves. Open one to join it with another." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les bibliothèques de même contenu et de nom équivalent se réunissent d'elles-mêmes. Ouvrez-en une pour la réunir avec une autre."
           }
         }
       }
@@ -25197,6 +25347,16 @@
         }
       }
     },
+    "More Like This" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Titres similaires"
+          }
+        }
+      }
+    },
     "Most Anticipated" : {
       "localizations" : {
         "fr" : {
@@ -25811,6 +25971,16 @@
         }
       }
     },
+    "My Space" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mon espace"
+          }
+        }
+      }
+    },
     "Name" : {
       "localizations" : {
         "de" : {
@@ -26281,6 +26451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "下一個精選內容"
+          }
+        }
+      }
+    },
+    "Next on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ensuite sur %@"
           }
         }
       }
@@ -26901,6 +27081,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 Plex 上找不到相關資訊。"
+          }
+        }
+      }
+    },
+    "No Items" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun élément"
           }
         }
       }
@@ -27925,6 +28115,46 @@
         }
       }
     },
+    "Nothing Unwatched" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles gesehen"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Δεν υπάρχουν μη προβεβλημένα στοιχεία"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien de non vu"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет непросмотренного"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部已看"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "全部已看"
+          }
+        }
+      }
+    },
     "Now" : {
       "localizations" : {
         "fr" : {
@@ -28651,6 +28881,16 @@
         }
       }
     },
+    "On Their Own" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparées"
+          }
+        }
+      }
+    },
     "On This Day" : {
       "localizations" : {
         "de" : {
@@ -28903,6 +29143,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在 YouTube 中開啟"
+          }
+        }
+      }
+    },
+    "Open One Server's Library" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la bibliothèque d'un serveur"
           }
         }
       }
@@ -38041,6 +38291,16 @@
         }
       }
     },
+    "Scheduled" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Programmé"
+          }
+        }
+      }
+    },
     "Scores" : {
       "localizations" : {
         "de" : {
@@ -38891,6 +39151,16 @@
         }
       }
     },
+    "Season Details" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Détails de la saison"
+          }
+        }
+      }
+    },
     "See how much Rivulet has cached, and clear it." : {
       "localizations" : {
         "de" : {
@@ -39721,6 +39991,16 @@
         }
       }
     },
+    "Separate %@, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparer %1$@, %2$@"
+          }
+        }
+      }
+    },
     "Series" : {
       "localizations" : {
         "de" : {
@@ -40403,6 +40683,16 @@
         }
       }
     },
+    "Show" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Série"
+          }
+        }
+      }
+    },
     "Show All Scores" : {
       "localizations" : {
         "fr" : {
@@ -40665,6 +40955,16 @@
         }
       }
     },
+    "Shows libraries of several servers as one, with each title once." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche les bibliothèques de plusieurs serveurs en une seule, avec chaque titre une seule fois."
+          }
+        }
+      }
+    },
     "Shows only movies and shows rated for this age, without settings. Your own profile needs a code first." : {
       "localizations" : {
         "fr" : {
@@ -40819,6 +41119,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在海報下方顯示標題。"
+          }
+        }
+      }
+    },
+    "Shows this library in the same list. Nothing changes on your servers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche cette bibliothèque dans la même liste. Rien ne change sur vos serveurs."
+          }
+        }
+      }
+    },
+    "Shows this library on its own again. Nothing changes on your servers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche de nouveau cette bibliothèque à part. Rien ne change sur vos serveurs."
           }
         }
       }
@@ -42978,6 +43298,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "歌曲"
+          }
+        }
+      }
+    },
+    "Sort By" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trier par"
           }
         }
       }
@@ -46259,6 +46589,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "字幕顯示所用的語言。"
+          }
+        }
+      }
+    },
+    "The libraries you joined, separated or renamed go back to the automatic choice, on all your devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les bibliothèques que vous avez réunies, séparées ou renommées reviennent au choix automatique, sur tous vos appareils."
           }
         }
       }
@@ -52080,6 +52420,16 @@
         }
       }
     },
+    "Use the Automatic Choice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser le choix automatique"
+          }
+        }
+      }
+    },
     "Use This Server" : {
       "localizations" : {
         "de" : {
@@ -52478,6 +52828,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "版本 %@"
+          }
+        }
+      }
+    },
+    "Versions" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Versions"
           }
         }
       }

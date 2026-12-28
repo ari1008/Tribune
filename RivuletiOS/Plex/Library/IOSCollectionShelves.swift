@@ -13,14 +13,56 @@ struct IOSStreamingShelf: View {
     var body: some View {
         if !platforms.isEmpty {
             VStack(alignment: .leading, spacing: 8) {
-                IOSCollectionShelf(title: String(localized: "Streaming Services"), collections: platforms, opensAll: opensAll)
+                IOSShelfRow(kind: .square, items: platforms) {
+                    IOSPlexShelfHeader(title: String(localized: "Streaming Services"), route: opensAll ? IOSCollectionRoute.all : nil)
+                } tile: { collection, width in
+                    NavigationLink(value: IOSCollectionRoute.smart(collection.kind)) { IOSStreamingTile(collection: collection, width: width) }
+                        .buttonStyle(.plain)
+                }
                 // TMDB asks for JustWatch to be named wherever its data shows.
                 if browse.catalog.guide?.isAvailable == true {
                     Text("Availability by JustWatch").font(.caption).foregroundStyle(.secondary)
                         .padding(.horizontal, IOSShelfGeometry.leading)
                 }
             }
+            .task { await StreamingLogos.shared.load() }
         }
+    }
+}
+
+/// A service's square logo over its name, which stands in for a logo that is missing.
+struct IOSStreamingTile: View {
+    let collection: SmartCollection
+    let width: CGFloat
+    @ObservedObject private var logos = StreamingLogos.shared
+
+    private var logo: URL? {
+        guard case .platform(let platform) = collection.kind else { return nil }
+        return logos.urls[platform]
+    }
+
+    var body: some View {
+        VStack(spacing: 6) {
+            ZStack {
+                AppTheme.surface
+                Text(verbatim: collection.title)
+                    .font(.headline)
+                    .foregroundStyle(AppTheme.text)
+                    .multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.7)
+                    .padding(8)
+                if let logo { IOSPlexImage(url: logo) }
+            }
+            .frame(width: width, height: width)
+            .clipShape(.rect(cornerRadius: width * 0.17, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: width * 0.17, style: .continuous).strokeBorder(.white.opacity(0.12)) }
+            .tileHover(cornerRadius: width * 0.17)
+            Text(verbatim: collection.title).font(.caption).foregroundStyle(AppTheme.secondaryText).lineLimit(1)
+        }
+        .frame(width: width)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(Text(verbatim: collection.title))
+        .accessibilityValue("\(collection.count) items")
     }
 }
 

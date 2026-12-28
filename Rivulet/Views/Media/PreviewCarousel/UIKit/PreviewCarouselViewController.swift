@@ -62,7 +62,7 @@ final class PreviewCarouselViewController: UIViewController {
     /// A long swipe from a lower row walks focus up to it mid-gesture, and must not
     /// then also collapse the details when the swipe completes.
     private var touchBeganOnDetailsTopRow = false
-    private var touchBeganOnSeasonPills = false
+    private var touchBeganOnSeasonMenu = false
     private var touchBeganOnFocusAnchor = false
 
     // MARK: - Subviews
@@ -89,10 +89,10 @@ final class PreviewCarouselViewController: UIViewController {
     private let entrySnapshotContainer = UIView()
 
     /// Below-fold detail, above the collection view. Inert until the expand morph
-    /// ends; reports `onScrollProgress` to drive backdrop blur and hero chrome.
+    /// ends; reports `onScrollProgress` to drive the black over the backdrop and hero chrome.
     private let expandedDetail = ExpandedDetailContainerView()
 
-    private let blurOverlay = DetailBackdropBlurView()
+    private let shadeOverlay = DetailBackdropShadeView()
 
     deinit {
         onTeardown?()
@@ -201,13 +201,13 @@ final class PreviewCarouselViewController: UIViewController {
         ])
 
         // Above the artwork, below the chrome; hidden until the scroll arms it.
-        blurOverlay.translatesAutoresizingMaskIntoConstraints = false
-        view.addSubview(blurOverlay)
+        shadeOverlay.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(shadeOverlay)
         NSLayoutConstraint.activate([
-            blurOverlay.topAnchor.constraint(equalTo: view.topAnchor),
-            blurOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
-            blurOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
-            blurOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor)
+            shadeOverlay.topAnchor.constraint(equalTo: view.topAnchor),
+            shadeOverlay.leadingAnchor.constraint(equalTo: view.leadingAnchor),
+            shadeOverlay.trailingAnchor.constraint(equalTo: view.trailingAnchor),
+            shadeOverlay.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
 
         layout.itemCount = items.count
@@ -254,7 +254,7 @@ final class PreviewCarouselViewController: UIViewController {
             expandedDetail.trailingAnchor.constraint(equalTo: view.trailingAnchor),
             expandedDetail.bottomAnchor.constraint(equalTo: view.bottomAnchor)
         ])
-        // Below-fold scroll progress drives backdrop blur and hero movement.
+        // Below-fold scroll progress drives the black over the backdrop and hero movement.
         expandedDetail.onScrollProgress = { [weak self] progress in
             self?.driveHeroLayers(progress)
         }
@@ -305,8 +305,7 @@ final class PreviewCarouselViewController: UIViewController {
             self?.presentStandaloneDetail(item)
         }
 
-        // Season pill Select → the season's detail page (focus already switched the
-        // rail). A standalone carousel here would stack one per season click.
+        // The season menu's Season Details → the season's page.
         expandedDetail.onOpenSeason = { [weak self] season in
             guard let self else { return }
             let show = self.items.indices.contains(self.selectedIndex) ? self.items[self.selectedIndex] : nil
@@ -844,8 +843,8 @@ final class PreviewCarouselViewController: UIViewController {
             case .downArrow:
                 if handleDownNavigation() { return }
             case .upArrow:
-                if state.phase == .detailsStable, expandedDetail.focusIsOnPills,
-                   !(press.responder is SeasonPillView), !isFocusOnAnchor { return }
+                if state.phase == .detailsStable, expandedDetail.focusIsOnSeasons,
+                   !(press.responder is MenuCapsuleButton), !isFocusOnAnchor { return }
                 if handleUpNavigation() { return }
             default:
                 break
@@ -859,7 +858,7 @@ final class PreviewCarouselViewController: UIViewController {
     // Shared by arrow presses and the vertical swipes. True means consumed; false
     // passes the press to the focus engine and keeps the swipe from beginning.
 
-    /// Down: carousel → hero → below-fold details, and pills → episodes.
+    /// Down: carousel → hero → below-fold details, and season menu → episodes.
     @discardableResult
     private func handleDownNavigation() -> Bool {
         if state.isCarouselInputEnabled {
@@ -870,24 +869,24 @@ final class PreviewCarouselViewController: UIViewController {
             enterBelowFold()
             return true
         }
-        // Pills → the selected season's first episode. The engine still remembers
+        // Season menu → the selected season's first episode. The engine still remembers
         // season 1's episode 0, so arm the target across this update.
-        if state.phase == .detailsStable, expandedDetail.focusIsOnPills {
+        if state.phase == .detailsStable, expandedDetail.focusIsOnSeasons {
             expandedDetail.detailsFocusTarget = .episodes
-            expandedDetail.armPillEntryFocus()
+            expandedDetail.armSeasonEntryFocus()
             setNeedsFocusUpdate(); updateFocusIfNeeded()
-            expandedDetail.disarmPillEntryFocus()
+            expandedDetail.disarmSeasonEntryFocus()
             return true
         }
         return false
     }
 
-    /// Up: episodes → pills → hero → carousel.
+    /// Up: episodes → season menu → hero → carousel.
     @discardableResult
     func handleUpNavigation() -> Bool {
         // Only the top of the details is ours; from a lower row the engine moves up one row.
         if state.phase == .detailsStable {
-            if isFocusOnAnchor || expandedDetail.focusIsOnPills {
+            if isFocusOnAnchor || expandedDetail.focusIsOnSeasons {
                 returnToHeroFromBelowFold()
                 return true
             }
@@ -896,12 +895,12 @@ final class PreviewCarouselViewController: UIViewController {
                 // stay there; only an Up from a resting primary row lifts further.
                 if expandedDetail.episodeThumbJustTookFocus
                     || expandedDetail.episodesJustTookFocus { return true }
-                if expandedDetail.hasSeasonPills {
-                    // Fallback when the focus engine did not enter the selected pill through its guide.
-                    expandedDetail.detailsFocusTarget = .pills
+                if expandedDetail.hasSeasonMenu {
+                    // Fallback when the focus engine did not enter the season menu through its guide.
+                    expandedDetail.detailsFocusTarget = .seasons
                     setNeedsFocusUpdate(); updateFocusIfNeeded()
                 } else {
-                    returnToHeroFromBelowFold()   // no pills → straight to hero
+                    returnToHeroFromBelowFold()   // one season → straight to hero
                 }
                 return true
             }
@@ -1130,16 +1129,16 @@ final class PreviewCarouselViewController: UIViewController {
         case .down:
             if state.isCarouselInputEnabled { return true }
             if state.phase == .expandedHero { return true }
-            // Same handler as the click: the selected season's first episode, not the one under the pill.
-            if state.phase == .detailsStable { return touchBeganOnSeasonPills && expandedDetail.focusIsOnPills }
+            // Same handler as the click: the selected season's first episode, not the one under the menu.
+            if state.phase == .detailsStable { return touchBeganOnSeasonMenu && expandedDetail.focusIsOnSeasons }
             return false
         case .up:
             if state.phase == .expandedHero { return true }
             if state.phase == .detailsStable {
                 if touchBeganOnFocusAnchor, isFocusOnAnchor { return true }
-                if expandedDetail.hasSeasonPills { return touchBeganOnSeasonPills && expandedDetail.focusIsOnPills }
+                if expandedDetail.hasSeasonMenu { return touchBeganOnSeasonMenu && expandedDetail.focusIsOnSeasons }
                 return touchBeganOnDetailsTopRow
-                    && (expandedDetail.focusIsOnPills || expandedDetail.focusIsOnEpisodes)
+                    && (expandedDetail.focusIsOnSeasons || expandedDetail.focusIsOnEpisodes)
             }
             return false
         default:
@@ -1298,7 +1297,7 @@ final class PreviewCarouselViewController: UIViewController {
 
     private func handleMenuPress() {
         previewCarouselLog.info("[Menu] phase=\(String(describing: self.state.phase), privacy: .public) isExpanded=\(self.isExpanded)")
-        // Menu goes up one level: details to hero, like Up from the pills.
+        // Menu goes up one level: details to hero, like Up from the season menu.
         if state.phase == .detailsStable {
             returnToHeroFromBelowFold()
             return
@@ -1360,7 +1359,7 @@ final class PreviewCarouselViewController: UIViewController {
         guard state.phase == .expandedHero, expandedDetail.belowFoldCollection.hasRows else { return }
         state.markDetailsStable()
         parkFocusOnAnchor()
-        // Always enter on the episodes, never stale on the pills.
+        // Always enter on the episodes, never stale on the season menu.
         expandedDetail.detailsFocusTarget = .episodes
         expandedDetail.setBelowFoldScrollActive(true)
         expandedDetail.belowFoldCollection.slideToDetailsTop(
@@ -1406,7 +1405,7 @@ final class PreviewCarouselViewController: UIViewController {
 
     private func driveHeroLayers(_ progress: CGFloat) {
         let p = max(0, min(1, progress))
-        blurOverlay.update(progress: p)
+        shadeOverlay.update(progress: p)
         let offset = -p * expandedDetail.heroTravelDistance
         (collectionView.cellForItem(at: IndexPath(item: selectedIndex, section: 0)) as? PreviewCardView)?
             .setHeroChromeOffset(offset)
@@ -1547,9 +1546,9 @@ extension PreviewCarouselViewController: UIGestureRecognizerDelegate {
     func gestureRecognizer(_ gestureRecognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
         if gestureRecognizer === verticalSwipeRecognizers.first {
             touchBeganOnFocusAnchor = state.phase == .detailsStable && isFocusOnAnchor
-            touchBeganOnSeasonPills = state.phase == .detailsStable && expandedDetail.focusIsOnPills
+            touchBeganOnSeasonMenu = state.phase == .detailsStable && expandedDetail.focusIsOnSeasons
             touchBeganOnDetailsTopRow = state.phase == .detailsStable
-                && (expandedDetail.focusIsOnPills || expandedDetail.focusIsOnEpisodes)
+                && (expandedDetail.focusIsOnSeasons || expandedDetail.focusIsOnEpisodes)
         }
         return true
     }

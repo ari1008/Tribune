@@ -18,38 +18,38 @@ import UIKit
 /// Colors and layout metrics for the guide, matching the PlexGuide look.
 enum EPGTheme {
     // MARK: Colors
-    static let background = Color(red: 0.10, green: 0.10, blue: 0.115)
-    static let surface = Color(red: 0.21, green: 0.21, blue: 0.23)
-    /// Channel column box: lighter than the background, darker than guide cells.
-    static let columnFill = Color(red: 0.17, green: 0.17, blue: 0.19)
+    static let background = AppTheme.background
+    static let surface = AppTheme.surface
     /// Shared corner radius for every guide box (timeline, date, logo, cells)
     /// and the rounded clip where cells tuck under the column / ruler. Large
     /// enough that the continuous curve reads as a squircle.
     static let columnCorner: CGFloat = 14
-    static let textPrimary = Color.white
-    static let textSecondary = Color.white.opacity(0.55)
+    static let textPrimary = AppTheme.text
+    static let textSecondary = AppTheme.secondaryText
 
     // MARK: Guide layout metrics (in points)
     /// Horizontal density of the timeline. Tuned so ~4 hours of programming is
     /// visible at once.
     static let pointsPerMinute: CGFloat = 7.5
     /// Width of the sticky channel column on the left.
-    static let channelColumnWidth: CGFloat = 129
+    static let channelColumnWidth: CGFloat = 196
     /// Height of each channel row.
-    static let rowHeight: CGFloat = 94
+    static let rowHeight: CGFloat = 104
     /// Height of the sticky timeline header.
     static let timelineHeight: CGFloat = 54
     /// Height of the slim rounded boxes inside the timeline / date row.
-    static let timelineBoxHeight: CGFloat = 34
-    /// The guide's own page margin. It ignores the safe area and sits this
-    /// far in from the leading, trailing and top edges.
-    static let pageMargin: CGFloat = 52
+    static let timelineBoxHeight: CGFloat = 38
+    /// The app's margin. The guide ignores the safe area.
+    static let pageMargin = MediaRowMetrics.rowLeading
+    static let topMargin: CGFloat = 52
     /// The corner player after Back: 16:9 in 16pt width steps, top-right at
     /// the page margin. The info bar's poster shares its height.
-    static let miniPlayerSize = CGSize(width: 528, height: 297)
+    static let miniPlayerSize = CGSize(width: 448, height: 252)
     /// Height of the fixed info bar (top layer) the grid scrolls beneath: the
     /// page margin, the poster / corner-player band, and a small gap.
-    static let infoBarHeight: CGFloat = pageMargin + miniPlayerSize.height + 11
+    static let infoBarHeight: CGFloat = topMargin + miniPlayerSize.height + 11
+    /// Now, tonight, tomorrow, above the categories.
+    static let periodBarHeight: CGFloat = 68
     /// Height of the UIKit category pills between the info bar and time ruler.
     static let categoryBarHeight: CGFloat = 64
     /// Gap between the info bar and the time ruler.
@@ -94,6 +94,8 @@ struct EPGGuide: UIViewRepresentable {
     var transparent: Bool = true
     /// Space reserved above the time ruler (the info bar lives there).
     var topInset: CGFloat? = nil
+    /// How far the guide is loaded: the days to jump to.
+    var loadedThrough: Date? = nil
     /// Put focus on this channel's live programme. A new token re-requests the
     /// same channel (the guide uses it when the player closes).
     var focusRequest: EPGFocusRequest? = nil
@@ -172,6 +174,9 @@ struct EPGGuide: UIViewRepresentable {
             actionTitle: categoryActionTitle,
             onAction: onCategoryAction)
         container.setTransparent(transparent)
+        let coordinator = context.coordinator
+        container.onPeriod = { [weak coordinator] in coordinator?.jump(to: $0) }
+        container.showPeriods(from: now, through: loadedThrough)
         return container
     }
 
@@ -191,6 +196,7 @@ struct EPGGuide: UIViewRepresentable {
         context.coordinator.updateRecordingMarks(recordingProgramIds)
         context.coordinator.apply(self, to: layout)
         uiView.setClock(now)
+        uiView.showPeriods(from: now, through: loadedThrough)
         if let request = focusRequest, request != context.coordinator.handledFocusRequest {
             context.coordinator.handledFocusRequest = request
             context.coordinator.requestLiveFocus(channelId: request.channelId)
@@ -225,6 +231,8 @@ struct EPGGuide: UIViewRepresentable {
         /// than the screen can't drag the guide away from the current time.
         private var lockedX: CGFloat = 0
         private var lockedXInitialized = false
+        /// The half hour at the left edge, which says what period shows.
+        private var shownHalfHour = 0
         /// While `Date() < freeScrollUntil` the timeline may scroll horizontally.
         private var freeScrollUntil: Date = .distantPast
         private(set) var currentFocusedIsLive = false
@@ -516,6 +524,11 @@ struct EPGGuide: UIViewRepresentable {
                                                  at: IndexPath(item: 0, section: 0)) as? CornerView {
                 corner.configure(date: leftDate, transparent: parent.transparent)
             }
+            let halfHour = Int(minutesIn / 30)
+            if halfHour != shownHalfHour {
+                shownHalfHour = halfHour
+                (cv.superview as? EPGContainerView)?.select(.containing(leftDate, now: parent.now))
+            }
         }
 
         func collectionView(_ cv: UICollectionView, didSelectItemAt indexPath: IndexPath) {
@@ -551,6 +564,16 @@ struct EPGGuide: UIViewRepresentable {
             let program = programs[safe: indexPath.section]?[safe: indexPath.item]
             let frame = cv.cellForItem(at: indexPath).map { $0.convert($0.bounds, to: nil) }
             parent.onLongPress?(channel, program, frame)
+        }
+
+        /// Brings the timeline to a period; Down from the chips then lands there.
+        func jump(to period: GuidePeriod) {
+            guard let cv = collectionView else { return }
+            let start = period.start(now: parent.now)
+            let minutes = max(start?.timeIntervalSince(gridStart) ?? 0, 0) / 60
+            lockedX = CGFloat(minutes) * EPGTheme.pointsPerMinute - EPGTheme.channelColumnWidth
+            anchorTime = start
+            cv.setContentOffset(CGPoint(x: lockedX, y: cv.contentOffset.y), animated: false)
         }
 
         // Play/Pause → move focus to the now-playing programme in the current row.
@@ -780,6 +803,12 @@ nonisolated struct EPGGridRows: Sendable {
 final class EPGContainerView: UIView {
     private var collectionView: UICollectionView?
     private let categoryBar = GuideCategoryBarView()
+    private let periodBar = ChipBarView<GuidePeriod>()
+    /// Leads Down from the periods to the category shown: focus landing on another would open it.
+    private let categoryGuide = UIFocusGuide()
+    private var periods: [GuidePeriod] = []
+    private var period = GuidePeriod.now
+    var onPeriod: ((GuidePeriod) -> Void)?
     /// The current time, at the right end of the category row (issue #318).
     private let clockLabel = UILabel()
     private static let clockFormatter: DateFormatter = {
@@ -815,9 +844,25 @@ final class EPGContainerView: UIView {
     func install(collectionView cv: UICollectionView) {
         self.collectionView = cv
         addSubview(cv)
+        addSubview(periodBar)
         addSubview(categoryBar)
+        periodBar.translatesAutoresizingMaskIntoConstraints = true
+        addLayoutGuide(categoryGuide)
+        categoryGuide.isEnabled = false
+        categoryGuide.preferredFocusEnvironments = [categoryBar]
+        NSLayoutConstraint.activate([
+            categoryGuide.topAnchor.constraint(equalTo: topAnchor, constant: EPGTheme.infoBarHeight + EPGTheme.periodBarHeight),
+            categoryGuide.heightAnchor.constraint(equalToConstant: EPGTheme.categoryBarHeight),
+            categoryGuide.leadingAnchor.constraint(equalTo: leadingAnchor),
+            categoryGuide.trailingAnchor.constraint(equalTo: trailingAnchor),
+        ])
+        periodBar.onSelect = { [weak self] period in
+            guard let self else { return }
+            select(period)
+            onPeriod?(period)
+        }
         clockLabel.font = .monospacedDigitSystemFont(ofSize: 26, weight: .semibold)
-        clockLabel.textColor = UIColor.white.withAlphaComponent(0.85)
+        clockLabel.textColor = AppColors.text
         clockLabel.textAlignment = .right
         clockLabel.isUserInteractionEnabled = false
         addSubview(clockLabel)
@@ -878,6 +923,21 @@ final class EPGContainerView: UIView {
                               actionTitle: actionTitle, onAction: onAction)
     }
 
+    func showPeriods(from now: Date, through end: Date?) {
+        let periods = GuidePeriod.all(from: now, through: end ?? now)
+        guard periods != self.periods else { return }
+        self.periods = periods
+        if !periods.contains(period) { period = .now }
+        periodBar.show(periods, titles: periods.map { $0.title(now: now) }, selected: period)
+    }
+
+    /// The one on screen, whether picked or scrolled to.
+    func select(_ period: GuidePeriod) {
+        guard period != self.period, periods.contains(period) else { return }
+        self.period = period
+        periodBar.show(periods, titles: periods.map { $0.title() }, selected: period)
+    }
+
     func setClock(_ date: Date) {
         let text = Self.clockFormatter.string(from: date)
         if clockLabel.text != text { clockLabel.text = text }
@@ -906,6 +966,7 @@ final class EPGContainerView: UIView {
     /// programme focused before it.
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
+        categoryGuide.isEnabled = context.nextFocusedView?.isDescendant(of: periodBar) == true
         if context.nextFocusedView === miniPlayer, let miniChannel {
             onMiniPlayerFocus?(miniChannel)
         }
@@ -1018,23 +1079,25 @@ final class EPGContainerView: UIView {
     override func layoutSubviews() {
         super.layoutSubviews()
         let clockWidth: CGFloat = 170
+        periodBar.frame = CGRect(x: EPGTheme.cellSpacing, y: EPGTheme.infoBarHeight,
+                                 width: max(bounds.width - clockWidth - EPGTheme.pageMargin, 0), height: ChipBarView<GuidePeriod>.height)
         categoryBar.frame = CGRect(
             x: 0,
-            y: EPGTheme.infoBarHeight,
-            width: max(bounds.width - clockWidth, 0),
+            y: EPGTheme.infoBarHeight + EPGTheme.periodBarHeight,
+            width: bounds.width,
             height: EPGTheme.categoryBarHeight)
         clockLabel.frame = CGRect(
             x: bounds.width - clockWidth,
             y: EPGTheme.infoBarHeight,
             width: clockWidth - EPGTheme.pageMargin,
-            height: EPGTheme.categoryBarHeight)
+            height: ChipBarView<GuidePeriod>.height)
         collectionView?.frame = CGRect(x: 0, y: contentTopInset,
                                        width: bounds.width,
                                        height: max(bounds.height - contentTopInset, 0))
         // `bounds`/`center`, not `frame`: the focused corner player is scaled.
         miniPlayer.bounds = CGRect(origin: .zero, size: EPGTheme.miniPlayerSize)
         miniPlayer.center = CGPoint(x: bounds.width - EPGTheme.pageMargin - EPGTheme.miniPlayerSize.width / 2,
-                                    y: EPGTheme.pageMargin + EPGTheme.miniPlayerSize.height / 2)
+                                    y: EPGTheme.topMargin + EPGTheme.miniPlayerSize.height / 2)
         let top = EPGTheme.rulerTop + EPGTheme.timelineHeight
         timeFade.frame = CGRect(x: 0, y: top, width: bounds.width, height: 16)
         bottomFade.frame = CGRect(x: 0, y: bounds.height - 70, width: bounds.width, height: 70)
@@ -1114,6 +1177,7 @@ final class GuideCategoryBarView: UIView {
     private var onSelect: ((String?) -> Void)?
     private var onAction: (() -> Void)?
     private var lastFocusedIndexPath: IndexPath?
+    private var holdsFocus = false
     var onMoveDown: (() -> Void)?
     private var downSwipeBinding: DirectionalInputBinding?
     /// Fades the pills out at the row's ends: the sign that more scroll into
@@ -1251,6 +1315,11 @@ final class GuideCategoryBarView: UIView {
         }
     }
 
+    /// Asked at each move: the category may be chosen after focus reached the periods.
+    override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        preferredFocusTarget().map { [$0] } ?? super.preferredFocusEnvironments
+    }
+
     /// Up from the grid lands on the current category, never on Recordings.
     func preferredFocusTarget() -> UIView? {
         collectionView.layoutIfNeeded()
@@ -1306,7 +1375,13 @@ extension GuideCategoryBarView: UICollectionViewDataSource,
         // can still need a fraction more and truncate.
         let width = ceil((title as NSString).size(withAttributes: [.font: font]).width) + 4
             + GuideCategoryPillCell.horizontalPadding * 2
-        return CGSize(width: width, height: 44)
+        return CGSize(width: width, height: 48)
+    }
+
+    /// From outside, only the category shown takes focus: landing on another would open it.
+    func collectionView(_ collectionView: UICollectionView, canFocusItemAt indexPath: IndexPath) -> Bool {
+        guard !holdsFocus, let shown = items.firstIndex(where: { !$0.isAction && $0.group == selectedGroup }) else { return true }
+        return indexPath.item == shown
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
@@ -1324,6 +1399,7 @@ extension GuideCategoryBarView: UICollectionViewDataSource,
         didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
         with coordinator: UIFocusAnimationCoordinator
     ) {
+        holdsFocus = context.nextFocusedView?.isDescendant(of: collectionView) == true
         guard let next = context.nextFocusedIndexPath else { return }
         lastFocusedIndexPath = next
         if let item = items[safe: next.item],
@@ -1420,14 +1496,14 @@ final class GuideCategoryPillCell: UICollectionViewCell {
         // One weight for every state: the width is measured at semibold.
         titleLabel.font = .systemFont(ofSize: Self.fontSize, weight: .semibold)
         if focused {
-            pill.backgroundColor = .white
-            titleLabel.textColor = .black
+            pill.backgroundColor = AppColors.prominent
+            titleLabel.textColor = AppColors.onProminent
         } else if selectedCategory {
-            pill.backgroundColor = UIColor.white.withAlphaComponent(0.22)
-            titleLabel.textColor = .white
+            pill.backgroundColor = AppColors.raisedSurface
+            titleLabel.textColor = AppColors.text
         } else {
             pill.backgroundColor = .clear
-            titleLabel.textColor = UIColor.white.withAlphaComponent(0.72)
+            titleLabel.textColor = AppColors.secondaryText
         }
         pill.layer.shadowOpacity = focused ? 0.35 : 0
         pill.transform = focused ? CGAffineTransform(scaleX: 1.1, y: 1.1) : .identity
@@ -1523,7 +1599,7 @@ final class EPGLayout: UICollectionViewLayout {
         if let off = collectionView?.contentOffset {
             let visibleLeft = off.x + colW + gap
             let raw = visibleLeft - frameX
-            a.titleInset = min(max(0, raw), max(0, width - 120))
+            a.titleInset = min(max(0, raw), width)
             a.leftClip = min(max(0, raw), width)
             let visibleTop = off.y + rulerTop + headerH + gap
             a.topClip = min(max(0, visibleTop - frameY), height)
@@ -1595,7 +1671,7 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
     private var stackLeading: NSLayoutConstraint!
     private let baseLeading: CGFloat = 14
 
-    /// Hide text below this width so short programmes stay blank (no overlap).
+    /// Hide text below this width in sight, so short programmes stay blank (no overlap).
     private let minTextWidth: CGFloat = 96
 
     /// When true (overlay), cells are see-through over the video.
@@ -1610,18 +1686,18 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
         card.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(card)
 
-        elapsedLayer.backgroundColor = UIColor(white: 1, alpha: 0.07).cgColor
-        elapsedLayer.isHidden = true
-        card.layer.insertSublayer(elapsedLayer, at: 0)
+        trackLayer.backgroundColor = AppColors.progressTrack.cgColor
+        trackLayer.isHidden = true
+        card.layer.addSublayer(trackLayer)
         progressLayer.backgroundColor = UIColor(AppTheme.progress).cgColor
         progressLayer.isHidden = true
         card.layer.addSublayer(progressLayer)
 
-        titleLabel.font = .systemFont(ofSize: 23, weight: .semibold)
+        titleLabel.font = .systemFont(ofSize: 26, weight: .bold)
         titleLabel.textColor = UIColor(EPGTheme.textPrimary)
         titleLabel.numberOfLines = 1
         titleLabel.lineBreakMode = .byTruncatingTail
-        subtitleLabel.font = .systemFont(ofSize: 19, weight: .regular)
+        subtitleLabel.font = .systemFont(ofSize: 21, weight: .regular)
         subtitleLabel.textColor = UIColor(EPGTheme.textSecondary)
         subtitleLabel.numberOfLines = 1
         subtitleLabel.lineBreakMode = .byTruncatingTail
@@ -1656,8 +1732,8 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
     }
     required init?(coder: NSCoder) { fatalError() }
 
-    private let elapsedLayer = CALayer()
-    /// The same share of a programme that is on, in red along the bottom edge.
+    /// How far a programme that is on has got, in red along the bottom edge.
+    private let trackLayer = CALayer()
     private let progressLayer = CALayer()
     private var pastWidth: CGFloat = 0
 
@@ -1668,6 +1744,7 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
         leftClip = attrs?.leftClip ?? 0
         topClip = attrs?.topClip ?? 0
         pastWidth = attrs?.pastWidth ?? 0
+        stack.isHidden = bounds.width - leftClip < minTextWidth
         applyClip()
         applyElapsed()
     }
@@ -1676,10 +1753,10 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         let w = min(pastWidth, bounds.width)
-        elapsedLayer.frame = CGRect(x: 0, y: 0, width: max(w, 0), height: bounds.height)
-        elapsedLayer.isHidden = w <= 0.5
-        progressLayer.frame = CGRect(x: 0, y: bounds.height - 5, width: max(w, 0), height: 5)
+        trackLayer.frame = CGRect(x: 0, y: bounds.height - 6, width: bounds.width, height: 6)
+        progressLayer.frame = CGRect(x: 0, y: bounds.height - 6, width: max(w, 0), height: 6)
         progressLayer.isHidden = w <= 0.5 || w >= bounds.width
+        trackLayer.isHidden = progressLayer.isHidden
         CATransaction.commit()
     }
 
@@ -1704,8 +1781,10 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
 
     func configure(_ program: UnifiedProgram, isRecording: Bool = false) {
         titleLabel.text = program.displayTitle
-        subtitleLabel.text = program.guideDetail
-        subtitleLabel.isHidden = program.guideDetail == nil
+        let isPlaceholder = program.id.contains(":placeholder:")
+        subtitleLabel.text = isPlaceholder ? nil : [Self.hours.string(from: program.startTime), program.guideDetail ?? program.description]
+            .compactMap(\.self).filter { !$0.isEmpty }.joined(separator: " · ")
+        subtitleLabel.isHidden = isPlaceholder
         tagLabel.text = program.guideTag
         tagLabel.isHidden = program.guideTag == nil
         detailRow.isHidden = subtitleLabel.isHidden && tagLabel.isHidden
@@ -1713,12 +1792,20 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
         applyFocus(false)
     }
 
+    /// One for every cell: they are filled while the guide scrolls.
+    private static let hours: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.timeStyle = .short
+        formatter.dateStyle = .none
+        return formatter
+    }()
+
     /// A red dot in the top-right corner while the programme is set to record.
     private let recordingDot = UIView()
 
     func setRecording(_ recording: Bool) {
         if recordingDot.superview == nil {
-            recordingDot.backgroundColor = .systemRed
+            recordingDot.backgroundColor = AppColors.live
             recordingDot.layer.cornerRadius = 6
             recordingDot.isUserInteractionEnabled = false
             recordingDot.translatesAutoresizingMaskIntoConstraints = false
@@ -1735,7 +1822,7 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
 
     override func layoutSubviews() {
         super.layoutSubviews()
-        stack.isHidden = bounds.width < minTextWidth
+        stack.isHidden = bounds.width - leftClip < minTextWidth
         applyClip()
         applyElapsed()
     }
@@ -1782,16 +1869,12 @@ final class ProgramCellView: UICollectionViewCell, KeepsUpAtTop {
     }
 
     private func applyFocus(_ focused: Bool) {
-        // Unfocused: the app's glass row tint (faint white fill, hairline
-        // edge), not a live UIGlassEffect per cell, which would re-sample the
-        // backdrop under ~50 scrolling cells every frame.
-        card.backgroundColor = focused ? UIColor(white: 0.96, alpha: 1) : UIColor(white: 1, alpha: 0.08)
-        card.layer.borderWidth = focused ? 0 : 1
-        card.layer.borderColor = UIColor(white: 1, alpha: 0.1).cgColor
-        titleLabel.textColor = focused ? UIColor(white: 0.08, alpha: 1) : .white
-        subtitleLabel.textColor = focused ? UIColor(white: 0.08, alpha: 0.6) : UIColor(white: 1, alpha: 0.7)
-        tagLabel.textColor = focused ? UIColor(white: 0.08, alpha: 0.8) : .white
-        tagLabel.backgroundColor = focused ? UIColor(white: 0, alpha: 0.1) : UIColor(white: 1, alpha: 0.2)
+        let text = focused ? AppColors.onProminent : AppColors.text
+        card.backgroundColor = focused ? AppColors.prominent : AppColors.surface
+        titleLabel.textColor = text
+        subtitleLabel.textColor = focused ? text.withAlphaComponent(0.65) : AppColors.secondaryText
+        tagLabel.textColor = text
+        tagLabel.backgroundColor = focused ? text.withAlphaComponent(0.12) : AppColors.raisedSurface
     }
 }
 
@@ -1800,7 +1883,7 @@ final class ChannelColumnView: UICollectionReusableView {
     private let occluder = UIView()   // opaque; rounded only on the right
     private let box = UIView()        // coloured logo box; rounded all corners
     private let logo = UIImageView()
-    /// Channel number under the logo (issue #318).
+    /// Under the logo: the channel's number (issue #318) and its name.
     private let numberLabel = UILabel()
     /// The channel's name, in place of a logo it does not have. Without this a
     /// playlist with no `tvg-logo` gave the column nothing to identify a row by.
@@ -1820,7 +1903,7 @@ final class ChannelColumnView: UICollectionReusableView {
         occluder.translatesAutoresizingMaskIntoConstraints = false
         addSubview(occluder)
 
-        box.backgroundColor = UIColor(EPGTheme.columnFill)
+        box.backgroundColor = UIColor(EPGTheme.surface)
         box.layer.cornerRadius = EPGTheme.columnCorner
         box.layer.cornerCurve = .continuous
         box.layer.masksToBounds = true
@@ -1831,14 +1914,16 @@ final class ChannelColumnView: UICollectionReusableView {
         logo.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(logo)
 
-        numberLabel.font = .monospacedDigitSystemFont(ofSize: 17, weight: .semibold)
-        numberLabel.textColor = UIColor.white.withAlphaComponent(0.7)
+        numberLabel.font = .systemFont(ofSize: 20, weight: .semibold)
+        numberLabel.textColor = AppColors.text
+        numberLabel.adjustsFontSizeToFitWidth = true
+        numberLabel.minimumScaleFactor = 0.75
         numberLabel.textAlignment = .center
         numberLabel.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(numberLabel)
 
-        nameLabel.font = .systemFont(ofSize: 17, weight: .semibold)
-        nameLabel.textColor = .white
+        nameLabel.font = .systemFont(ofSize: 22, weight: .semibold)
+        nameLabel.textColor = AppColors.text
         nameLabel.textAlignment = .center
         nameLabel.numberOfLines = 2
         nameLabel.adjustsFontSizeToFitWidth = true
@@ -1847,7 +1932,7 @@ final class ChannelColumnView: UICollectionReusableView {
         nameLabel.translatesAutoresizingMaskIntoConstraints = false
         box.addSubview(nameLabel)
 
-        logoHeight = logo.heightAnchor.constraint(equalToConstant: 62)
+        logoHeight = logo.heightAnchor.constraint(equalToConstant: 48)
         let gap = EPGTheme.cellSpacing
         NSLayoutConstraint.activate([
             numberLabel.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 4),
@@ -1855,7 +1940,7 @@ final class ChannelColumnView: UICollectionReusableView {
             numberLabel.bottomAnchor.constraint(equalTo: box.bottomAnchor, constant: -6),
             nameLabel.leadingAnchor.constraint(equalTo: box.leadingAnchor, constant: 8),
             nameLabel.trailingAnchor.constraint(equalTo: box.trailingAnchor, constant: -8),
-            nameLabel.centerYAnchor.constraint(equalTo: logo.centerYAnchor),
+            nameLabel.centerYAnchor.constraint(equalTo: box.centerYAnchor),
             occluder.topAnchor.constraint(equalTo: topAnchor),
             occluder.bottomAnchor.constraint(equalTo: bottomAnchor),
             occluder.leadingAnchor.constraint(equalTo: leadingAnchor),
@@ -1868,7 +1953,7 @@ final class ChannelColumnView: UICollectionReusableView {
 
             logo.centerXAnchor.constraint(equalTo: box.centerXAnchor),
             logo.topAnchor.constraint(equalTo: box.topAnchor, constant: 8),
-            logo.widthAnchor.constraint(equalToConstant: 86),
+            logo.widthAnchor.constraint(equalToConstant: 110),
             logoHeight,
         ])
     }
@@ -1876,16 +1961,12 @@ final class ChannelColumnView: UICollectionReusableView {
 
     func configure(_ channel: UnifiedChannel, transparent: Bool = false) {
         occluder.backgroundColor = transparent ? .clear : UIColor(EPGTheme.background)
-        box.backgroundColor = transparent ? UIColor(white: 0, alpha: 0.28) : UIColor(EPGTheme.columnFill)
+        box.backgroundColor = UIColor(EPGTheme.surface)
 
-        // Number under the logo when the source has one; the logo takes the
-        // whole box when it does not.
-        let number = channel.channelNumber.map(String.init)
-        numberLabel.text = number
-        numberLabel.isHidden = number == nil
-        logoHeight.constant = number == nil ? 70 : 52
-        nameLabel.text = channel.name
-        nameLabel.isHidden = channel.logoURL != nil
+        let title = [channel.channelNumber.map(String.init), channel.plainName].compactMap(\.self).joined(separator: " · ")
+        numberLabel.text = title
+        nameLabel.text = title
+        showsName(channel.logoURL == nil)
 
         // Reused cells get reconfigured rapidly during fast guide scrolling.
         // Track the URL each in-flight load belongs to and cancel on change,
@@ -1911,9 +1992,15 @@ final class ChannelColumnView: UICollectionReusableView {
             else { return }
             self.logo.image = image
             // A logo that failed to load identifies nothing; show the name.
-            self.nameLabel.isHidden = image != nil
+            self.showsName(image == nil)
             self.logoLoadTask = nil
         }
+    }
+
+    /// The name in the middle, in place of a logo with the name under it.
+    private func showsName(_ alone: Bool) {
+        nameLabel.isHidden = !alone
+        numberLabel.isHidden = alone
     }
 
     override func prepareForReuse() {
@@ -1967,7 +2054,7 @@ final class TimeRulerView: UICollectionReusableView {
         let ppm = EPGTheme.pointsPerMinute
         let gap = EPGTheme.cellSpacing
         let slot = 30
-        let fill = transparent ? UIColor(white: 0, alpha: 0.28) : UIColor(EPGTheme.columnFill)
+        let fill = UIColor(EPGTheme.surface)
         let boxH = EPGTheme.timelineBoxHeight
         var minute = 0
         while minute < totalMinutes {
@@ -1979,8 +2066,8 @@ final class TimeRulerView: UICollectionReusableView {
                                y: EPGTheme.timelineHeight - gap - boxH,
                                width: CGFloat(slot) * ppm - gap * 2, height: boxH)
             let label = UILabel()
-            label.font = .systemFont(ofSize: 18, weight: .semibold)
-            label.textColor = .white
+            label.font = .systemFont(ofSize: 22, weight: .semibold)
+            label.textColor = AppColors.secondaryText
             label.text = start.addingTimeInterval(Double(minute) * 60)
                 .formatted(.dateTime.hour().minute())
             label.translatesAutoresizingMaskIntoConstraints = false
@@ -2048,7 +2135,7 @@ final class CornerView: UICollectionReusableView {
 
     /// Shows "TODAY" when the timeline starts today, otherwise the weekday.
     func configure(date d: Date, transparent: Bool = false) {
-        box.backgroundColor = transparent ? UIColor(white: 0, alpha: 0.28) : UIColor(EPGTheme.columnFill)
+        box.backgroundColor = UIColor(EPGTheme.surface)
         if Calendar.current.isDateInToday(d) {
             label.text = String(localized: "TODAY")
         } else {
@@ -2104,24 +2191,24 @@ struct GuideInfoBar: View {
             VStack(alignment: .leading, spacing: 10) {
                 if let channel {
                     Text(channelLine(channel))
-                        .font(.system(size: 22, weight: .semibold))
+                        .font(.system(size: 25, weight: .semibold))
                         .foregroundStyle(EPGTheme.textSecondary)
                 }
                 Text(program?.title ?? String(localized: "Select a programme"))
-                    .font(.system(size: 44, weight: .bold))
+                    .font(.system(size: 50, weight: .heavy))
                     .foregroundStyle(EPGTheme.textPrimary)
                     .lineLimit(1)
                 if let program {
                     Text(timeRange(program) + (program.year.map { " · \($0)" } ?? ""))
-                        .font(.system(size: 22, weight: .medium))
+                        .font(.system(size: 25, weight: .medium))
                         .foregroundStyle(EPGTheme.textSecondary)
                 }
                 if let desc = program?.description, !desc.isEmpty {
                     Text(desc)
-                        .font(.system(size: 22))
+                        .font(.system(size: 25))
                         .foregroundStyle(EPGTheme.textSecondary)
-                        .lineLimit(3)
-                        .frame(maxWidth: 820, alignment: .leading)
+                        .lineLimit(2)
+                        .frame(maxWidth: 900, alignment: .leading)
                 }
                 Spacer(minLength: 0)
             }
@@ -2129,7 +2216,7 @@ struct GuideInfoBar: View {
         }
         .padding(.leading, EPGTheme.cellSpacing)
         .padding(.trailing, 48)
-        .padding(.top, EPGTheme.pageMargin)
+        .padding(.top, EPGTheme.topMargin)
         .padding(.bottom, 9)
     }
 

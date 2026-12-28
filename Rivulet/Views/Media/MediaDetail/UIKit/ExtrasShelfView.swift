@@ -33,7 +33,7 @@ final class ExtrasShelfView: UIView, UICollectionViewDataSource, UICollectionVie
 
         title.translatesAutoresizingMaskIntoConstraints = false
         title.font = MediaRowMetrics.headerFont
-        title.textColor = MediaRowMetrics.pageHeaderColor
+        title.textColor = MediaRowMetrics.headerColor
         title.text = String(localized: "Extras")
         addSubview(title)
 

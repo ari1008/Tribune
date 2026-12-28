@@ -45,6 +45,22 @@ final class DeviceCatalog {
         libraries(visibleOnly: true).filter { [.movies, .shows, .mixed].contains($0.kind) }
     }
 
+    /// The movie and TV libraries as they are listed: several shown as one (`isJoined`) first, then each server's own.
+    var libraryGroups: [LibraryGroup] { LibraryGroupStore.shared.arranged(collectionLibraries, silent: silentServers) }
+
+    /// The servers shown as one library that gave no library of their own, once they had time to.
+    private var silentServers: Set<String> {
+        guard !ServerDataStore.shared.isLoading, !PlexDataStore.shared.isLoadingLibraries else { return [] }
+        return Set(MediaProviderRegistry.shared.joinedServers).subtracting(libraries(visibleOnly: false).map(\.providerID))
+    }
+
+    /// The servers of `group` that do not answer, by name. `missing` is its list's (`MergedTitlesModel.missing`).
+    func silentServers(of group: LibraryGroup, missing: [MediaLibrary]) -> [String] {
+        let registry = MediaProviderRegistry.shared
+        let silent = Set(missing.map(\.providerID)).union(silentServers.filter { group.absentServers.contains(registry.lastingID(of: $0)) })
+        return registry.joinedServers.filter(silent.contains).compactMap { registry.provider(for: $0)?.displayName }
+    }
+
     /// Libraries hidden from the sidebar, as `SidebarLibraryVisibility` keys.
     private var hiddenLibraries: Set<String> {
         Set(libraries(visibleOnly: false).map(SidebarLibraryVisibility.key))

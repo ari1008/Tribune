@@ -371,7 +371,7 @@ final class CountdownRingView: UIView {
             layer.addSublayer(shape)
         }
         trackLayer.strokeColor = UIColor.white.withAlphaComponent(0.2).cgColor
-        progressLayer.strokeColor = UIColor.white.cgColor
+        progressLayer.strokeColor = AppColors.progress.cgColor
         progressLayer.lineCap = .round
         progressLayer.strokeEnd = 1
 
@@ -410,7 +410,7 @@ final class CountdownRingView: UIView {
         numberLabel.text = "\(remaining)"
         let color: UIColor = isPaused ? .gray : .white
         numberLabel.textColor = color
-        progressLayer.strokeColor = color.cgColor
+        progressLayer.strokeColor = (isPaused ? color : AppColors.progress).cgColor
 
         let progress: CGFloat = total > 0 ? CGFloat(remaining) / CGFloat(total) : 0
         guard progress != lastProgress else { return }

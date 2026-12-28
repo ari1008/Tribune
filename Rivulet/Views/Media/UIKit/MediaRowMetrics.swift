@@ -104,6 +104,13 @@ enum MediaRowMetrics {
     static let cwWidth = continueWatching.frame.width
     static let cwHeight = continueWatching.frame.height
 
+    /// A streaming service's square logo, eight across. The cell grows itself, so the frame is the artwork.
+    static let streamingFullCount = 8
+    static let streaming: Tile = {
+        let width = gridWidth(columns: streamingFullCount)
+        return Tile(art: CGSize(width: width, height: width), growth: .zero)
+    }()
+
     /// Year in Review banner: one card from margin to margin, 4:1.
     static let yearInReview: Tile = {
         let width = gridWidth(columns: 1)
@@ -154,12 +161,10 @@ enum MediaRowMetrics {
     /// Header baseline to a cast circle's top: the system focus effect grows the circle toward the title.
     static let headerBaselineToPerson: CGFloat = BelowFoldSectionHeader.castBaseline
 
-    static var headerFont: UIFont { .systemFont(ofSize: 31, weight: .semibold) }
+    static var headerFont: UIFont { .systemFont(ofSize: 31, weight: .bold) }
     /// Bold section titles (hub headers, playlist header).
     static let sectionTitleSize: CGFloat = 30
-    static var headerColor: UIColor { UIColor.white.withAlphaComponent(0.49) }
-    /// Detail page and Person headers read 0.55 in the Apple TV app; Home's read 0.49.
-    static var pageHeaderColor: UIColor { UIColor.white.withAlphaComponent(0.55) }
+    static var headerColor: UIColor { AppColors.text }
 
     /// Section insets (top, bottom) of a titled shelf row of `tile`s. The row's flow layout
     /// centres the frames in their focus padding, so half of it plus half the growth sits
@@ -174,7 +179,7 @@ enum MediaRowMetrics {
     static let posterCaptionHeight: CGFloat = 36
     /// Settings → Appearance → Titles Under Posters: every poster row and grid.
     static let posterTitlesKey = "showPosterTitles"
-    static let posterTitlesDefault = false
+    static let posterTitlesDefault = true
     static var showsPosterTitles: Bool {
         (UserDefaults.standard.object(forKey: posterTitlesKey) as? Bool) ?? posterTitlesDefault
     }

@@ -34,6 +34,9 @@ enum SettingsDescriptorStore {
         // Rows built per item at runtime carry the item's identity in their id,
         // so they cannot have their own entry. Fall back on the row KIND, which
         // is what the panel wants to explain anyway.
+        if id.hasPrefix("joined_") { return descriptors["joinedRow"] }
+        if id.hasPrefix("joinedMember_") { return descriptors["joinedMember"] }
+        if id.hasPrefix("joinWith_") { return descriptors["joinWith"] }
         if id.hasPrefix("homeRow_") { return descriptors["homeRowItem"] }
         if id.hasPrefix("embyServer_") { return descriptors["embyServerInfo"] }
         if id.hasPrefix("embyConnectServer_") { return descriptors["embyConnectServer"] }
@@ -560,6 +563,30 @@ enum SettingsDescriptorStore {
             icon: "plus",
             description: "Use a second \(embyName) server too. A title both have shows once."
         ),
+        "joinedLibraries": SettingDescriptor(
+            icon: "square.stack.3d.up.fill",
+            description: "Shows libraries of several servers as one, with each title once."
+        ),
+        "joinedRow": SettingDescriptor(
+            icon: "square.stack.3d.up.fill",
+            description: "Libraries with the same content and an equivalent name join by themselves. Open one to join it with another."
+        ),
+        "joinedMember": SettingDescriptor(
+            icon: "square.split.2x1",
+            description: "Shows this library on its own again. Nothing changes on your servers."
+        ),
+        "joinWith": SettingDescriptor(
+            icon: "plus.square.on.square",
+            description: "Shows this library in the same list. Nothing changes on your servers."
+        ),
+        "joinedName": SettingDescriptor(
+            icon: "character.cursor.ibeam",
+            description: "Leave it empty to use the name from your server."
+        ),
+        "joinedAutomatic": SettingDescriptor(
+            icon: "wand.and.stars",
+            description: "Lets the names of the libraries decide again."
+        ),
         "preferredServer": SettingDescriptor(
             icon: "play.square.stack",
             description: "When several servers have a title, play it from this one first."
@@ -1002,6 +1029,7 @@ enum SettingsDescriptorStore {
         case .embyConnect: return ("link", .systemGreen)
         case .iptv: return ("tv.and.mediabox", .systemBlue)
         case .libraries: return ("sidebar.squares.left", .systemPurple)
+        case .joinedLibraries, .joinedLibrary: return ("square.stack.3d.up.fill", .systemTeal)
         case .homeRows: return ("rectangle.grid.1x2", .systemTeal)
         case .cache: return ("internaldrive", .systemGray)
         case .appIconPicker: return ("app.badge", .systemPurple)

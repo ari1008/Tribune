@@ -2,7 +2,8 @@
 // Copyright (C) 2025-2026 Bain Gurley
 
 // The hero's four buttons: Play, Watchlist, Info, Next.
-// Unfocused: dark glass, faint stroke. Focused: solid white, 10 pt growth.
+// At rest: white Play, grey others. Focused: solid white, 10 pt growth, light around it; Play turns grey while another
+// button holds focus.
 // Pressed: -5% scale. Springs: focus (0.25, 0.8), press (0.15, 0.9).
 
 import UIKit
@@ -17,10 +18,10 @@ final class HeroButtonRowView: UIView {
     // MARK: - Buttons
 
     let playButton = HeroPillButton()
-    let watchlistButton = HeroCircleButton()
-    let infoButton = HeroCircleButton()
-    /// A bare chevron at rest, as the TV app draws it; the platter shows on focus only.
-    let nextButton = HeroCircleButton(restingPlatter: false)
+    let watchlistButton = HeroPillButton()
+    let infoButton = HeroPillButton()
+    /// A bare chevron at rest, as the TV app draws it; a white disc shows on focus only.
+    let nextButton = HeroCircleButton()
 
     private let stack = UIStackView()
 
@@ -52,10 +53,7 @@ final class HeroButtonRowView: UIView {
 
     var isOnWatchlist: Bool = false {
         didSet {
-            // Match the UIKit carousel/detail chrome: plus to add, filled
-            // bookmark when already on the watchlist.
-            let name = isOnWatchlist ? "bookmark.fill" : "plus"
-            watchlistButton.setImage(UIImage(systemName: name), for: .normal)
+            watchlistButton.iconImage = UIImage(systemName: isOnWatchlist ? "checkmark" : "plus")
             if primaryAction == .watchlist { renderPrimaryAction() }
         }
     }
@@ -81,8 +79,8 @@ final class HeroButtonRowView: UIView {
             playButton.accessibilityLabel = String(localized: "Play")
             watchlistButton.isHidden = false
         case .watchlist:
-            playButton.title = String(localized: "Watchlist")
-            playButton.iconImage = UIImage(systemName: isOnWatchlist ? "bookmark.fill" : "bookmark")
+            playButton.title = String(localized: "My List")
+            playButton.iconImage = UIImage(systemName: isOnWatchlist ? "checkmark" : "plus")
             playButton.accessibilityLabel = String(localized: "Toggle Watchlist")
             watchlistButton.isHidden = true
         }
@@ -104,14 +102,17 @@ final class HeroButtonRowView: UIView {
 
         playButton.title = String(localized: "Play")
         playButton.iconImage = UIImage(systemName: "play.fill")
-        watchlistButton.setImage(UIImage(systemName: "plus"), for: .normal)
-        // Measured from the TV app: Info bold, the chevron 15 x 26 at rest.
-        infoButton.setImage(UIImage(systemName: "info.circle"), for: .normal, pointSize: 30, weight: .bold)
+        watchlistButton.title = String(localized: "My List")
+        watchlistButton.iconImage = UIImage(systemName: "plus")
+        infoButton.title = String(localized: "Details")
+        infoButton.iconImage = UIImage(systemName: "info.circle")
+        playButton.isProminent = true
+        // Measured from the TV app: the chevron 15 x 26 at rest.
         nextButton.setImage(UIImage(systemName: "chevron.right"), for: .normal, pointSize: 35.5)
 
         playButton.accessibilityLabel = String(localized: "Play")
         watchlistButton.accessibilityLabel = String(localized: "Toggle Watchlist")
-        infoButton.accessibilityLabel = String(localized: "More info")
+        infoButton.accessibilityLabel = String(localized: "Details")
         nextButton.accessibilityLabel = String(localized: "Next featured item")
 
         playButton.addTarget(self, action: #selector(playTapped), for: .primaryActionTriggered)
@@ -213,7 +214,9 @@ final class HeroButtonRowView: UIView {
     override func didUpdateFocus(in context: UIFocusUpdateContext,
                                  with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
-        if let next = context.nextFocusedItem, next === playButton || next === nextButton,
+        let next = context.nextFocusedItem
+        playButton.isProminent = next === playButton || (next !== watchlistButton && next !== infoButton && next !== nextButton)
+        if let next, next === playButton || next === nextButton,
            next !== context.previouslyFocusedItem {
             let row: [UIControl] = [playButton, watchlistButton, infoButton, nextButton]
             let fromRow = row.contains { $0 === context.previouslyFocusedItem }
@@ -321,6 +324,7 @@ final class HeroPillButton: UIControl {
     /// ("Resume S1, E3") grows past.
     static let pillWidth: CGFloat = 220
     static let buttonHeight: CGFloat = 66
+    static let cornerRadius: CGFloat = 16
     static let sidePadding: CGFloat = 39
     static let iconGap: CGFloat = 14
     static let rowGap: CGFloat = 24
@@ -331,20 +335,6 @@ final class HeroPillButton: UIControl {
     static let focusScale: CGFloat = (pillWidth + 10) / pillWidth
     /// Circles grow 66 -> 76 on focus (measured on device, tvOS 27).
     static let circleFocusScale: CGFloat = 76.0 / 66.0
-    /// Resting edge for every hero button: 1 pt at 0.12 white on the circles (measured on device).
-    static let restingStroke = UIColor.white.withAlphaComponent(0.12)
-    /// Resting glass for every hero button: the clear (more see-through) glass with a dark
-    /// tint, so the buttons stay as dark as the regular glass while showing more of the art.
-    static func restingGlass() -> UIGlassEffect {
-        let glass = UIGlassEffect(style: .clear)
-        glass.tintColor = UIColor.black.withAlphaComponent(0.3)
-        return glass
-    }
-    /// The glass is faded to show less blur; a plain dark fill under it keeps the buttons dark.
-    static let restingGlassAlpha: CGFloat = 0.5
-    static let restingFill = UIColor.black.withAlphaComponent(0.3)
-    /// The focused Play fill reads 229 on Apple's, not pure white.
-    static let focusedFill = UIColor(white: 0.9, alpha: 1)
 
     var title: String = "" {
         didSet { titleLabel.text = title }
@@ -357,15 +347,14 @@ final class HeroPillButton: UIControl {
     }
 
     private let background = UIView()
-    /// Real Liquid Glass material, the second background under the solid
-    /// fill (it shows through when unfocused, fades out on focus).
-    private let materialBackground = UIVisualEffectView(effect: HeroPillButton.restingGlass())
-    private let strokeLayer = CAShapeLayer()
     private let contentStack = UIStackView()
     private let iconView = UIImageView()
     private let titleLabel = UILabel()
 
-    private let cornerRadius: CGFloat = 33  // height/2 (height=66)
+    /// The page's main button: white at rest too.
+    var isProminent = false {
+        didSet { if isProminent != oldValue { applyFocusVisuals(focused: isFocused) } }
+    }
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -373,32 +362,23 @@ final class HeroPillButton: UIControl {
         clipsToBounds = false
 
         background.translatesAutoresizingMaskIntoConstraints = false
-        background.layer.cornerRadius = cornerRadius
+        background.layer.cornerRadius = Self.cornerRadius
         background.layer.cornerCurve = .continuous
-        // Dark fill under faded glass, as on the circles.
-        background.backgroundColor = Self.restingFill
+        background.backgroundColor = AppColors.surface
         background.isUserInteractionEnabled = false
         addSubview(background)
+        // The light a focused button gives.
+        layer.shadowColor = UIColor.white.cgColor
+        layer.shadowRadius = 22
+        layer.shadowOffset = .zero
+        layer.shadowOpacity = 0
 
-        materialBackground.translatesAutoresizingMaskIntoConstraints = false
-        materialBackground.layer.cornerRadius = cornerRadius
-        materialBackground.layer.cornerCurve = .continuous
-        materialBackground.clipsToBounds = true
-        materialBackground.isUserInteractionEnabled = false
-        addSubview(materialBackground)
-        materialBackground.alpha = Self.restingGlassAlpha
-
-        strokeLayer.fillColor = UIColor.clear.cgColor
-        strokeLayer.strokeColor = Self.restingStroke.cgColor
-        strokeLayer.lineWidth = 0.5
-        layer.addSublayer(strokeLayer)
-
-        iconView.tintColor = .white
+        iconView.tintColor = AppColors.text
         iconView.contentMode = .scaleAspectFit
 
         titleLabel.text = title
         titleLabel.font = Self.titleFont
-        titleLabel.textColor = .white
+        titleLabel.textColor = AppColors.text
 
         contentStack.axis = .horizontal
         contentStack.spacing = Self.iconGap
@@ -423,11 +403,6 @@ final class HeroPillButton: UIControl {
             background.leadingAnchor.constraint(equalTo: leadingAnchor),
             background.trailingAnchor.constraint(equalTo: trailingAnchor),
 
-            materialBackground.topAnchor.constraint(equalTo: topAnchor),
-            materialBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
-            materialBackground.leadingAnchor.constraint(equalTo: leadingAnchor),
-            materialBackground.trailingAnchor.constraint(equalTo: trailingAnchor),
-
             contentStack.centerYAnchor.constraint(equalTo: centerYAnchor),
             contentStack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: Self.sidePadding),
             contentStack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -Self.sidePadding),
@@ -439,13 +414,6 @@ final class HeroPillButton: UIControl {
     }
 
     required init?(coder: NSCoder) { fatalError() }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        strokeLayer.path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25),
-                                        cornerRadius: cornerRadius).cgPath
-        strokeLayer.frame = bounds
-    }
 
     // MARK: - Focus
 
@@ -470,11 +438,11 @@ final class HeroPillButton: UIControl {
                        initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
             self.transform = focused
                 ? CGAffineTransform(scaleX: HeroPillButton.focusScale, y: HeroPillButton.focusScale) : .identity
-            self.background.backgroundColor = focused ? HeroPillButton.focusedFill : HeroPillButton.restingFill
-            self.materialBackground.alpha = focused ? 0 : HeroPillButton.restingGlassAlpha
-            self.strokeLayer.opacity = focused ? 0 : 1
-            self.titleLabel.textColor = focused ? .black : .white
-            self.iconView.tintColor = focused ? .black : .white
+            let isWhite = focused || self.isProminent
+            self.background.backgroundColor = isWhite ? AppColors.prominent : AppColors.surface
+            self.titleLabel.textColor = isWhite ? AppColors.onProminent : AppColors.text
+            self.iconView.tintColor = self.titleLabel.textColor
+            self.layer.shadowOpacity = focused ? 0.35 : 0
         }
     }
 
@@ -507,30 +475,22 @@ final class HeroPillButton: UIControl {
     }
 }
 
-// MARK: - Circle button (Watchlist / Info / Next)
+// MARK: - Chevron (Next)
 
-/// 66×66pt circular button with a single SF Symbol. Same focus visuals as
-/// `HeroPillButton` but no label.
+/// 66×66pt round button that is its symbol alone at rest. Same focus visuals as `HeroPillButton`.
 @MainActor
 final class HeroCircleButton: UIControl {
 
     private let background = UIView()
-    private let materialBackground = UIVisualEffectView(effect: HeroPillButton.restingGlass())
-    private let strokeLayer = CAShapeLayer()
     private let iconView = UIImageView()
     private lazy var iconWidth = iconView.widthAnchor.constraint(equalToConstant: 24)
     private lazy var iconHeight = iconView.heightAnchor.constraint(equalToConstant: 24)
 
     private let cornerRadius: CGFloat = 33
-    /// False draws only the symbol at rest (the hero's Next chevron).
-    private let restingPlatter: Bool
     /// Apple's bare chevron rests 12.5 pt left of the platter's centre; focus recentres it.
-    private var restingIconTransform: CGAffineTransform {
-        restingPlatter ? .identity : CGAffineTransform(translationX: -12.5, y: 0)
-    }
+    private let restingIconTransform = CGAffineTransform(translationX: -12.5, y: 0)
 
-    init(restingPlatter: Bool = true) {
-        self.restingPlatter = restingPlatter
+    init() {
         super.init(frame: .zero)
         translatesAutoresizingMaskIntoConstraints = false
         clipsToBounds = false
@@ -538,23 +498,9 @@ final class HeroCircleButton: UIControl {
         background.translatesAutoresizingMaskIntoConstraints = false
         background.layer.cornerRadius = cornerRadius
         background.layer.cornerCurve = .continuous
-        background.backgroundColor = restingPlatter ? HeroPillButton.restingFill : .clear
+        background.backgroundColor = .clear
         background.isUserInteractionEnabled = false
         addSubview(background)
-
-        materialBackground.translatesAutoresizingMaskIntoConstraints = false
-        materialBackground.layer.cornerRadius = cornerRadius
-        materialBackground.layer.cornerCurve = .continuous
-        materialBackground.clipsToBounds = true
-        materialBackground.isUserInteractionEnabled = false
-        addSubview(materialBackground)
-
-        strokeLayer.fillColor = UIColor.clear.cgColor
-        strokeLayer.strokeColor = HeroPillButton.restingStroke.cgColor
-        strokeLayer.lineWidth = 1
-        layer.addSublayer(strokeLayer)
-        materialBackground.alpha = restingPlatter ? HeroPillButton.restingGlassAlpha : 0
-        strokeLayer.opacity = restingPlatter ? 1 : 0
 
         iconView.tintColor = .white
         iconView.contentMode = .scaleAspectFit
@@ -570,10 +516,6 @@ final class HeroCircleButton: UIControl {
             background.bottomAnchor.constraint(equalTo: bottomAnchor),
             background.leadingAnchor.constraint(equalTo: leadingAnchor),
             background.trailingAnchor.constraint(equalTo: trailingAnchor),
-            materialBackground.topAnchor.constraint(equalTo: topAnchor),
-            materialBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
-            materialBackground.leadingAnchor.constraint(equalTo: leadingAnchor),
-            materialBackground.trailingAnchor.constraint(equalTo: trailingAnchor),
             iconView.centerXAnchor.constraint(equalTo: centerXAnchor),
             iconView.centerYAnchor.constraint(equalTo: centerYAnchor),
             iconWidth,
@@ -582,13 +524,6 @@ final class HeroCircleButton: UIControl {
     }
 
     required init?(coder: NSCoder) { fatalError() }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        strokeLayer.path = UIBezierPath(roundedRect: bounds.insetBy(dx: 0.25, dy: 0.25),
-                                        cornerRadius: cornerRadius).cgPath
-        strokeLayer.frame = bounds
-    }
 
     func setImage(_ image: UIImage?, for state: UIControl.State,
                   pointSize: CGFloat = 24, weight: UIImage.SymbolWeight = .semibold) {
@@ -620,9 +555,7 @@ final class HeroCircleButton: UIControl {
                        initialSpringVelocity: 0, options: [.allowUserInteraction, .beginFromCurrentState]) {
             let grow = HeroPillButton.circleFocusScale
             self.transform = focused ? CGAffineTransform(scaleX: grow, y: grow) : .identity
-            self.background.backgroundColor = focused ? .white : (self.restingPlatter ? HeroPillButton.restingFill : .clear)
-            self.materialBackground.alpha = focused || !self.restingPlatter ? 0 : HeroPillButton.restingGlassAlpha
-            self.strokeLayer.opacity = focused || !self.restingPlatter ? 0 : 1
+            self.background.backgroundColor = focused ? .white : .clear
             self.iconView.tintColor = focused ? .black : .white
             self.iconView.transform = focused ? .identity : self.restingIconTransform
         }

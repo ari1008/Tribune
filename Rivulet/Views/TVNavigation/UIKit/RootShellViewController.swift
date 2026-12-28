@@ -6,9 +6,9 @@
 //  Rivulet
 //
 //  The navigation shell: one content child per tab, the bar on top of the main
-//  pages, the sidebar, the left-edge focus catcher and the Menu policy. SwiftUI
-//  owns the selection: the shell reports intent through onTabChange and gets the
-//  result via applySelection.
+//  pages and the Menu policy. The sidebar and its left-edge focus catcher stand in
+//  where there is no bar. SwiftUI owns the selection: the shell reports intent
+//  through onTabChange and gets the result via applySelection.
 //
 
 import UIKit
@@ -69,10 +69,13 @@ final class RootShellViewController: UIViewController {
             updateChromeVisibility()
         }
     }
-    /// A counter: each bump reopens the sidebar on the profile row (the panel
-    /// closed with no switch, back to where Select was pressed).
+    /// A counter: each bump goes back to the account (the panel closed with no
+    /// switch, back to where Select was pressed).
     var profileRowRequest = 0 {
-        didSet { if profileRowRequest != oldValue, isViewLoaded { expandSidebar(aimAt: .account) } }
+        didSet {
+            guard profileRowRequest != oldValue, isViewLoaded else { return }
+            if hasBar { focusTopBar(onAccount: true) } else { expandSidebar(aimAt: .account) }
+        }
     }
 
     private(set) var currentTab: SidebarTab = .home
@@ -81,6 +84,15 @@ final class RootShellViewController: UIViewController {
     private let edgeCatcher = EdgeCatcherView()
     private let topBar = ShellTopBarView()
     private var topBarItems: [ShellTopBarItem] = []
+    private var sections: [ShellSidebarSection] = []
+    /// The bar leads everywhere, so the sidebar and its pill stay out.
+    private var hasBar: Bool { !topBarItems.isEmpty }
+    /// The last page with the bar: what Back opens from one without it.
+    private var lastMainTab: SidebarTab = .home
+    /// Read once by `preferredFocusEnvironments`.
+    private var aimsAtTopBar = false
+    /// Back on the bar opened Home: focus stays on the bar, so one more leaves the app.
+    private var staysInTopBar = false
     private let topEdgeGuide = UIFocusGuide()
     private var belowTop = false
     /// The edge catcher stays out of the focus system until the mounted content
@@ -173,19 +185,34 @@ final class RootShellViewController: UIViewController {
         view.addSubview(topBar)
         NSLayoutConstraint.activate([
             topBar.topAnchor.constraint(equalTo: view.topAnchor, constant: ShellTopBarView.Metrics.top),
-            topBar.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+            topBar.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: MediaRowMetrics.rowLeading),
+            topBar.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -MediaRowMetrics.rowTrailing),
         ])
         topBar.onSelect = { [weak self] item in
             guard let self else { return }
-            let isHere = ShellTopBarItem.Kind(self.currentTab) == item.kind
-            if item.kind == .library {
-                // The sidebar names every library, with the profile and the settings around them.
-                self.expandSidebar(aimAt: isHere ? nil : item.tab)
-            } else {
-                // Of several Live TV sources, the one on screen stays.
-                self.open(isHere && self.currentTab != .page(.channels) ? self.currentTab : item.tab)
+            // Of several Live TV sources, the one on screen stays.
+            let isHere = ShellTopBarItem.Kind(self.currentTab) == .liveTV && item.kind == .liveTV
+            self.open(isHere && self.currentTab != .page(.channels) ? self.currentTab : item.tab)
+        }
+        topBar.onAccount = { [weak self] in self?.showAccountMenu() }
+    }
+
+    /// What is about the viewer rather than what they watch.
+    private func showAccountMenu() {
+        let rows = sections.flatMap(\.items)
+        let actions = rows.compactMap { row -> TileMenuAction? in
+            let open = { [weak self] in self?.open(row.tab) ?? () }
+            return switch row.tab {
+            case .account: row.canSwitchProfile ? TileMenuAction(title: "Switch Profile", systemImage: "person.2", handler: open) : nil
+            case .nowPlaying: TileMenuAction(verbatim: row.title, systemImage: "music.note", handler: open)
+            case .watchTogether: TileMenuAction(title: "Watch Together", systemImage: "shareplay", handler: open)
+            case .settings: TileMenuAction(title: "Settings", systemImage: "gearshape", handler: open)
+            default: nil
             }
         }
+        let name = rows.first { $0.tab == .account }?.title
+        present(TileMenuPopupViewController(sections: [actions], sourceFrame: topBar.account.convert(topBar.account.bounds, to: nil),
+                                            header: name.map { TileMenuHeader(title: $0) }), animated: false)
     }
 
     // MARK: Selection (SwiftUI is the authority)
@@ -213,6 +240,8 @@ final class RootShellViewController: UIViewController {
         onTabChange?(tab)
         if sidebar.isExpanded {
             collapseSidebar()
+        } else if staysInTopBar {
+            focusTopBar()
         } else {
             // From the top bar: a page can only aim focus once it holds it.
             setNeedsFocusUpdate()
@@ -227,6 +256,7 @@ final class RootShellViewController: UIViewController {
         guard isViewLoaded else { currentTab = tab; return }
         sidebar.setSelectedTabExternal(tab)
         guard tab != currentTab else { return }
+        if ShellTopBarModel.shows(on: currentTab, items: topBarItems) { lastMainTab = currentTab }
         currentTab = tab
         // `mountContent` owns the focus hand-off into the new tab (it is the
         // only place that knows the content is fresh and not yet focusable).
@@ -236,7 +266,13 @@ final class RootShellViewController: UIViewController {
     /// Live sidebar content, pushed from SwiftUI on every relevant change.
     func updateSections(_ sections: [ShellSidebarSection]) {
         guard isViewLoaded else { pendingSections = sections; return }
+        guard sections != self.sections else { return }
+        self.sections = sections
         sidebar.setSections(sections)
+        if let account = sections.lazy.flatMap(\.items).first(where: { $0.tab == .account }) {
+            topBar.account.show(name: account.title, picture: account.avatarURL)
+        }
+        (contentVCs[.mySpace] as? MySpaceViewController)?.show(sections)
         let items = ShellTopBarModel.items(from: sections)
         guard items != topBarItems else { return }
         topBarItems = items
@@ -265,6 +301,10 @@ final class RootShellViewController: UIViewController {
         } else {
             next = makeContent(tab)
             contentVCs[tab] = next
+            if let mySpace = next as? MySpaceViewController {
+                mySpace.onOpen = { [weak self] in self?.open($0) }
+                mySpace.show(sections)
+            }
             addChild(next)
             next.didMove(toParent: self)
         }
@@ -292,7 +332,7 @@ final class RootShellViewController: UIViewController {
     }
 
     private func retryFocusIntoContent() {
-        guard !contentHasHadFocus, !sidebar.isExpanded else { return }
+        guard !contentHasHadFocus, !sidebar.isExpanded, !staysInTopBar else { return }
         guard contentFocusRetries > 0 else {
             contentFocusGaveUp = true
             updateChromeVisibility()
@@ -309,10 +349,19 @@ final class RootShellViewController: UIViewController {
         }
     }
 
-    // MARK: Sidebar chrome
+    // MARK: Top bar and sidebar
+
+    private func focusTopBar(onAccount: Bool = false) {
+        aimsAtTopBar = true
+        if onAccount { topBar.aimAtAccount(true) }
+        setNeedsFocusUpdate()
+        updateFocusIfNeeded()
+        aimsAtTopBar = false
+        if onAccount { topBar.aimAtAccount(false) }
+    }
 
     private func expandSidebar(aimAt tab: SidebarTab? = nil) {
-        guard !sidebar.isExpanded, !interactionBlocked else { return }
+        guard !hasBar, !sidebar.isExpanded, !interactionBlocked else { return }
         sidebarExitGesture = nil
         // A tab change may follow: have Home's Continue Watching current before it shows.
         Task { await PlexDataStore.shared.refreshContinueWatchingIfStale() }
@@ -336,19 +385,20 @@ final class RootShellViewController: UIViewController {
     private func updateChromeVisibility() {
         guard isViewLoaded else { return }
         if interactionBlocked, sidebar.isExpanded { collapseSidebar() }
-        let hasTopBar = ShellTopBarModel.shows(on: currentTab, items: topBarItems)
+        if hasBar, sidebar.isExpanded { sidebar.setExpanded(false, animated: false) }
+        let showsBar = ShellTopBarModel.shows(on: currentTab, items: topBarItems)
         let hidesChrome = belowTop || pillSuppressed || interactionBlocked
         // The profile panel hangs under the pill, so the pill shows on every page.
-        sidebar.setPillHidden(!profilePanelOpen && (hidesChrome || hasTopBar))
+        sidebar.setPillHidden(hasBar || (!profilePanelOpen && hidesChrome))
         topBar.show(topBarItems, selected: ShellTopBarItem.Kind(currentTab))
-        setTopBarHidden(!hasTopBar || hidesChrome || profilePanelOpen || sidebar.isExpanded)
+        setTopBarHidden(!showsBar || hidesChrome)
         // The collapsed sidebar is a full-screen overlay above all content, and
         // `UIFocusDebugger` names it as the occluder of every item beneath it.
         sidebar.view.isUserInteractionEnabled = sidebar.isExpanded
-        edgeCatcher.isHidden = interactionBlocked || !(contentHasHadFocus || contentFocusGaveUp)
-        topEdgeGuide.isEnabled = !edgeCatcher.isHidden && !sidebar.isExpanded && !belowTop
-            && !pillSuppressed && !profilePanelOpen
-        topEdgeGuide.preferredFocusEnvironments = [topBar.isUserInteractionEnabled ? topBar : edgeCatcher]
+        let isArmed = !interactionBlocked && (contentHasHadFocus || contentFocusGaveUp)
+        edgeCatcher.isHidden = hasBar || !isArmed
+        topEdgeGuide.isEnabled = isArmed && !sidebar.isExpanded && !hidesChrome && !profilePanelOpen && (showsBar || !hasBar)
+        topEdgeGuide.preferredFocusEnvironments = [showsBar ? topBar : edgeCatcher]
     }
 
     private func setTopBarHidden(_ hidden: Bool) {
@@ -367,7 +417,7 @@ final class RootShellViewController: UIViewController {
     /// The mounted page finished loading and now has something focusable.
     /// Re-arms the focus drive, whose ~1s budget does not cover a network load.
     @objc private func handleContentBecameFocusable() {
-        guard !contentHasHadFocus else { return }
+        guard !contentHasHadFocus, !staysInTopBar else { return }
         contentFocusGaveUp = false
         updateChromeVisibility()
         driveFocusIntoContent()
@@ -387,7 +437,11 @@ final class RootShellViewController: UIViewController {
 
     override var preferredFocusEnvironments: [UIFocusEnvironment] {
         if sidebar.isExpanded { return [sidebar.focusTarget] }
-        if let content = contentVCs[currentTab] { return [content] }
+        if aimsAtTopBar { return [topBar] }
+        if let content = contentVCs[currentTab] {
+            // A page with nothing to focus yet, or at all: the bar still leads away.
+            return contentFocusGaveUp && topBar.isUserInteractionEnabled ? [content, topBar] : [content]
+        }
         return super.preferredFocusEnvironments
     }
 
@@ -456,6 +510,7 @@ final class RootShellViewController: UIViewController {
                                  with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
         guard let next = context.nextFocusedItem else { return }
+        if !isInTopBar(next) { staysInTopBar = false }
         if let nextView = next as? UIView, nextView === edgeCatcher {
             if isInsideContent(context.previouslyFocusedItem) || isInTopBar(context.previouslyFocusedItem) {
                 expandSidebar()
@@ -493,7 +548,7 @@ extension RootShellViewController: MenuBackHandling {
         // Focus must be inside the shell's own views: `isKeyWindow` stays true
         // under a modal, and claiming Menu there kills it in the modal.
         // See CLAUDE.md, Remote Input. Nothing focused and nothing presented is
-        // a page still loading, where Menu opens the sidebar instead of quitting.
+        // a page still loading, where Menu goes to the bar instead of quitting.
         let focused = UIFocusSystem.focusSystem(for: view)?.focusedItem
         let loadingPage = focused == nil && view.window?.rootViewController?.presentedViewController == nil
         guard isInsideShell(focused) || loadingPage else { return false }
@@ -510,7 +565,29 @@ extension RootShellViewController: MenuBackHandling {
             return true
         }
         guard !interactionBlocked else { return false }
-        expandSidebar()
+        guard hasBar else {
+            expandSidebar()
+            return true
+        }
+        return goBack(fromTopBar: isInTopBar(focused))
+    }
+
+    /// One level up: from a page to the one it was opened from, or to the bar; from the bar to Home; from there out of the app.
+    private func goBack(fromTopBar: Bool) -> Bool {
+        if fromTopBar {
+            guard let home = topBarItems.first, ShellTopBarItem.Kind(currentTab) != home.kind else { return false }
+            staysInTopBar = true
+            open(home.tab)
+        } else if let parent = ShellTopBarModel.parent(of: currentTab, lastMainTab: lastMainTab, items: topBarItems) {
+            open(parent)
+        } else if pillSuppressed, let home = topBarItems.first {
+            // This page has something of its own in the bar's place.
+            open(home.tab)
+        } else {
+            belowTop = false
+            updateChromeVisibility()
+            focusTopBar()
+        }
         return true
     }
 }

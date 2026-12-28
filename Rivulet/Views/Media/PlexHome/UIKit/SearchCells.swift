@@ -156,11 +156,11 @@ final class SearchRecentsCell: UICollectionViewCell {
         cardScroll.layoutIfNeeded()
     }
 
-    /// One Recently Searched card: poster, title, "Movie · 1977". `.glass` focus, since a white
+    /// One Recently Searched card: poster, title, "Movie · 1977". `.panel` focus, since a white
     /// inversion under a colour poster reads as a bug. Returns the poster view to fill async.
     private static func makeCard(for item: MediaItem) -> (FocusableActionButton, UIImageView) {
         let button = FocusableActionButton()
-        button.focusStyle = .glass
+        button.focusStyle = .panel
         button.translatesAutoresizingMaskIntoConstraints = false
         button.layer.cornerRadius = Metrics.cardRadius
 
