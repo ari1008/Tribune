@@ -394,13 +394,15 @@ sidebar.
   stays the tab authority. The shell reports intent through `onTabChange`, and
   `TVSidebarView`'s selection binding pushes the result back. The rows come from
   `ShellSidebarModel.sections`, which is pure and unit-tested.
-- **The top bar holds the main places** (`ShellTopBarView`: Home, Live TV, Sport, Discover, My Space, Search, with the
+- **The top bar holds the main places** (`ShellTopBarView`: Home, Live TV, Sport, Discover, My Space, Tonight, Search, with the
   account on its right), named as on iPad (`ShellTopBarModel`, pure and unit-tested). Up from the top of a page lands on
   it through `topEdgeGuide`. Menu goes one level up: from a page to its chips, to the bar, to Home, then out. No place of the
   bar opens the sidebar. Pages start under `ShellPillMetrics.contentClearance`, which clears the bar and the pill.
 - **My Space** (`MySpaceViewController`) has one chip for each part (`MySpaceSection`, shared with iOS), each a page of its
   own under the chips. Films and Series are `AllTitlesViewController`, over the shared `MergedTitlesModel`; `AllTitles` is the
   one place of the tvOS app that asks for these lists. Libraries lists the joined ones first, then each server's.
+- **Tonight** (`TonightViewController`) chooses nothing itself: matches come from `TonightMatches`, episodes and movies from
+  `TonightPlan` over Home's own rows, the same as on iPhone and iPad.
 - **The profile row is not a tab.** Selecting `.account` never becomes
   `selectedTab`: with more than one profile it presents `ProfileSwitcherPopup`
   (the profile panel), and while that is up the collapsed pill names the user.
