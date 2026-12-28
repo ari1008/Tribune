@@ -528,7 +528,7 @@ struct IOSPlexShelfHeader: View {
 /// their width from the row's container.
 struct IOSShelfGeometry {
     enum Kind {
-        case poster, landscape, person
+        case poster, landscape, person, square
 
         /// Smallest tile before the row drops to the next smaller odd count.
         func minimumTile(wide: Bool) -> CGFloat {
@@ -536,6 +536,7 @@ struct IOSShelfGeometry {
             case .poster: wide ? 140 : 105
             case .landscape: wide ? 210 : 280
             case .person: wide ? 96 : 84
+            case .square: wide ? 120 : 96
             }
         }
 
