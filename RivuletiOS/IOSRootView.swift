@@ -301,6 +301,11 @@ struct IOSRootView: View {
             dropMissingLibrarySelection()
             restoreLibrary()
         }
+        .onChange(of: browse.joinedLibraries.map(\.id)) {
+            guard !browse.libraries.isEmpty, !browse.isLoadingOtherServers else { return }
+            dropOrphanedLibraryTab()
+            dropMissingLibrarySelection()
+        }
         .onChange(of: browse.photoLibraries) {
             dropMissingLibrarySelection()
             restoreLibrary()
@@ -381,6 +386,13 @@ struct IOSRootView: View {
             .defaultVisibility(.hidden, for: .tabBar)
             .customizationID("iptv")
         }
+        ForEach(showsSidebarLibraries ? browse.joinedLibraries : []) { group in
+            Tab(group.title, systemImage: group.libraries[0].iosIcon, value: joinedTab(group.id)) {
+                sidebarStack(joinedTab(group.id)) { IOSJoinedLibraryView(id: group.id, showsAccount: true) }
+            }
+            .defaultVisibility(.hidden, for: .tabBar)
+            .customizationID(joinedTab(group.id))
+        }
         // Not by `id`: that is the server's own section number, so two servers collide and UIKit's sidebar throws.
         ForEach(showsSidebarLibraries ? videoLibraries : [], id: \.self) { library in
             Tab(browse.labels.title(library.title, providerID: library.providerID), systemImage: library.iosIcon,
@@ -445,6 +457,11 @@ struct IOSRootView: View {
         switch librarySelection {
         case .library(let library) where !browse.shownLibraries.contains(library),
              .music(let library) where !musicLibraries.contains(library):
+            librarySelection = nil
+            libraryPath = NavigationPath()
+        case .library(let library) where browse.joinedLibraries.contains { $0.libraries.contains(library) }:
+            librarySelection = librarySelection(forTab: libraryTab(library))
+        case .joined(let id) where !browse.libraries.isEmpty && !browse.isLoadingOtherServers && !browse.joinedLibraries.contains { $0.id == id }:
             librarySelection = nil
             libraryPath = NavigationPath()
         case .requests where !RequestLinks.isRequestingOffered, .iptv where !showsIPTV && !iptv.isReading:
@@ -524,6 +541,10 @@ struct IOSRootView: View {
         guard Self.isSidebarTab(selectedTab), !sidebarTabs.contains(selectedTab) else { return }
         // At launch the catalog can come back after the servers.
         if selectedTab == "iptv", iptv.isReading { return }
+        if let tab = librarySelection(forTab: selectedTab).map(tab(for:)), sidebarTabs.contains(tab) {
+            selectedTab = tab
+            return
+        }
         selectedTab = "library"
     }
 
@@ -578,6 +599,7 @@ struct IOSRootView: View {
         case .requests: "requests"
         case .iptv: "iptv"
         case .library(let library), .music(let library): libraryTab(library)
+        case .joined(let id): joinedTab(id)
         case .playlists(let providerID): playlistsTab(providerID)
         }
     }
@@ -590,6 +612,10 @@ struct IOSRootView: View {
         if tab == "collections", showsCollections { return .collections }
         if tab == "requests", RequestLinks.isRequestingOffered { return .requests }
         if tab == "iptv", showsIPTV { return .iptv }
+        // A library that joined others since is found in their list.
+        if let group = browse.joinedLibraries.first(where: { joinedTab($0.id) == tab || $0.libraries.contains { libraryTab($0) == tab } }) {
+            return .joined(group.id)
+        }
         if let library = videoLibraries.first(where: { libraryTab($0) == tab }) { return .library(library) }
         if let library = musicLibraries.first(where: { libraryTab($0) == tab }) { return .music(library) }
         if let id = playlistServers.first(where: { playlistsTab($0) == tab }) { return .playlists(providerID: id) }
@@ -599,7 +625,7 @@ struct IOSRootView: View {
     /// Every sidebar library tab while they show, libraries first.
     private var sidebarTabs: [String] {
         guard showsSidebarLibraries else { return [] }
-        return videoLibraries.map(libraryTab) + musicLibraries.map(libraryTab) + playlistServers.map(playlistsTab) + ["space", "downloads"]
+        return browse.joinedLibraries.map { joinedTab($0.id) } + videoLibraries.map(libraryTab) + musicLibraries.map(libraryTab) + playlistServers.map(playlistsTab) + ["space", "downloads"]
             + (showsFavorites ? ["favorites"] : []) + (showsWatchlist ? ["watchlist"] : [])
             + (showsCollections ? ["collections"] : [])
             + (RequestLinks.isRequestingOffered ? ["requests"] : [])
@@ -630,12 +656,13 @@ struct IOSRootView: View {
         return browse.providerOrder.filter { browse.playlists[$0] != nil }
     }
 
-    /// Movie, TV and photo libraries (music is `music`). Each server's together, the selected first.
+    /// Movie, TV and photo libraries (music is `music`), less those shown as one with others. Each server's together, the selected first.
     private var videoLibraries: [MediaLibrary] {
-        browse.shownLibraries.sidebarOrder(servers: browse.providerOrder)
+        browse.libraryGroups.filter { !$0.isJoined }.flatMap(\.libraries).sidebarOrder(servers: browse.providerOrder)
     }
 
     private func libraryTab(_ library: MediaLibrary) -> String { IOSSecondTab.id(library) }
+    private func joinedTab(_ id: LibraryGroup.ID) -> String { "library:joined|\(id)" }
     private func playlistsTab(_ providerID: String) -> String { "playlists:\(providerID)" }
 
     /// Once per build, at launch and only when signed in, so it never stacks on the sign-in sheet.

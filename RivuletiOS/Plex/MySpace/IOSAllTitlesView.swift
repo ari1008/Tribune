@@ -112,7 +112,7 @@ private struct IOSAllTitlesList: View {
 }
 
 /// A control without a shape of its own, still a finger high.
-private struct IOSQuietLabelStyle: LabelStyle {
+struct IOSQuietLabelStyle: LabelStyle {
     var isNamed = true
 
     func makeBody(configuration: Configuration) -> some View {
