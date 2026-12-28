@@ -1700,6 +1700,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         // Seed the media fingerprint (codec / DV profile / audio / resume offset)
         // so EVERY playback error from here on is self-describing. Without this,
         // "playback failed" can't be told apart from "playback fails on DV P7".
+        StallLog.shared.beginPlay()
         diagnostics.setMedia(
             metadata,
             route: plan.primary.description,
@@ -1762,6 +1763,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         streamURL = url
         streamHeaders = playback.stream.headers
         AppHangContext.setPlaybackRoute(plan.primary.description)
+        StallLog.shared.beginPlay()
         diagnostics.setMedia(metadata, route: plan.primary.description, startOffset: startOffset, isRelay: false,
                              quality: quality.choice.rawValue, location: quality.isHome ? "home" : "away")
         diagnostics.step("route_selected", detail: plan.description)
@@ -1845,6 +1847,23 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             audio: Self.isAudioDirectStreamCapable(metadata) ? .directStream : .transcode,
             subtitles: .directPlay
         )
+    }
+
+    /// What plays, for the "Why Is It Stuttering?" test. The system's own player shares no numbers.
+    var stutterSubject: StutterSubject {
+        let sample: @MainActor () -> StutterSubject.Sample = { [weak self] in
+            StutterSubject.Sample(self?.aetherPlayer?.advancedStats(), isWaiting: self?.lacksPicture == true)
+        }
+        if case .provider(let playback) = source { return .title(playback, plan: activeStreamPlan, sample: sample) }
+        return .plexTitle(on: serverURL, metadata: metadata, plan: activeStreamPlan, session: plexSessionId, sample: sample)
+    }
+
+    /// Waiting for data, or never started: both leave the person before a still or black screen.
+    private var lacksPicture: Bool {
+        switch playbackState {
+        case .playing, .paused, .ended: isBuffering
+        case .idle, .loading, .ready, .buffering, .failed: true
+        }
     }
 
     /// Check if the current audio output is AirPlay.
@@ -2068,6 +2087,11 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         #endif
         recordStallTransition(from: playbackState, to: state)
         trackQualityStall(from: playbackState, to: state)
+        switch state {
+        case .playing: StallLog.shared.note(waiting: false)
+        case .buffering where !stallTracker.isExcused(at: Date()): StallLog.shared.note(waiting: true)
+        default: break
+        }
         playbackState = state
         isBuffering = state == .buffering
         switch state {

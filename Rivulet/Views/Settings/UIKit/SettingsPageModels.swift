@@ -1799,6 +1799,9 @@ enum SettingsContent {
             SettingsRowItem(id: "inputTest", title: "Run Input Test", kind: .action(destructive: false, handler: { vc in
                 vc.present(InputTestViewController(), animated: true)
             })),
+            SettingsRowItem(id: "stutterTest", title: "Why Is It Stuttering?", kind: .action(destructive: false, handler: { vc in
+                vc.present(StutterTestViewController { nil }, animated: true)
+            })),
             SettingsRowItem(id: "sendDiagnostics", title: "Send Diagnostics", kind: .action(destructive: false, handler: { vc in
                 guard !DiagnosticsReport.isSending else { return }
                 let page = vc as? SettingsPageViewController

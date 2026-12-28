@@ -393,6 +393,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private func startPlayback() {
         loadingSpinner.startAnimating()
         isUserPaused = false
+        StallLog.shared.beginPlay()
 
         // Sticky per-channel subtitle delay (OSD stepper). Re-read per channel:
         // the key is derived from the channel id.
@@ -2115,8 +2116,17 @@ final class LiveTVAetherPlayerViewController: UIViewController {
         source.append(.init(label: String(localized: "Route"), value: route))
         let stats: (() -> AetherAdvancedStats?)? = aetherPlayer.map { player in { player.advancedStats() } }
         let pane = PlayerDetailsPaneView(
-            media: [.init(title: String(localized: "SOURCE"), rows: source)], statsProvider: stats)
+            media: [.init(title: String(localized: "SOURCE"), rows: source)], statsProvider: stats,
+            onStutterTest: { [weak self] in
+                self?.present(StutterTestViewController { self?.stutterSubject }, animated: true)
+            })
         presentPane(content: pane, pill: railView.detailsButton)
+    }
+
+    private var stutterSubject: StutterSubject {
+        .channel(channel) { [weak self] in
+            StutterSubject.Sample(self?.aetherPlayer?.advancedStats(), isWaiting: self?.streamHealth == .waiting)
+        }
     }
 
     private static let timeFormatter: DateFormatter = {
@@ -2533,7 +2543,12 @@ final class LiveTVAetherPlayerViewController: UIViewController {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(1))
                 guard let self, !Task.isCancelled else { return }
-                switch watch.sample(self.streamHealth, position: self.aetherPlayer?.currentTime, at: ProcessInfo.processInfo.systemUptime) {
+                let health = self.streamHealth
+                // A seek waits too, and says nothing of the stream.
+                if health == .playing || (health == .waiting && !self.windowSeeker.isLanding) {
+                    StallLog.shared.note(waiting: health == .waiting)
+                }
+                switch watch.sample(health, position: self.aetherPlayer?.currentTime, at: ProcessInfo.processInfo.systemUptime) {
                 case .steady: self.failover.reset()
                 case .stopped: if await self.moveToCopy(after: .stopped) { return }
                 case .tooSlow: if await self.moveToCopy(after: .tooSlow) { return }
