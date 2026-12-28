@@ -24,6 +24,7 @@ struct IOSLiveTVView: View {
                 switch route {
                 case .guide: IOSLiveGuidePage(model: model)
                 case .recordings: IOSLiveRecordingsView()
+                case .replay: IOSReplayPage()
                 }
             }
             .sportDestinations()

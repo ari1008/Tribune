@@ -19876,6 +19876,26 @@
         }
       }
     },
+    "Last %lld days" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld derniers jours"
+          }
+        }
+      }
+    },
+    "Last 24 hours" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dernières 24 heures"
+          }
+        }
+      }
+    },
     "Last Seen" : {
       "localizations" : {
         "fr" : {
@@ -23416,6 +23436,16 @@
         }
       }
     },
+    "No Replay" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de replay"
+          }
+        }
+      }
+    },
     "No Results for “%@”" : {
       "localizations" : {
         "fr" : {
@@ -23624,6 +23654,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Aucun trouvé"
+          }
+        }
+      }
+    },
+    "None of your channels keeps its past programs." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucune de vos chaînes ne garde ses programmes passés."
           }
         }
       }
@@ -30288,6 +30328,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "重複錄影"
+          }
+        }
+      }
+    },
+    "Replay" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Replay"
           }
         }
       }
@@ -43777,6 +43827,16 @@
         }
       }
     },
+    "Yesterday" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hier"
+          }
+        }
+      }
+    },
     "You can sign back in at any time." : {
       "localizations" : {
         "de" : {
@@ -44831,6 +44891,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Votre connexion pour les demandes a expiré. Reconnectez-vous dans Compte."
+          }
+        }
+      }
+    },
+    "Your source does not say what this channel showed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre source ne dit pas ce que cette chaîne a diffusé."
           }
         }
       }

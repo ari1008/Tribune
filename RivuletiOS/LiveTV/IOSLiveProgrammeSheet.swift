@@ -98,19 +98,25 @@ struct IOSLiveProgrammeSheet: View {
     @ViewBuilder
     private var actions: some View {
         let airing = program?.isCurrentlyAiring ?? true
+        let replay = onWatch == nil ? nil : program.flatMap { ChannelReplay(program: $0, on: channel) }
         VStack(spacing: 10) {
+            // Once it is over, seeing it again is what the sheet was opened for.
+            if let replay, !airing {
+                Button { play(replay) } label: { Label("Watch Again", systemImage: ReplayMark.symbol).frame(maxWidth: .infinity) }
+                    .buttonStyle(.appProminent)
+            }
             if let onWatch {
-                Button {
+                let watch = Button {
                     onWatch(channel)
                     dismiss()
                 } label: {
                     Label(airing ? "Watch" : "Watch \(channel.name) Live", systemImage: "play.fill")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.appProminent)
+                if replay != nil, !airing { watch.buttonStyle(.appRaised) } else { watch.buttonStyle(.appProminent) }
             }
-            if onWatch != nil, let replay = program.flatMap({ ChannelReplay(program: $0, on: channel) }) {
-                Button { dismiss(); playback.playReplay(replay) } label: {
+            if let replay, airing {
+                Button { play(replay) } label: {
                     Label("Watch from the Start", systemImage: "backward.end.fill").frame(maxWidth: .infinity)
                 }
                 .buttonStyle(.appRaised)
@@ -129,6 +135,11 @@ struct IOSLiveProgrammeSheet: View {
                 }
             }
         }
+    }
+
+    private func play(_ replay: ChannelReplay) {
+        dismiss()
+        playback.playReplay(replay)
     }
 
     private func recordHere() { recordingDraft = IOSRecordingDraft(channel: channel, program: program) }

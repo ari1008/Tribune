@@ -8,6 +8,7 @@ import UIKit
 enum IOSLiveRoute: Hashable {
     case guide
     case recordings
+    case replay
 }
 
 // MARK: - Playing

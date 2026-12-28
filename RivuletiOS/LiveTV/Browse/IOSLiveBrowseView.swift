@@ -122,11 +122,13 @@ struct IOSLiveBrowseView: View {
     // MARK: Chips and menu
 
     private var chips: some View {
-        let shortcuts = LiveTVShortcuts.all(countries: model.lineup?.countries ?? [], lists: lists.lists, current: model.scope)
+        let shortcuts = LiveTVShortcuts.all(countries: model.lineup?.countries ?? [], lists: lists.lists, current: model.scope,
+                                            hasReplay: model.catalog.hasReplay)
         return IOSChipBar(values: shortcuts, selection: .page(model.scope), title: title) { shortcut in
             switch shortcut {
             case .page(let scope): model.scope = scope
             case .sport: openSport()
+            case .replay: path.append(IOSLiveRoute.replay)
             }
         }
     }
@@ -135,6 +137,7 @@ struct IOSLiveBrowseView: View {
         switch shortcut {
         case .page(let scope): scope.title(lineup: model.lineup)
         case .sport: String(localized: "Sport")
+        case .replay: String(localized: "Replay")
         }
     }
 
