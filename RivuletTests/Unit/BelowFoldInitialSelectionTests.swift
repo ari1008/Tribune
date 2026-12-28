@@ -123,9 +123,22 @@ struct BelowFoldInitialSelectionTests {
         #expect(retries == (missesEarlyFocus ? 1 : 0))
         #expect(focusedDuringSlide == (animated && !missesEarlyFocus))
         #expect(collection.focusedEpisodeIndexPath == target)
-        #expect(abs(rail.contentOffset.x - initialX) < 1)
-        try await waitUntil { rail.isScrollEnabled }
         #expect(collection.isScrollEnabled)
+        try await expectStill(rail, at: initialX)
+        // Focus leaves the episode: the rail follows it again.
+        view.isUserInteractionEnabled = false
+        host.setNeedsFocusUpdate()
+        host.updateFocusIfNeeded()
+        try await waitUntil { focus.focusedItem === anchor }
+        #expect(rail.isScrollEnabled)
+    }
+
+    /// UIKit's own landing takes half a second to slide the rail away, and starts as soon as the rail can scroll.
+    private func expectStill(_ rail: UIScrollView, at x: CGFloat, sourceLocation: SourceLocation = #_sourceLocation) async throws {
+        for _ in 0..<15 {
+            #expect(abs(rail.contentOffset.x - x) < 1, sourceLocation: sourceLocation)
+            try await Task.sleep(for: .milliseconds(40))
+        }
     }
 
     @Test(arguments: [false, true])
@@ -209,8 +222,7 @@ struct BelowFoldInitialSelectionTests {
         let initialX = try #require(alignedOffset)
         let cell = try #require(collection.cellForItem(at: target))
         let rail = try #require(enclosingScroller(of: cell, in: collection))
-        try await waitUntil { rail.isScrollEnabled }
-        #expect(abs(rail.contentOffset.x - initialX) < 1)
+        try await expectStill(rail, at: initialX)
     }
 
     @Test(arguments: ["s3e4", "s3e3"])
