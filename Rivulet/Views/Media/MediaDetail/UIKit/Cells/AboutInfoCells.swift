@@ -53,7 +53,7 @@ final class AboutCollectionCell: UICollectionViewCell {
 
         header.text = String(localized: "About")
         header.font = MediaRowMetrics.headerFont
-        header.textColor = MediaRowMetrics.pageHeaderColor
+        header.textColor = MediaRowMetrics.headerColor
         header.translatesAutoresizingMaskIntoConstraints = false
         contentView.addSubview(header)
 

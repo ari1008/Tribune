@@ -403,9 +403,9 @@ struct DetailMotionTests {
     @Test func seasonSelectorDisappearsBeforeItsReturnTravelEnds() throws {
         let view = ExpandedDetailContainerView(frame: CGRect(x: 0, y: 0, width: 1920, height: 1080))
         view.layoutIfNeeded()
-        view.setSeasonPills(["Season 1", "Season 2"], seasonRefIDs: ["s1", "s2"], selectedIndex: 0)
-        let pill = try #require(view.seasonPillsFocusEnvironment as? SeasonPillView)
-        let header = try #require(pill.superview?.superview?.superview)
+        view.setSeasons(["Season 1", "Season 2"], seasonRefIDs: ["s1", "s2"], selectedIndex: 0)
+        let menu = try #require(view.seasonMenuFocusEnvironment as? MenuCapsuleButton)
+        let header = try #require(menu.superview)
         try #require(header.superview === view)
         let distance = view.belowFoldCollection.detailsRestOff
         try #require(distance > 0)

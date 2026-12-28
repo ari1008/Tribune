@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-//  A season's own page: its poster blurred behind and large on the right, its episodes in a vertical list of the show page's episode cards laid side by side. Plays through the item's
+//  A season's own page: its poster large on the right, its episodes in a vertical list of the show page's episode cards laid side by side. Plays through the item's
 //  provider, so every entry point opens the same page. Menu returns.
 
 import Combine
@@ -18,7 +18,6 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
     private var ageRating: String?
     private var provider: MediaProvider? { MediaProviderRegistry.shared.provider(for: season.ref.providerID) }
 
-    private let background = UIImageView()
     private let themeVideo = ThemeVideoBackdropView()
     private let poster = UIImageView()
     private var collectionView: FocusScrollControlledCollectionView!
@@ -77,10 +76,10 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
         super.viewDidLoad()
         view.backgroundColor = .black
 
-        background.contentMode = .scaleAspectFill
-        background.clipsToBounds = true
-        let blur = UIVisualEffectView(effect: UIBlurEffect(style: .dark))
-        for layer in [background, themeVideo, blur] as [UIView] {
+        // The page is black; the video under it is there for its music.
+        let cover = UIView()
+        cover.backgroundColor = AppColors.background
+        for layer in [themeVideo, cover] as [UIView] {
             layer.frame = view.bounds
             layer.autoresizingMask = [.flexibleWidth, .flexibleHeight]
             view.addSubview(layer)
@@ -238,28 +237,29 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
         metaRow.spacing = 12
         header.addArrangedSubview(metaRow)
 
-        style(overviewLabel, size: 23, weight: .medium, alpha: 0.9)
+        style(overviewLabel, size: 27, weight: .regular, alpha: 0.9)
         overviewLabel.numberOfLines = 3
         overviewLabel.widthAnchor.constraint(lessThanOrEqualToConstant: 860).isActive = true
         header.addArrangedSubview(overviewLabel)
         applyText()
 
-        let (pill, title, _) = FocusableActionButton.pill(title: String(localized: "Play"), systemImage: "play.fill")
+        let (pill, title, _, _) = FocusableActionButton.pill(title: String(localized: "Play"), systemImage: "play.fill")
         pill.onPrimaryAction = { [weak self] in
             guard let self else { return }
             self.play(EpisodePicker.firstUnplayed(in: self.episodes) ?? self.season, fromBeginning: false)
         }
         playButton = pill
         playTitleLabel = title
-        let watched = FocusableActionButton.circle(systemImage: watchedGlyph)
+        let watched = FocusableActionButton.action(String(localized: "Watched"), systemImage: "checkmark")
         watched.onPrimaryAction = { [weak self] in self?.toggleWatched() }
         watchedButton = watched
-        let info = FocusableActionButton.circle(systemImage: "text.page")
+        let info = FocusableActionButton.action(String(localized: "Details"), systemImage: "info.circle")
         info.onPrimaryAction = { [weak self] in self?.presentInfoPopup() }
         let actions = UIStackView(arrangedSubviews: [pill, watched, info])
         actions.axis = .horizontal
         actions.spacing = HeroPillButton.rowGap
         actions.alignment = .center
+        watched.setWatched(isWatched)
         header.setCustomSpacing(32, after: overviewLabel)
         header.addArrangedSubview(actions)
     }
@@ -416,19 +416,19 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
         overviewLabel.isHidden = (season.overview ?? "").isEmpty
         playTitleLabel?.text = EpisodePicker.firstUnplayed(in: episodes)
             .map { EpisodePicker.playTitle(for: $0, on: .season) } ?? String(localized: "Play")
-        watchedButton?.setIcon(watchedGlyph)
+        watchedButton?.setWatched(isWatched)
 
         metaRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
         let count = episodes.isEmpty ? season.childProgress?.total : episodes.count
         let parts = [count.map { String(localized: "\($0) Episodes") }, season.year.map(String.init)].compactMap { $0 }
         if !parts.isEmpty {
-            metaRow.addArrangedSubview(MediaDetailChromeView.makeCaptionLabel(parts.joined(separator: " · "), alpha: 0.75))
+            metaRow.addArrangedSubview(MediaDetailChromeView.makeCaptionLabel(parts.joined(separator: " · ")))
         }
         // A season rarely carries its own rating or score; the show's stand in.
         if let rated = seasonDetail?.contentRating ?? showDetail?.contentRating, !rated.isEmpty {
-            metaRow.addArrangedSubview(MediaDetailChromeView.makeBadge(rated, alpha: 0.75))
+            metaRow.addArrangedSubview(MediaDetailChromeView.makeBadge(rated))
         }
-        MediaDetailChromeView.scoreAndAgeViews(ratings: scoreRatings, age: ageRating, alpha: 0.75)
+        MediaDetailChromeView.scoreAndAgeViews(ratings: scoreRatings, age: ageRating)
             .forEach(metaRow.addArrangedSubview)
         metaRow.isHidden = metaRow.arrangedSubviews.isEmpty
     }
@@ -482,13 +482,11 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
         }
     }
 
-    private var watchedGlyph: String { isWatched ? "checkmark.circle.fill" : "checkmark" }
 
     private func loadArtwork() {
         guard let url = season.artwork.poster ?? season.parentArtwork?.poster else { return }
         Task { [weak self] in
             let image = await ImageCacheManager.shared.image(for: url, quality: .full)
-            self?.background.image = image
             self?.poster.image = image
         }
     }
@@ -508,7 +506,7 @@ final class SeasonDetailViewController: UIViewController, UICollectionViewDelega
 
     private func toggleWatched() {
         isWatched.toggle()
-        watchedButton?.setIcon(watchedGlyph)
+        watchedButton?.setWatched(isWatched)
         let target = isWatched
         let ref = season.ref
         guard let provider else { return }

@@ -68,7 +68,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     private var appliedPosterFocusInset: CGFloat = 0
     private var lowerRowsOffset: CGFloat = 0
     /// Fires when focus lands on an episode cell (the episode), or nil for any
-    /// other cell / focus leaving. Drives season-pill tracking in the container.
+    /// other cell / focus leaving. Drives season tracking in the container.
     var onEpisodeFocused: ((MediaItem?) -> Void)?
     /// Episode thumb Select → play the episode.
     var onPlayEpisode: ((MediaItem) -> Void)?
@@ -87,7 +87,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     var onSelectSynopsis: ((MediaItemDetail) -> Void)?
     var onSelectAdvisory: ((ContentAdvisory) -> Void)?
     /// The loader's seasons, published as soon as they land, with the index of
-    /// the season it resolved as selected. The container builds the season pills
+    /// the season it resolved as selected. The container builds the season menu
     /// from this instead of fetching `/children` a second time of its own.
     var onSeasonsLoaded: (([MediaItem], Int) -> Void)?
 
@@ -118,7 +118,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     private var extrasByID: [String: BelowFoldTrailer] = [:]
     private var castEntriesByID: [String: CastEntry] = [:]
     private var multiSeason = false
-    /// A one-season show titles its rail with the season instead of a pill, as Apple's does.
+    /// A one-season show titles its rail with the season instead of a menu, as Apple's does.
     private var singleSeasonTitle: String?
     /// Full detail for the About + Information/Languages/Accessibility blocks.
     private var detail: MediaItemDetail?
@@ -149,7 +149,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
         collectionView.delegate = self
         collectionView.contentInsetAdjustmentBehavior = .never
         collectionView.showsVerticalScrollIndicator = false
-        // Off: it beats the preferred index path, so Down from a pill would land on season 1.
+        // Off: it beats the preferred index path, so Down from the season menu would land on season 1.
         collectionView.remembersLastFocusedIndexPath = false
         collectionView.register(EpisodeCollectionCell.self, forCellWithReuseIdentifier: EpisodeCollectionCell.reuseID)
         collectionView.register(SeasonDividerCell.self, forCellWithReuseIdentifier: SeasonDividerCell.reuseID)
@@ -463,7 +463,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
                 let cell = cv.dequeueReusableCell(withReuseIdentifier: EpisodeCollectionCell.reuseID, for: indexPath) as! EpisodeCollectionCell
                 if let ep = self.episodesByID[id] {
                     cell.configure(episode: ep, showSeasonPrefix: self.multiSeason)
-                    // Per-cell focus drives season-pill tracking (fires on every
+                    // Per-cell focus drives season tracking (fires on every
                     // horizontal move; the collection's didUpdateFocus does not).
                     cell.onFocused = { [weak self] focused in
                         guard let self, focused else { return }
@@ -490,7 +490,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
                 // Trailers reuse the EpisodeCollectionCell so they match episodes
                 // exactly (TVCardView thumbnail + sheen + frosted focus panel).
                 let cell = cv.dequeueReusableCell(withReuseIdentifier: EpisodeCollectionCell.reuseID, for: indexPath) as! EpisodeCollectionCell
-                cell.onFocused = nil   // trailers don't drive season-pill tracking
+                cell.onFocused = nil   // trailers don't drive season tracking
                 if let trailer = self.trailersByID[id] {
                     cell.configure(trailer: trailer)
                     cell.onPlay = { [weak self] in self?.onPlayTrailer?(trailer) }
@@ -514,7 +514,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
                 return cell
             case .relatedShelf:
                 let cell = cv.dequeueReusableCell(withReuseIdentifier: ShelfRowCell.reuseID, for: indexPath) as! ShelfRowCell
-                self.configurePosterShelf(cell, section: .related, title: String(localized: "Related"),
+                self.configurePosterShelf(cell, section: .related, title: String(localized: "More Like This"),
                                           items: self.relatedItems, trailing: nil)
                 cell.headerAlpha = indexPath.section == 0 ? self.firstHeaderAlpha : 1
                 return cell
@@ -544,7 +544,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
             switch self.sectionKinds[indexPath.section] {
             case .trailers: header.configure(title: String(localized: "Trailers"))
             case .extras:  header.configure(title: String(localized: "Extras"))
-            case .related: header.configure(title: String(localized: "Related"))
+            case .related: header.configure(title: String(localized: "More Like This"))
             case .cast:    header.configure(title: String(localized: "Cast & Crew"), baseline: BelowFoldSectionHeader.castBaseline)
             case .episodes: header.configure(title: self.singleSeasonTitle ?? "")
             case .collection, .about, .info: header.configure(title: "")
@@ -586,7 +586,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
                 self.configurePosterShelf(cell, section: .collection, title: row?.title ?? "",
                                           items: row?.members ?? [], trailing: row?.collection)
             } else {
-                self.configurePosterShelf(cell, section: .related, title: String(localized: "Related"),
+                self.configurePosterShelf(cell, section: .related, title: String(localized: "More Like This"),
                                           items: self.relatedItems, trailing: nil)
             }
         }
@@ -898,7 +898,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
         detail = content.detail
         showDetail = content.showDetail
         multiSeason = content.seasons.count > 1
-        singleSeasonTitle = content.seasons.count == 1 ? SeasonPillView.seasonLabel(for: content.seasons[0]) : nil
+        singleSeasonTitle = content.seasons.count == 1 ? content.seasons[0].seasonLabel : nil
         episodesByID = Dictionary(content.episodes.map { ($0.ref.itemID, $0) }, uniquingKeysWith: { a, _ in a })
         trailersByID = Dictionary(content.trailers.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
         extrasByID = Dictionary(content.extras.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
@@ -1020,7 +1020,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
         collectionView.topSectionIndex = sectionKinds.isEmpty ? nil : 0
     }
 
-    /// Scrolls the rail to the season's first episode, as Apple's does on pill focus. Focus stays put.
+    /// Scrolls the rail to the season's first episode. Focus stays put.
     func scrollEpisodesToSeason(seasonRefID: String) {
         guard let epSection = sectionKinds.firstIndex(of: .episodes) else { return }
         guard let itemIdx = cachedEpisodes.firstIndex(where: {
@@ -1077,7 +1077,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     /// Returns false if the scroller doesn't exist yet (caller may retry).
     @discardableResult
     private func scrollOrthogonalEpisodes(toItem itemIdx: Int, epSection: Int, animated: Bool) -> Bool {
-        // Remember this as the Down-from-pills focus target.
+        // Remember this as the Down-from-seasons focus target.
         currentSeasonFirstEpisode = IndexPath(item: itemIdx, section: epSection)
 
         // An orthogonal compositional section scrolls in its OWN embedded scroll
@@ -1128,7 +1128,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     }
 
     private static let logoTop = ExpandedDetailContainerView.smallLogoTop
-    /// The first row's title fades in with the scroll, as the pills do: Apple's hero shows the row without it
+    /// The first row's title fades in with the scroll, as the season menu does: Apple's hero shows the row without it
     /// (trailers, a one-season show's episodes, Related).
     var firstHeaderAlpha: CGFloat = 0 {
         didSet {
@@ -1157,12 +1157,12 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
         didSet { if logoHeight != oldValue { syncDetailsTop() } }
     }
 
-    /// The season pills' top under a logo this tall (measured on device, tvOS 27: 63 below the logo).
-    static func seasonPillTop(logoHeight: CGFloat) -> CGFloat { logoTop + logoHeight + 63 }
+    /// The season menu's top under a logo this tall (measured on device, tvOS 27: 63 below the logo).
+    static func seasonMenuTop(logoHeight: CGFloat) -> CGFloat { logoTop + logoHeight + 63 }
 
     /// Screen-y of the first row's frame top in details, and the collection's contentInset.top,
     /// so the focus engine lands the focused top row here. Measured against the Apple TV app on
-    /// device (tvOS 27): episode art 95.5 under the pills, a movie's trailer art 134 under the logo
+    /// device (tvOS 27): episode art 95.5 under the season menu, a movie's trailer art 134 under the logo
     /// with its header between. A card frame carries half the focus growth above its art.
     var detailsTopY: CGFloat {
         let reserve = MediaRowMetrics.focusGrowth / 2
@@ -1172,7 +1172,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
         case .episodes? where singleSeasonTitle != nil:
             return Self.logoTop + logoHeight + 134 - reserve
         case .episodes?, nil:
-            return Self.seasonPillTop(logoHeight: logoHeight) + 95.5 - reserve
+            return Self.seasonMenuTop(logoHeight: logoHeight) + 95.5 - reserve
         case .related?, .collection?:
             // Apple's posters rest 171 under the logo (Napoleon, 1997); ours sit 15 under the row's frame.
             return Self.logoTop + logoHeight + 171 - 15
@@ -1191,7 +1191,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
         }
     }
 
-    /// The `onScroll` value at the details rest, where the pills sit at their resting Y.
+    /// The `onScroll` value at the details rest, where the season menu sits at their resting Y.
     var detailsRestOff: CGFloat { max(0, detailsTravel(topInset: detailsTopY, posterInset: primaryPosterFocusInset)) }
 
     private func detailsTravel(topInset: CGFloat, posterInset: CGFloat) -> CGFloat {
@@ -1202,9 +1202,9 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     var hasRows: Bool { !sectionKinds.isEmpty }
 
     /// Whether focus is on the episodes (top) row vs a lower section. Drives the
-    /// Up handler: episodes → pills; lower section → let the engine move up.
+    /// Up handler: episodes → season menu; lower section → let the engine move up.
     var focusIsOnEpisodes: Bool { collectionView.focusedCellIsTopSection }
-    /// Same-press guard for the thumb-to-pills lift; also covers description to thumb,
+    /// Same-press guard for the thumb-to-menu lift; also covers description to thumb,
     /// which `episodesJustTookFocus` misses.
     var episodeThumbJustTookFocus: Bool { CACurrentMediaTime() - lastThumbFocusTime < 0.06 }
     /// True while focus is on an episode description (vs a thumb). The VC uses
@@ -1243,7 +1243,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
     func clearArmedEpisodeFocus() { armedEpisodeFocusIndexPath = nil }
 
     /// True briefly after focus first lands on the episodes row — used to gate the
-    /// episodes→pills jump against the same-press arrival from a lower row.
+    /// episodes→season menu jump against the same-press arrival from a lower row.
     var episodesJustTookFocus: Bool { collectionView.topSectionJustTookFocus }
 
     /// Slides the episodes up to the details top on the display link (see `offsetLink`).
@@ -1429,13 +1429,13 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
 
     deinit { offsetLink?.invalidate() }
 
-    // MARK: - Season-pill → episodes focus entry
+    // MARK: - Season menu → episodes focus entry
 
-    /// Where Down from the pills lands, updated on each pill scroll.
+    /// Where Down from the season menu lands, updated on each season scroll.
     private var currentSeasonFirstEpisode: IndexPath?
-    /// Armed (by the Down-from-pills handler) only for the synchronous focus
+    /// Armed (by the Down-from-seasons handler) only for the synchronous focus
     /// update, so normal episode navigation still uses the remembered index path.
-    var pillEntryArmed = false
+    var seasonEntryArmed = false
     /// The carousel item's episode, positioned in `layoutSubviews` before first
     /// render so the rail opens on the right season with no visible scroll.
     private var pendingInitialScroll: IndexPath?
@@ -1623,7 +1623,7 @@ final class BelowFoldCollectionView: UIView, UICollectionViewDelegate {
         // One-shot targets first; `lastFocusedIndexPath` is the after-modal fallback.
         let candidate = armedEpisodeFocusIndexPath
             ?? pendingInitialFocus
-            ?? (pillEntryArmed ? currentSeasonFirstEpisode : nil)
+            ?? (seasonEntryArmed ? currentSeasonFirstEpisode : nil)
             ?? self.collectionView.lastFocusedIndexPath
         guard let candidate else { return nil }
         return realizedFocusTarget(candidate, in: collectionView)

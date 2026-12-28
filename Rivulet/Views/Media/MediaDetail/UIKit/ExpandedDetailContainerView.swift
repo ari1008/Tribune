@@ -34,11 +34,8 @@ final class ExpandedDetailContainerView: UIView {
     /// gap = thinner/lower peek (visible peek ≈ shelfPeek − peekTopGap), without
     /// moving the metadata. Tuned so episodes show as a shallow bottom strip.
     private static let peekTopGap: CGFloat = 75
-    /// Vertical slack inside the season-pill scroller so a focused pill's 1.05
-    /// scale isn't clipped by the scroller's bounds.
-    private static let seasonPillFocusPad: CGFloat = 8
     /// The small title logo: top 45, fitted inside 546 x 100 (measured on device, tvOS 27).
-    /// Its height places the pills and the rows below it, as Apple's does.
+    /// Its height places the seasons header and the rows below it, as Apple's does.
     static let smallLogoTop: CGFloat = 45
     private static let smallLogoMaxSize = CGSize(width: 546, height: 100)
     private static let peekLeadingCarousel = PreviewCarouselGeometry.centeredHorizontalInset
@@ -71,41 +68,37 @@ final class ExpandedDetailContainerView: UIView {
     private let belowFoldPage = UIView()
 
     private let smallTitleLogo = UIImageView()
-    /// Season pill bar — the scrolled-in header. Lives in the reserve gap above
+    /// "Episodes" and the season menu: the scrolled-in header. Lives in the reserve gap above
     /// the episodes; fades in with `scrollProgress` (invisible at rest).
     private let seasonsHeader = UIView()
-    private let seasonPillScroll = UIScrollView()
-    private let seasonPillRow = UIStackView()
+    private let seasonsTitle = UILabel()
+    private let seasonMenu = MenuCapsuleButton()
     private let seasonFocusGuide = UIFocusGuide()
-    private var seasonPills: [SeasonPillView] = []
-    private var seasonRefIDs: [String] = []   // parallel to seasonPills (pill → season ref.itemID)
+    private var seasonLabels: [String] = []
+    private var seasonRefIDs: [String] = []   // parallel to seasonLabels
     private var selectedSeasonIndex = 0
 
-    /// The full season items behind the pills, so a pill's Select can open
-    /// that season's own page.
+    /// The seasons behind the labels, for the menu's way to the season's own page.
     private var seasonItems: [MediaItem] = []
 
     /// Which row of the details has focus. The VC sets this before requesting a
     /// focus update so `belowFoldFocusEnvironment` routes to the right place.
-    enum DetailsFocusTarget { case episodes, pills }
+    enum DetailsFocusTarget { case episodes, seasons }
     var detailsFocusTarget: DetailsFocusTarget = .episodes {
-        didSet { applyPillFocusability() }
+        didSet { updateSeasonFocusGuide() }
     }
 
-    /// Enter the selected season from episodes; enable its neighbours once in the pill row.
-    private func applyPillFocusability() {
-        for (index, pill) in seasonPills.enumerated() {
-            pill.focusEnabled = detailsFocusTarget == .pills || index == selectedSeasonIndex
-        }
-        seasonFocusGuide.preferredFocusEnvironments = seasonPillsFocusEnvironment.map { [$0] } ?? []
-        seasonFocusGuide.isEnabled = detailsFocusTarget == .episodes && hasSeasonPills
+    /// Up from any episode goes to the season menu.
+    private func updateSeasonFocusGuide() {
+        seasonFocusGuide.preferredFocusEnvironments = seasonMenuFocusEnvironment.map { [$0] } ?? []
+        seasonFocusGuide.isEnabled = detailsFocusTarget == .episodes && hasSeasonMenu
     }
-    /// True while a season pill (not an episode) holds focus. Drives the VC's
-    /// Up/Down handling (Up from a pill collapses; Down from a pill → episodes).
-    private(set) var focusIsOnPills = false
-    var hasSeasonPills: Bool { !seasonPills.isEmpty }
+    /// True while the season menu (not an episode) holds focus. Drives the VC's
+    /// Up/Down handling (Up from it collapses; Down goes to the episodes).
+    private(set) var focusIsOnSeasons = false
+    var hasSeasonMenu: Bool { seasonLabels.count > 1 }
 
-    /// True while focus is on the top (episodes) row, the only row Up lifts to the pills from.
+    /// True while focus is on the top (episodes) row, the only row Up lifts to the season menu from.
     var focusIsOnEpisodes: Bool { belowFoldCollection.focusIsOnEpisodes }
 
     /// Re-arm focus inside a shelf-host row (Related) after a modal. No-op
@@ -159,12 +152,11 @@ final class ExpandedDetailContainerView: UIView {
         get { belowFoldCollection.onSelectPerson }
         set { belowFoldCollection.onSelectPerson = newValue }
     }
-    /// Season pill Select → open that season's own detail page. Unwired, the pill
-    /// falls back to re-affirming the season in the rail.
+    /// The season menu's way to that season's own page.
     var onOpenSeason: ((MediaItem) -> Void)?
 
     /// True briefly after focus first lands on the episodes row (same-press guard
-    /// for the episodes→pills jump).
+    /// for the episodes→season menu jump).
     var episodesJustTookFocus: Bool { belowFoldCollection.episodesJustTookFocus }
 
     /// Clipped window for the episode peek. Rectangular (square bottom) — the
@@ -234,42 +226,33 @@ final class ExpandedDetailContainerView: UIView {
         smallTitleLogo.alpha = 0
         addSubview(smallTitleLogo)
 
-        // Season pills: fixed overlay under the logo, above the episodes (ATV+).
+        // Seasons header: fixed overlay under the logo, above the episodes.
         seasonsHeader.translatesAutoresizingMaskIntoConstraints = false
         seasonsHeader.alpha = 0
+        seasonsHeader.isHidden = true
         addSubview(seasonsHeader)
-        // A scroll view makes pills past the screen edge (~8 fit) focus candidates.
-        seasonPillScroll.translatesAutoresizingMaskIntoConstraints = false
-        seasonPillScroll.showsHorizontalScrollIndicator = false
-        // `revealSeasonPill` scrolls instead: the engine's minimal scroll leaves the next pill off-window.
-        seasonPillScroll.isScrollEnabled = false
-        seasonsHeader.addSubview(seasonPillScroll)
+        seasonsTitle.text = String(localized: "Episodes")
+        seasonsTitle.font = MediaRowMetrics.headerFont
+        seasonsTitle.textColor = MediaRowMetrics.headerColor
+        seasonsTitle.translatesAutoresizingMaskIntoConstraints = false
+        seasonMenu.onFocused = { [weak self] in
+            self?.focusIsOnSeasons = true
+            // Keeps the menu the preferred focus until the viewer goes down.
+            self?.detailsFocusTarget = .seasons
+        }
+        seasonsHeader.addSubview(seasonsTitle)
+        seasonsHeader.addSubview(seasonMenu)
         seasonsHeader.addLayoutGuide(seasonFocusGuide)
         NSLayoutConstraint.activate([
-            seasonFocusGuide.topAnchor.constraint(equalTo: seasonPillScroll.topAnchor),
-            seasonFocusGuide.bottomAnchor.constraint(equalTo: seasonPillScroll.bottomAnchor),
+            seasonFocusGuide.topAnchor.constraint(equalTo: seasonsHeader.topAnchor),
+            seasonFocusGuide.bottomAnchor.constraint(equalTo: seasonsHeader.bottomAnchor),
             seasonFocusGuide.leadingAnchor.constraint(equalTo: seasonsHeader.leadingAnchor),
-            seasonFocusGuide.trailingAnchor.constraint(equalTo: seasonsHeader.trailingAnchor),
-        ])
-        seasonPillRow.translatesAutoresizingMaskIntoConstraints = false
-        seasonPillRow.axis = .horizontal
-        seasonPillRow.spacing = 8
-        seasonPillRow.alignment = .center
-        seasonPillScroll.addSubview(seasonPillRow)
-        let pillContent = seasonPillScroll.contentLayoutGuide
-        NSLayoutConstraint.activate([
-            seasonPillScroll.topAnchor.constraint(equalTo: seasonsHeader.topAnchor),
-            seasonPillScroll.bottomAnchor.constraint(equalTo: seasonsHeader.bottomAnchor),
-            seasonPillScroll.leadingAnchor.constraint(equalTo: seasonsHeader.leadingAnchor),
-            seasonPillScroll.trailingAnchor.constraint(equalTo: seasonsHeader.trailingAnchor),
-            seasonPillScroll.heightAnchor.constraint(equalTo: pillContent.heightAnchor),
-            // The margin is padding inside the content, not `contentInset`, so the resting offset stays 0.
-            seasonPillRow.leadingAnchor.constraint(equalTo: pillContent.leadingAnchor, constant: PreviewCarouselGeometry.expandedChromeInset),
-            seasonPillRow.trailingAnchor.constraint(equalTo: pillContent.trailingAnchor, constant: -PreviewCarouselGeometry.expandedChromeInset),
-            // Vertical pad keeps the pills' 1.05 focus scale off the clip edge;
-            // the header's top constant backs it out.
-            seasonPillRow.topAnchor.constraint(equalTo: pillContent.topAnchor, constant: Self.seasonPillFocusPad),
-            seasonPillRow.bottomAnchor.constraint(equalTo: pillContent.bottomAnchor, constant: -Self.seasonPillFocusPad),
+            seasonFocusGuide.trailingAnchor.constraint(equalTo: seasonMenu.leadingAnchor),
+            seasonsTitle.leadingAnchor.constraint(equalTo: seasonsHeader.leadingAnchor, constant: PreviewCarouselGeometry.expandedChromeInset),
+            seasonsTitle.centerYAnchor.constraint(equalTo: seasonMenu.centerYAnchor),
+            seasonMenu.trailingAnchor.constraint(equalTo: seasonsHeader.trailingAnchor, constant: -PreviewCarouselGeometry.expandedChromeInset),
+            seasonMenu.topAnchor.constraint(equalTo: seasonsHeader.topAnchor),
+            seasonMenu.bottomAnchor.constraint(equalTo: seasonsHeader.bottomAnchor),
         ])
 
         episodesClip.translatesAutoresizingMaskIntoConstraints = false
@@ -336,13 +319,9 @@ final class ExpandedDetailContainerView: UIView {
             episodesRow.topAnchor.constraint(equalTo: episodesClip.topAnchor),
             episodesRow.bottomAnchor.constraint(equalTo: episodesClip.bottomAnchor),
 
-            // Seasons header: pills 64 below the logo, left-aligned with the episodes.
             seasonsHeaderTopConstraint,
-            // Edge to edge, so the pills bleed off the screen like the episode rows.
             seasonsHeader.leadingAnchor.constraint(equalTo: leadingAnchor),
             seasonsHeader.trailingAnchor.constraint(equalTo: trailingAnchor),
-            // No fixed height/width — the pill row hugs the header (equality pins
-            // below), so the chunky pills define both. They were crushed to 44pt.
         ])
 
         buildPlaceholderSections()
@@ -392,7 +371,7 @@ final class ExpandedDetailContainerView: UIView {
         belowFoldCollection.onSelectSynopsis = { [weak self] d in self?.onSelectSynopsis?(d) }
         belowFoldCollection.onSelectAdvisory = { [weak self] a in self?.onSelectAdvisory?(a) }
 
-        // Logo + season pills sit ABOVE the collection (content scrolls under).
+        // Logo + seasons header sit ABOVE the collection (content scrolls under).
         bringSubviewToFront(smallTitleLogo)
         bringSubviewToFront(seasonsHeader)
     }
@@ -434,7 +413,7 @@ final class ExpandedDetailContainerView: UIView {
         }
         let progress = scrollProgress
         applyRowOpacity(at: progress)
-        // Past details rest, the logo and pills move with the rail.
+        // Past details rest, the logo and seasons header move with the rail.
         let dy = rest - off
         let titleY = dy > 0 ? (1 - scrollFraction) * heroTravelDistance : dy
         seasonsHeader.transform = CGAffineTransform(translationX: 0, y: dy)
@@ -457,23 +436,23 @@ final class ExpandedDetailContainerView: UIView {
         setBelowFoldScrollActive(false)
         belowFoldCollection.onEpisodesApplied = nil
         belowFoldCollection.alpha = 1
-        // Before configure, which fires it: the loader's season fetch feeds the pills.
+        // Before configure, which fires it: the loader's season fetch feeds the menu.
         belowFoldCollection.onSeasonsLoaded = { [weak self] seasons, selectedIndex in
             self?.applySeasons(seasons, selectedIndex: selectedIndex)
         }
         belowFoldCollection.configure(item: item, detail: nil)
-        // Entering details starts on the episodes; the selected pill tracks the
+        // Entering details starts on the episodes; the season menu tracks the
         // focused episode's season (set when an episode takes focus).
         detailsFocusTarget = .episodes
-        focusIsOnPills = false
+        focusIsOnSeasons = false
         belowFoldCollection.onEpisodeFocused = { [weak self] episode in
-            // Only a real episode taking focus flips us off the pills — focus
-            // *leaving* the collection (nil) must not clobber a pill that just
+            // Only a real episode taking focus flips us off the season menu — focus
+            // *leaving* the collection (nil) must not clobber the menu that just
             // took focus in the same update (didUpdateFocus order isn't defined).
             guard let self, let episode else { return }
-            self.focusIsOnPills = false
+            self.focusIsOnSeasons = false
             self.detailsFocusTarget = .episodes
-            self.selectSeasonPill(forEpisode: episode)
+            self.selectSeason(ofEpisode: episode)
         }
     }
 
@@ -496,7 +475,7 @@ final class ExpandedDetailContainerView: UIView {
     /// carousel anchor.
     var belowFoldFocusEnvironment: UIFocusEnvironment? {
         guard isUserInteractionEnabled else { return nil }
-        if detailsFocusTarget == .pills, let pill = seasonPillsFocusEnvironment { return pill }
+        if detailsFocusTarget == .seasons, let menu = seasonMenuFocusEnvironment { return menu }
         return belowFoldCollection
     }
 
@@ -585,7 +564,7 @@ final class ExpandedDetailContainerView: UIView {
         // Load the centered item's episodes into the single rail (episodes-only
         // in carousel-stable; cast/related are added on expand).
         if let item { belowFoldCollection.configureEpisodesOnly(item: item) }
-        // Clear the old show's pills; onSeasonsLoaded refills them on reveal.
+        // Clear the old show's seasons; onSeasonsLoaded refills them on reveal.
         applySeasons([], selectedIndex: 0)
 
         logoLoadToken &+= 1
@@ -603,7 +582,7 @@ final class ExpandedDetailContainerView: UIView {
         }
     }
 
-    /// Shows the logo in a box fitted to it, so the pills and rows follow its bottom edge.
+    /// Shows the logo in a box fitted to it, so the seasons header and rows follow its bottom edge.
     private func setSmallLogo(_ image: UIImage?) {
         smallTitleLogo.image = image
         let max = Self.smallLogoMaxSize
@@ -613,8 +592,8 @@ final class ExpandedDetailContainerView: UIView {
 
     private func applySmallLogoHeight(_ height: CGFloat) {
         smallLogoHeightConstraint.constant = height
-        let pillTop = BelowFoldCollectionView.seasonPillTop(logoHeight: height)
-        seasonsHeaderTopConstraint.constant = pillTop - Self.seasonPillFocusPad
+        let menuTop = BelowFoldCollectionView.seasonMenuTop(logoHeight: height)
+        seasonsHeaderTopConstraint.constant = menuTop
         belowFoldCollection.logoHeight = height
     }
 
@@ -699,133 +678,58 @@ final class ExpandedDetailContainerView: UIView {
             peekThumbImageViews.append(thumb)
         }
 
-        // Seasons pill bar (the scrolled-in header). Pills, no title.
     }
 
-    // MARK: - Season pills
+    // MARK: - Seasons
 
-    /// Armed across the VC's Down-from-pills focus update, so it lands on the selected season's first episode.
-    func armPillEntryFocus() { belowFoldCollection.pillEntryArmed = true }
-    func disarmPillEntryFocus() { belowFoldCollection.pillEntryArmed = false }
+    /// Armed across the VC's Down-from-seasons focus update, so it lands on the selected season's first episode.
+    func armSeasonEntryFocus() { belowFoldCollection.seasonEntryArmed = true }
+    func disarmSeasonEntryFocus() { belowFoldCollection.seasonEntryArmed = false }
 
     /// Applies the loader's seasons, with the one to open on already resolved.
     func applySeasons(_ seasons: [MediaItem], selectedIndex: Int) {
         seasonItems = seasons
-        setSeasonPills(seasons.map { SeasonPillView.seasonLabel(for: $0) },
-                       seasonRefIDs: seasons.map { $0.ref.itemID },
-                       selectedIndex: selectedIndex)
+        setSeasons(seasons.map(\.seasonLabel), seasonRefIDs: seasons.map { $0.ref.itemID }, selectedIndex: selectedIndex)
     }
 
-    /// Internal (not private) so the layout test can drive the row without a
-    /// provider round-trip — the overflow behaviour is pure Auto Layout.
-    func setSeasonPills(_ labels: [String], seasonRefIDs refIDs: [String], selectedIndex: Int) {
-        seasonPillRow.arrangedSubviews.forEach { $0.removeFromSuperview() }
-        seasonPills.removeAll()
+    /// Internal (not private) so tests can drive the header without a provider round-trip.
+    func setSeasons(_ labels: [String], seasonRefIDs refIDs: [String], selectedIndex: Int) {
+        seasonLabels = labels
         seasonRefIDs = refIDs
-        // Only show pills when there's a real choice (2+ seasons).
-        guard labels.count > 1 else {
-            applyPillFocusability()
-            return
-        }
-        selectedSeasonIndex = min(selectedIndex, labels.count - 1)
-        for (i, label) in labels.enumerated() {
-            let pill = SeasonPillView()
-            pill.configure(label: label, isSelected: i == selectedSeasonIndex)
-            // ATV+ switches the season on FOCUS (move), not on press: as the user
-            // moves Left/Right across the pills, the episode rail live-scrolls to
-            // each season. The focused pill becomes the selected/current season.
-            pill.onFocused = { [weak self] in
-                guard let self else { return }
-                self.focusIsOnPills = true
-                // Keep the pill the PREFERRED focus while the user navigates the
-                // row (Left/Right), so focus holds on the pills and doesn't get
-                // pulled back into the episode collection.
-                self.detailsFocusTarget = .pills
-                // Every pill focus scrolls the row, season change or not — the
-                // next press needs its neighbour already on-window.
-                self.revealSeasonPill(i, animated: true)
-                // Only a change of season scrolls the rail; returning to the current one leaves it.
-                guard i != self.selectedSeasonIndex else { return }
-                self.selectSeasonPill(i)   // highlight + current season follow focus
-                if i < self.seasonRefIDs.count {
-                    self.belowFoldCollection.scrollEpisodesToSeason(seasonRefID: self.seasonRefIDs[i])
-                }
-            }
-            // Select opens the season's page; unwired, it re-affirms the season in the rail.
-            pill.onSelected = { [weak self] in
-                guard let self else { return }
-                if let onOpenSeason = self.onOpenSeason, i < self.seasonItems.count {
-                    onOpenSeason(self.seasonItems[i])
-                    return
-                }
-                guard i < self.seasonRefIDs.count else { return }
-                self.belowFoldCollection.scrollEpisodesToSeason(seasonRefID: self.seasonRefIDs[i])
-            }
-            seasonPillRow.addArrangedSubview(pill)
-            seasonPills.append(pill)
-        }
-        applyPillFocusability()
-        // Open on the current season even when it's past the visible window.
-        revealSeasonPill(selectedSeasonIndex, animated: false)
+        selectedSeasonIndex = max(0, min(selectedIndex, labels.count - 1))
+        // One season has its name over its episodes instead.
+        seasonsHeader.isHidden = !hasSeasonMenu
+        updateSeasonMenu()
+        updateSeasonFocusGuide()
     }
 
-    /// Mark a season pill selected (others deselected). Called when a pill takes
-    /// focus, or when the focused episode crosses into a new season.
-    func selectSeasonPill(_ index: Int) {
-        guard index >= 0, index < seasonPills.count else { return }
+    /// The menu names the season picked, or the one the focused episode is in.
+    func selectSeason(_ index: Int) {
+        guard seasonLabels.indices.contains(index), index != selectedSeasonIndex else { return }
         selectedSeasonIndex = index
-        for (i, pill) in seasonPills.enumerated() { pill.setSelected(i == index) }
-        applyPillFocusability()
-        // While focus is in the row the engine scrolls the pill in itself; don't
-        // run a second scroll against it. This covers the other direction — the
-        // pill following the focused episode's season.
-        if !focusIsOnPills { revealSeasonPill(index, animated: true) }
+        updateSeasonMenu()
     }
 
-    /// Scrolls a pill on-window with both neighbours, or a sideways move can pick an episode below (#261).
-    private func revealSeasonPill(_ index: Int, animated: Bool) {
-        guard index >= 0, index < seasonPills.count else { return }
-        layoutIfNeeded()
-        let lo = max(0, index - 1)
-        let hi = min(seasonPills.count - 1, index + 1)
-        // Include the content margin, so an end pill's 1.05 focus scale is not shaved at the screen edge.
-        let rect = seasonPillScroll.convert(
-            seasonPills[lo].frame.union(seasonPills[hi].frame), from: seasonPillRow
-        ).insetBy(dx: -PreviewCarouselGeometry.expandedChromeInset, dy: 0)
-        let window = seasonPillScroll.bounds.width
-        var x = seasonPillScroll.contentOffset.x
-        if rect.minX < x {
-            x = rect.minX
-        } else if rect.maxX > x + window {
-            x = rect.maxX - window
+    private func updateSeasonMenu() {
+        guard hasSeasonMenu else { return }
+        let details = UIAction(title: String(localized: "Season Details"), image: UIImage(systemName: "info.circle")) { [weak self] _ in
+            guard let self, seasonItems.indices.contains(selectedSeasonIndex) else { return }
+            onOpenSeason?(seasonItems[selectedSeasonIndex])
         }
-        let limit = max(0, seasonPillScroll.contentSize.width - window)
-        seasonPillScroll.setContentOffset(CGPoint(x: min(max(0, x), limit), y: 0), animated: animated)
-    }
-
-    /// Left/Right on the pills never leaves the row; at the row's ends the engine would pick an episode (#261).
-    override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
-        if focusIsOnPills,
-           context.focusHeading == .left || context.focusHeading == .right,
-           !(context.nextFocusedView is SeasonPillView) {
-            return false
+        seasonMenu.show(name: String(localized: "Season"), options: seasonLabels, selected: selectedSeasonIndex,
+                        more: onOpenSeason == nil ? [] : [details]) { [weak self] index in
+            guard let self else { return }
+            selectSeason(index)
+            belowFoldCollection.scrollEpisodesToSeason(seasonRefID: seasonRefIDs[index])
         }
-        return super.shouldUpdateFocus(in: context)
     }
 
-    /// Select the pill for a focused episode's parent season (episode-scroll
-    /// tracking). Matches by the episode's parentRef (season) itemID because
-    /// seasonNumber is unreliable.
-    private func selectSeasonPill(forEpisode episode: MediaItem) {
-        guard let parentID = episode.parentRef?.itemID,
-              let idx = seasonRefIDs.firstIndex(of: parentID) else { return }
-        selectSeasonPill(idx)
+    /// Matches by the episode's parentRef (season) itemID because seasonNumber is unreliable.
+    private func selectSeason(ofEpisode episode: MediaItem) {
+        guard let parentID = episode.parentRef?.itemID, let index = seasonRefIDs.firstIndex(of: parentID) else { return }
+        selectSeason(index)
     }
 
-    /// Focus environment for the season pills (the selected pill), or nil when
-    /// there are no pills. Used to route Up-from-episodes focus to the pills.
-    var seasonPillsFocusEnvironment: UIFocusEnvironment? {
-        guard selectedSeasonIndex < seasonPills.count else { return seasonPills.first }
-        return seasonPills[selectedSeasonIndex]
-    }
+    /// The season menu, or nil with one season. Used to route Up-from-episodes focus.
+    var seasonMenuFocusEnvironment: UIFocusEnvironment? { hasSeasonMenu ? seasonMenu : nil }
 }

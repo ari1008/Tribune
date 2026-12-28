@@ -1,75 +1,42 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2025-2026 Bain Gurley
 
-//  The detail action row's focusable rounded button. Callers add the content and name the
-//  subviews that invert on focus; Select fires `.primaryActionTriggered`.
+//  The detail pages' action buttons: the white main one, and the others as an icon over its word.
+//  Select fires `.primaryActionTriggered`.
 
 import UIKit
 
 final class FocusableActionButton: UIControl {
-    /// Content views recolored to black on focus (UIImageView via tintColor,
-    /// UILabel via textColor). Set by the builder after adding content.
-    var invertOnFocus: [UIView] = []
+    /// Images and labels that go dark while the button is white. Set by the builder after adding content.
+    var invertOnFocus: [UIView] = [] { didSet { applyLook(focused: false) } }
 
-    /// Views whose background goes dark on focus, such as the Play progress track on the white fill.
-    var invertBackgroundOnFocus: [UIView] = []
-
-    /// Like `invertBackgroundOnFocus` but for the filled portion drawn on top of
-    /// a track — it has to stay darker than the track it sits in, or the bar
-    /// reads backwards on the white focused pill.
-    var invertFillOnFocus: [UIView] = []
+    /// The row's one main action: white, except while another button of the row holds focus.
+    var isProminent = false { didSet { applyLook(focused: false) } }
 
     /// Invoked on Select (`.primaryActionTriggered`).
     var onPrimaryAction: (() -> Void)?
 
-    /// `.pill` inverts to white with black content; `.glass` keeps content white, for large targets like the bio panel.
-    enum FocusStyle { case pill, glass }
-    var focusStyle: FocusStyle = .pill {
-        didSet {
-            guard focusStyle == .glass else { return }
-            materialBackground.effect = UIGlassEffect(style: .regular)
-            materialBackground.alpha = 1
-            backgroundColor = glassRestingFill
-        }
-    }
+    /// `.pill` turns white under focus; `.panel` keeps its colors, for large targets like the bio panel.
+    enum FocusStyle { case pill, panel }
+    var focusStyle: FocusStyle = .pill
 
-    // The hero's resting glass: dark and level over dark art, where white over regular glass lightened it.
-    private let restingFill = HeroPillButton.restingFill
-    // Over the regular glass this measures about 0.78 of its alpha: 0.245 reads 0.19, as Apple's search cards do.
-    private let glassRestingFill = UIColor.white.withAlphaComponent(0.245)
-
-    /// Real Liquid Glass material, behind the color fill. Shows through at
-    /// rest, fades out on focus (matches HeroPillButton/HeroCircleButton).
-    private let materialBackground = UIVisualEffectView(effect: HeroPillButton.restingGlass())
+    static let captionWidth: CGFloat = 116
+    /// What a row leaves under its buttons for their words.
+    static let captionSpace: CGFloat = 38
+    private let caption = UILabel()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
-        backgroundColor = restingFill
+        backgroundColor = AppColors.surface
         layer.cornerCurve = .continuous
-
-        materialBackground.translatesAutoresizingMaskIntoConstraints = false
-        materialBackground.isUserInteractionEnabled = false
-        materialBackground.alpha = HeroPillButton.restingGlassAlpha
-        insertSubview(materialBackground, at: 0)
-        NSLayoutConstraint.activate([
-            materialBackground.topAnchor.constraint(equalTo: topAnchor),
-            materialBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
-            materialBackground.leadingAnchor.constraint(equalTo: leadingAnchor),
-            materialBackground.trailingAnchor.constraint(equalTo: trailingAnchor)
-        ])
-
+        layer.shadowColor = UIColor.white.cgColor
+        layer.shadowRadius = 22
+        layer.shadowOffset = .zero
         addTarget(self, action: #selector(primary), for: .primaryActionTriggered)
     }
 
     @available(*, unavailable)
     required init?(coder: NSCoder) { fatalError() }
-
-    override func layoutSubviews() {
-        super.layoutSubviews()
-        materialBackground.layer.cornerRadius = layer.cornerRadius
-        materialBackground.layer.cornerCurve = .continuous
-        materialBackground.clipsToBounds = true
-    }
 
     @objc private func primary() { fireOnce() }
 
@@ -94,104 +61,107 @@ final class FocusableActionButton: UIControl {
 
     override var canBecomeFocused: Bool { true }
 
-    /// The detail pages' pill: icon and title, white until focus inverts them.
-    static func pill(title: String, systemImage: String?) -> (button: FocusableActionButton, title: UILabel, icon: UIImageView) {
+    /// The detail pages' main button: icon and title. `content` can take more.
+    static func pill(title: String, systemImage: String?) -> (button: FocusableActionButton, title: UILabel, icon: UIImageView, content: UIStackView) {
         let pill = FocusableActionButton()
         pill.translatesAutoresizingMaskIntoConstraints = false
-        pill.layer.cornerRadius = HeroPillButton.buttonHeight / 2
+        pill.layer.cornerRadius = HeroPillButton.cornerRadius
         pill.setContentHuggingPriority(.required, for: .horizontal)
         pill.setContentCompressionResistancePriority(.required, for: .horizontal)
         let icon = UIImageView(image: systemImage.flatMap { UIImage(systemName: $0) })
-        icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.tintColor = .white
         icon.contentMode = .scaleAspectFit
         let label = UILabel()
-        label.translatesAutoresizingMaskIntoConstraints = false
         label.font = HeroPillButton.titleFont
-        label.textColor = .white
         label.text = title
-        pill.addSubview(icon)
-        pill.addSubview(label)
+        let content = UIStackView(arrangedSubviews: [icon, label])
+        content.translatesAutoresizingMaskIntoConstraints = false
+        content.alignment = .center
+        content.spacing = HeroPillButton.iconGap
+        pill.addSubview(content)
+        let restingWidth = pill.widthAnchor.constraint(equalToConstant: HeroPillButton.pillWidth)
+        restingWidth.priority = .defaultLow
         NSLayoutConstraint.activate([
             pill.heightAnchor.constraint(equalToConstant: HeroPillButton.buttonHeight),
-            icon.leadingAnchor.constraint(equalTo: pill.leadingAnchor, constant: HeroPillButton.sidePadding),
-            icon.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
-            icon.widthAnchor.constraint(equalToConstant: 24),
-            icon.heightAnchor.constraint(equalToConstant: 24),
-            label.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: HeroPillButton.iconGap),
-            label.trailingAnchor.constraint(equalTo: pill.trailingAnchor, constant: -HeroPillButton.sidePadding),
-            label.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+            pill.widthAnchor.constraint(greaterThanOrEqualToConstant: HeroPillButton.pillWidth),
+            restingWidth,
+            icon.widthAnchor.constraint(equalToConstant: HeroPillButton.iconSize),
+            icon.heightAnchor.constraint(equalToConstant: HeroPillButton.iconSize),
+            content.centerXAnchor.constraint(equalTo: pill.centerXAnchor),
+            content.centerYAnchor.constraint(equalTo: pill.centerYAnchor),
+            content.leadingAnchor.constraint(greaterThanOrEqualTo: pill.leadingAnchor, constant: HeroPillButton.sidePadding),
+            content.trailingAnchor.constraint(lessThanOrEqualTo: pill.trailingAnchor, constant: -HeroPillButton.sidePadding),
         ])
         pill.invertOnFocus = [icon, label]
-        return (pill, label, icon)
+        pill.isProminent = true
+        return (pill, label, icon, content)
     }
 
-    /// The detail pages' round icon button.
-    static func circle(systemImage: String) -> FocusableActionButton {
-        let b = FocusableActionButton()
-        b.translatesAutoresizingMaskIntoConstraints = false
-        b.layer.cornerRadius = HeroPillButton.buttonHeight / 2
+    /// The other actions: an icon, and its word underneath.
+    static func action(_ word: String, systemImage: String) -> FocusableActionButton {
+        let button = FocusableActionButton()
+        button.translatesAutoresizingMaskIntoConstraints = false
+        button.layer.cornerRadius = HeroPillButton.cornerRadius
         let icon = UIImageView(image: UIImage(systemName: systemImage))
         icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.tintColor = .white
         icon.contentMode = .scaleAspectFit
-        b.addSubview(icon)
+        button.addSubview(icon)
+        button.caption.translatesAutoresizingMaskIntoConstraints = false
+        button.caption.font = .systemFont(ofSize: 22, weight: .semibold)
+        button.caption.textAlignment = .center
+        button.caption.adjustsFontSizeToFitWidth = true
+        button.caption.minimumScaleFactor = 0.8
+        button.addSubview(button.caption)
         NSLayoutConstraint.activate([
-            b.widthAnchor.constraint(equalToConstant: HeroPillButton.buttonHeight),
-            b.heightAnchor.constraint(equalToConstant: HeroPillButton.buttonHeight),
-            icon.centerXAnchor.constraint(equalTo: b.centerXAnchor),
-            icon.centerYAnchor.constraint(equalTo: b.centerYAnchor),
+            button.widthAnchor.constraint(equalToConstant: captionWidth),
+            button.heightAnchor.constraint(equalToConstant: HeroPillButton.buttonHeight),
+            icon.centerXAnchor.constraint(equalTo: button.centerXAnchor),
+            icon.centerYAnchor.constraint(equalTo: button.centerYAnchor),
             icon.widthAnchor.constraint(equalToConstant: 30),
             icon.heightAnchor.constraint(equalToConstant: 30),
+            button.caption.topAnchor.constraint(equalTo: button.bottomAnchor, constant: 9),
+            button.caption.centerXAnchor.constraint(equalTo: button.centerXAnchor),
+            button.caption.widthAnchor.constraint(equalTo: button.widthAnchor, constant: 8),
         ])
-        b.invertOnFocus = [icon]
-        return b
+        button.invertOnFocus = [icon]
+        button.setAction(word)
+        return button
     }
 
-    /// Swaps a `circle`'s glyph.
-    func setIcon(_ systemImage: String) {
-        (subviews.compactMap { $0 as? UIImageView }.first)?.image = UIImage(systemName: systemImage)
+    /// Renames an `action`, and swaps its icon when given one.
+    func setAction(_ word: String, systemImage: String? = nil) {
+        caption.text = word
+        accessibilityLabel = word
+        if let systemImage { (invertOnFocus.first as? UIImageView)?.image = UIImage(systemName: systemImage) }
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         let focused = context.nextFocusedView === self
-        if focusStyle == .glass {
-            // Glass: content stays white; soften the fill, add a hairline border,
-            // 1.055 scale, as the Apple TV app's search cards. No invert.
-            coordinator.addCoordinatedAnimations { [weak self] in
-                guard let self else { return }
-                self.transform = focused ? CGAffineTransform(scaleX: 1.055, y: 1.055) : .identity
-                self.backgroundColor = focused
-                    ? UIColor.white.withAlphaComponent(0.32)
-                    : self.glassRestingFill
-                self.materialBackground.alpha = focused ? 0 : 1
-                self.layer.borderWidth = 1
-                self.layer.borderColor = (focused
-                    ? UIColor.white.withAlphaComponent(0.25)
-                    : UIColor.white.withAlphaComponent(0.08)).cgColor
+        let next = context.nextFocusedView
+        let row = superview?.subviews.compactMap { $0 as? FocusableActionButton } ?? []
+        coordinator.addCoordinatedAnimations { [weak self] in
+            self?.applyLook(focused: focused)
+            for main in row where main.isProminent && main !== next && main !== self {
+                main.applyLook(focused: false, yields: row.contains { $0 === next })
             }
+            if let self, self.isProminent, !focused { self.applyLook(focused: false, yields: row.contains { $0 === next }) }
+        }
+    }
+
+    private func applyLook(focused: Bool, yields: Bool = false) {
+        let scale = focusStyle == .panel ? 1.055 : HeroPillButton.focusScale
+        transform = focused && !UIAccessibility.isReduceMotionEnabled ? CGAffineTransform(scaleX: scale, y: scale) : .identity
+        layer.shadowOpacity = focused ? 0.35 : 0
+        caption.textColor = focused ? AppColors.text : AppColors.secondaryText
+        if focusStyle == .panel {
+            backgroundColor = focused ? AppColors.raisedSurface : AppColors.surface
             return
         }
-        coordinator.addCoordinatedAnimations { [weak self] in
-            guard let self else { return }
-            self.transform = focused
-                ? CGAffineTransform(scaleX: HeroPillButton.focusScale, y: HeroPillButton.focusScale) : .identity
-            self.backgroundColor = focused ? HeroPillButton.focusedFill : self.restingFill
-            self.materialBackground.alpha = focused ? 0 : HeroPillButton.restingGlassAlpha
-            for v in self.invertOnFocus {
-                if let iv = v as? UIImageView { iv.tintColor = focused ? .black : .white }
-                if let lb = v as? UILabel { lb.textColor = focused ? .black : .white }
-            }
-            for v in self.invertBackgroundOnFocus {
-                v.backgroundColor = focused
-                    ? UIColor.black.withAlphaComponent(0.2)
-                    : UIColor.white.withAlphaComponent(0.5)
-            }
-            for v in self.invertFillOnFocus {
-                v.backgroundColor = focused
-                    ? UIColor.black.withAlphaComponent(0.7)
-                    : UIColor.white
-            }
+        let isWhite = focused || (isProminent && !yields)
+        backgroundColor = isWhite ? AppColors.prominent : AppColors.surface
+        let content = isWhite ? AppColors.onProminent : AppColors.text
+        for view in invertOnFocus {
+            (view as? UIImageView)?.tintColor = content
+            (view as? UILabel)?.textColor = content
         }
     }
 }
