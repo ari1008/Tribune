@@ -27,12 +27,20 @@ final class MediaProviderRegistry {
         providers.values.compactMap(seen).map(joined)
     }
 
-    /// The Emby servers shown as one library, in the preferred order; empty with one.
-    private(set) var joinedServers: [String] = []
+    /// The media servers shown as one library, Plex, Jellyfin, Emby and Silo alike, in the preferred order; empty with one.
+    /// A restricted Plex Home profile sees Plex alone, as everywhere else.
+    var joinedServers: [String] {
+        let servers = isRestrictedProfile() ? serversInOrder.filter { MediaProviderKind(providerID: $0) == .plex } : serversInOrder
+        return servers.count > 1 ? servers : []
+    }
+
+    private var serversInOrder: [String] = []
+    /// Replaced in tests.
+    @ObservationIgnored var isRestrictedProfile: () -> Bool = { PlexUserProfileManager.shared.isRestrictedProfile }
     @ObservationIgnored private var joinedProviders: [String: JoinedProvider] = [:]
     @ObservationIgnored private let reach = ServerReach()
 
-    /// `provider` with the other Emby servers beside it, once there are several (`JoinedProvider`).
+    /// `provider` with the other servers beside it, once there are several (`JoinedProvider`).
     private func joined(_ provider: any MediaProvider) -> any MediaProvider {
         guard joinedServers.contains(provider.id) else { return provider }
         if let known = joinedProviders[provider.id], known.base as AnyObject === provider as AnyObject { return known }
@@ -45,11 +53,33 @@ final class MediaProviderRegistry {
     }
 
     private func joinServers() {
-        let emby = signedInSecondaryProviders.filter { $0.kind == .emby }.compactMap(seen).map(\.id)
-        let servers = emby.count > 1 ? emby : []
+        let servers = serversToPrefer.compactMap(seen).map(\.id)
         joinedProviders = [:]
-        if joinedServers != servers { joinedServers = servers }
+        if serversInOrder != servers { serversInOrder = servers }
     }
+
+    /// Every media server signed in, whoever is here: the selected Plex server, the other kinds, then the account's other
+    /// Plex servers, which are often someone else's.
+    var mediaServers: [any MediaProvider] {
+        let others = signedInSecondaryProviders
+        return [currentPlexID.flatMap { providers[$0] }].compactMap(\.self)
+            + others.filter { $0.kind != .plex } + others.filter { $0.kind == .plex }
+    }
+
+    /// The same, the one chosen in the settings first.
+    private var serversToPrefer: [any MediaProvider] {
+        let servers = mediaServers, preferred = PreferredServer.id
+        return servers.filter { lastingID(of: $0) == preferred } + servers.filter { lastingID(of: $0) != preferred }
+    }
+
+    /// A server's id as a setting may keep it: the selected Plex server's own changes from one launch to the next.
+    func lastingID(of server: any MediaProvider) -> String {
+        guard server.id == currentPlexID, let machine = selectedPlexMachineID() else { return server.id }
+        return "plex:\(machine)"
+    }
+
+    /// Replaced in tests.
+    @ObservationIgnored var selectedPlexMachineID: () -> String? = { PlexAuthManager.shared.selectedServerMachineID }
 
     /// The age of the child using the app. Replaced in tests.
     @ObservationIgnored var childAge: () -> Int? = { ViewerStore.shared.childAge }
@@ -61,11 +91,12 @@ final class MediaProviderRegistry {
     /// `provider` as the person here sees it: a child gets their films and shows, and none of an IPTV subscription's.
     private func seen(_ provider: any MediaProvider) -> (any MediaProvider)? {
         guard let age = childAge() else { return provider }
-        guard provider.kind != .iptv, !withheldFromChild.contains(provider.id) else { return nil }
+        // Plex has its own profiles for children, and nobody can give one of ours a Plex server (`ViewerStore.enter`).
+        guard provider.kind != .iptv, provider.kind != .plex, !withheldFromChild.contains(provider.id) else { return nil }
         if let known = childSafe[provider.id], known.age == age, known.base as AnyObject === provider as AnyObject { return known }
         let safe = ChildSafeProvider(provider, age: age, others: { [weak self] in
-            guard let self, provider.kind == .emby else { return [] }
-            return providers.values.filter { $0.kind == .emby && $0.id != provider.id }
+            guard let self else { return [] }
+            return providers.values.filter { $0.kind != .iptv && $0.id != provider.id }
         })
         childSafe[provider.id] = safe
         return safe
@@ -191,14 +222,16 @@ final class MediaProviderRegistry {
                   extraPlex: [(server: PlexExtraServers.Server, token: String)] = [], plexOwnerID: String? = nil) {
         // Other servers' library settings belong to their own users (an extra
         // Plex server's to the profile), so they load with the sign-in.
-        defer { onSecondaryProvidersChanged?(secondaryProviders) }
+        defer {
+            joinServers()
+            onSecondaryProvidersChanged?(secondaryProviders)
+        }
         withheldFromChild = childAge() == nil ? [] : childWithheldServers()
         providers = providers.filter { [.plex, .iptv].contains($0.value.kind) && !extraPlexIDs.contains($0.key) }
         extraPlexIDs = []
         for other in OtherServerKind.all {
             if let stored = other.storedProvider() { register(stored) }
         }
-        joinServers()
         guard let serverURL = plexServerURL, let token = plexToken else {
             providers = providers.filter { $0.value.kind != .plex }
             currentPlexID = nil

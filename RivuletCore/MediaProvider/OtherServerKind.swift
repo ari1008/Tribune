@@ -112,14 +112,6 @@ struct OtherServerKind: Identifiable {
 
     /// The entry that signs in to one more server, once the kind has one; nil where it takes only one.
     static var another: OtherServerKind? { EmbySession.account == nil ? nil : emby(nil) }
-    /// Puts an Emby server before the others everywhere, now.
-    static func preferEmbyServer(_ id: String?) {
-        EmbySession.preferredServer = id
-        TitleCopies.Cache.shared.removeAll()
-        MediaProviderRegistry.shared.populateFromCurrentAuth()
-        EmbySession.onChanged?()
-    }
-
     /// Whether this entry is one of the kinds that take several servers.
     var allowsSeveral: Bool { kind == .emby }
 

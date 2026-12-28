@@ -66,10 +66,62 @@ final class MediaProviderRegistryTests: XCTestCase {
 
         XCTAssertEqual(registry.plexProvider?.id, "plex:main", "the selected server stays the Plex provider")
         XCTAssertEqual(registry.secondaryProviders.map(\.id), ["plex:office", "plex:cabin"])
-        XCTAssertEqual((registry.provider(for: "plex:office") as? PlexProvider)?.authToken, "t-office",
+        XCTAssertEqual((registry.provider(for: "plex:office")?.alone as? PlexProvider)?.authToken, "t-office",
                        "each server uses its own token")
         XCTAssertEqual(registry.provider(for: "plex:office")?.accountID, "0",
                        "an extra server's library settings belong to the profile")
+    }
+
+    // MARK: - One library
+
+    private func joining(preferring id: String? = nil) -> MediaProviderRegistry {
+        let before = UserDefaults.standard.object(forKey: PreferredServer.key)
+        addTeardownBlock { UserDefaults.standard.set(before, forKey: PreferredServer.key) }
+        UserDefaults.standard.set(id, forKey: PreferredServer.key)
+        let registry = MediaProviderRegistry()
+        registry.childAge = { nil }
+        registry.isRestrictedProfile = { false }
+        registry.selectedPlexMachineID = { "main" }
+        return registry
+    }
+
+    func test_severalPlexServersAreOneLibrary_andOneIsAsBefore() {
+        let registry = joining()
+        registry.populate(plexServerURL: "http://a:32400", plexToken: "t", plexMachineID: "main", plexName: "Angel")
+        XCTAssertFalse(registry.joinedServers.contains("plex:office"))
+        registry.populate(plexServerURL: "http://a:32400", plexToken: "t", plexMachineID: "main", plexName: "Angel",
+                          extraPlex: [extra("office", "Office")], plexOwnerID: "0")
+        XCTAssertEqual(registry.joinedServers.filter { $0.hasPrefix("plex:") }, ["plex:main", "plex:office"])
+        XCTAssertTrue(registry.plexProvider is JoinedProvider)
+        XCTAssertTrue(registry.provider(for: "plex:office") is JoinedProvider)
+    }
+
+    func test_thePreferredServerCanBeAnyPlex() {
+        let registry = joining(preferring: "plex:office")
+        registry.populate(plexServerURL: "http://a:32400", plexToken: "t", plexMachineID: "main", plexName: "Angel",
+                          extraPlex: [extra("office", "Office")], plexOwnerID: "0")
+        XCTAssertEqual(registry.joinedServers.first, "plex:office")
+        XCTAssertEqual(registry.plexProvider?.id, "plex:main", "the selected server stays the Plex provider")
+    }
+
+    /// A restored session names the selected server by a hash of its address.
+    func test_thePreferredPlexIsKnownAfterARelaunch() {
+        let registry = joining(preferring: "plex:main")
+        registry.populate(plexServerURL: "http://a:32400", plexToken: "t", plexMachineID: nil, plexName: "Angel",
+                          extraPlex: [extra("office", "Office")], plexOwnerID: "0")
+        XCTAssertEqual(registry.joinedServers.first, registry.plexProvider?.id)
+        XCTAssertEqual(PreferredServer.current(among: PreferredServer.choices(in: registry))?.name, "Angel")
+    }
+
+    func test_aChildSeesNoPlexServer() {
+        let registry = joining()
+        registry.childAge = { 10 }
+        registry.childWithheldServers = { [] }
+        registry.populate(plexServerURL: "http://a:32400", plexToken: "t", plexMachineID: "main", plexName: "Angel",
+                          extraPlex: [extra("office", "Office")], plexOwnerID: "0")
+        XCTAssertNil(registry.plexProvider)
+        XCTAssertNil(registry.provider(for: "plex:office"))
+        XCTAssertFalse(registry.joinedServers.contains { $0.hasPrefix("plex:") })
     }
 
     /// The host learns the other servers on every populate (tvOS loads their library settings).

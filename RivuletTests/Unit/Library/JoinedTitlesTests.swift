@@ -38,11 +38,37 @@ final class JoinedTitlesTests: XCTestCase {
 
     func test_twoCopiesOnOneServerAndOtherServersAreLeftAlone() {
         XCTAssertEqual(JoinedTitles.oncePerTitle([item("a", big, tmdb: "1"), item("b", big, tmdb: "1")], servers: servers).count, 2)
-        XCTAssertEqual(JoinedTitles.oncePerTitle([item("a", big, tmdb: "1"), item("b", "plex:x", tmdb: "1")], servers: servers).count, 2)
+        XCTAssertEqual(JoinedTitles.oncePerTitle([item("a", big, tmdb: "1"), item("b", "iptv:x", tmdb: "1")], servers: servers).count, 2)
         XCTAssertEqual(JoinedTitles.oncePerTitle([item("a", big, tmdb: "1"), item("b", small, tmdb: "1")], servers: []).count, 2)
     }
 
+    func test_plexAndEmbyShareAFilmByAnyID_andAnOldAgentsTitleStaysApart() {
+        let mixed = ["plex:x", big, small]
+        let plex = MediaFixtures.item("p", on: "plex:x", ids: ["plex": "plex://movie/1", "imdb": "tt1"])
+        let emby = MediaFixtures.item("e", on: big, ids: ["tmdb": "1", "imdb": "tt1"])
+        XCTAssertEqual(JoinedTitles.oncePerTitle([emby, plex], servers: mixed).map(\.ref.itemID), ["p"])
+        XCTAssertEqual(JoinedTitles.oncePerTitle([plex, emby], servers: [big, "plex:x"]).map(\.ref.itemID), ["e"], "the preferred one's")
+        let old = MediaFixtures.item("old", on: "plex:x", ids: ["plex": "com.plexapp.agents.none://1"])
+        XCTAssertEqual(JoinedTitles.oncePerTitle([old, emby], servers: mixed).count, 2)
+    }
+
     // MARK: Recently added
+
+    /// Plex lists the season that was added, Emby the show.
+    func test_aSeasonOnPlexIsItsShowOnEmby() {
+        var season = MediaFixtures.item("ps", on: "plex:x", .season, show: "p-show", season: 2, added: Date(timeIntervalSince1970: 2))
+        let show = item("e-show", big, .show, tmdb: "9", added: Date(timeIntervalSince1970: 1))
+        func shown(_ season: MediaItem) -> [CachedHomeHub] {
+            JoinedTitles.recentlyAdded([row("hub:tv.recentlyadded.2", [season]), row("\(big)|2.recentlyAdded", [show])],
+                                       servers: ["plex:x", big], server: { $0.items[0].ref.providerID }, id: \.id, items: \.items) {
+                CachedHomeHub(id: $1, title: $2, isContinueWatching: false, hubKey: nil, hubIdentifier: $1, totalSize: nil, items: $3)
+            }
+        }
+        XCTAssertEqual(shown(season).first?.items.count, 2, "the show's ids are not known yet")
+        season.externalIDs = [JoinedTitles.showPrefix + "tmdb": "9"]
+        XCTAssertEqual(shown(season).count, 1)
+        XCTAssertEqual(shown(season)[0].items.map(\.ref.itemID), ["ps"])
+    }
 
     private func rows(_ rows: [CachedHomeHub]) -> [CachedHomeHub] {
         JoinedTitles.recentlyAdded(rows, servers: servers, server: \.providerID, id: \.id, items: \.items) {
@@ -58,13 +84,13 @@ final class JoinedTitlesTests: XCTestCase {
         func day(_ day: Double) -> Date { Date(timeIntervalSince1970: day * 86_400) }
         let shown = rows([
             row("\(big)|1.recentlyAdded", [item("b3", big, tmdb: "3", added: day(3)), item("b1", big, tmdb: "1", added: day(1))]),
-            row("plex:x|9.recentlyAdded", [item("p", "plex:x")]),
+            row("other:x|9.recentlyAdded", [item("p", "other:x")]),
             row("\(small)|7.recentlyAdded", [item("s2", small, tmdb: "2", added: day(2)), item("s1", small, tmdb: "1", added: day(4))]),
         ])
         XCTAssertEqual(shown.count, 2)
         XCTAssertEqual(shown[0].items.map(\.ref.itemID), ["b1", "b3", "s2"], "the shared film came last, on the small one")
         XCTAssertEqual(shown[0].providerID, JoinedTitles.providerID)
-        XCTAssertEqual(shown[1].id, "plex:x|9.recentlyAdded")
+        XCTAssertEqual(shown[1].id, "other:x|9.recentlyAdded", "a server that is not one of them keeps its row")
     }
 
     func test_aKindOneServerHasKeepsItsRows() {
@@ -111,6 +137,53 @@ final class JoinedTitlesTests: XCTestCase {
         let groups = SearchResults.groups(hits, scope: .all, providerOrder: ["plex:x", big, small], joined: servers)
         XCTAssertEqual(groups.map(\.providerID), ["plex:x", JoinedTitles.providerID])
         XCTAssertEqual(groups[1].items.map(\.ref.itemID), ["b", "s2"])
+    }
+
+    func test_searchJoinsPlexWithTheOthers() {
+        let hits = SearchHits(titles: [item("p", "plex:x", tmdb: "1"), item("p2", "plex:x"), item("b", big, tmdb: "1"), item("s2", small, tmdb: "2")])
+        let mixed = ["plex:x", big, small]
+        let groups = SearchResults.groups(hits, scope: .all, providerOrder: mixed, joined: mixed)
+        XCTAssertEqual(groups.count, 1, "one group, so it names no server")
+        XCTAssertEqual(Set(groups[0].items.map(\.ref.itemID)), ["p", "p2", "s2"])
+    }
+
+    // MARK: Apple TV's Home
+
+    func test_plexsRowJoinsOneAlreadyJoined() {
+        let plex = row("hub:movie.recentlyadded.1", [item("p", "plex:x", tmdb: "1")])
+        let embys = row("\(JoinedTitles.providerID)|movies.recentlyAdded", [item("b", big, tmdb: "1"), item("s", small, tmdb: "2")])
+        let genre = row("hub:movie.genre.1", [item("g", "plex:x", tmdb: "3")])
+        let rail = PlexHomeViewController.joiningRecentlyAdded([(genre, .plex), (plex, .plex), (embys, .emby)], servers: ["plex:x", big, small])
+        XCTAssertEqual(rail.map(\.row.id), ["hub:movie.genre.1", "\(JoinedTitles.providerID)|movies.recentlyAdded"])
+        XCTAssertEqual(rail[1].row.items.map(\.ref.itemID), ["p", "s"])
+        let apart = PlexHomeViewController.joiningRecentlyAdded([(plex, .plex), (embys, .emby)], servers: [])
+        XCTAssertEqual(apart.count, 2)
+    }
+
+    // MARK: What Plex leaves out
+
+    func test_plexsMissingIDsAreAskedForTogetherAndOnce() async {
+        let ids = PlexSharedIDs()
+        let film = MediaFixtures.item("1", on: "plex:x", ids: ["plex": "plex://movie/1"])
+        let episode = MediaFixtures.item("2", on: "plex:x", .episode, show: "9", season: 1, episode: 1)
+        var asked: [[String]] = []
+        let fetch: PlexSharedIDs.Fetch = { keys in
+            await MainActor.run { asked.append(keys) }
+            return keys.filter { $0 != "2" }.map { key in
+                var meta = PlexMetadata(ratingKey: key)
+                meta.Guid = [PlexGuid(id: "tmdb://\(key)00")]
+                return meta
+            }
+        }
+        let learned = await ids.learn([film, episode], fetch: fetch)
+        XCTAssertTrue(learned)
+        XCTAssertEqual(asked, [["1", "2", "9"]])
+        let filled = ids.filled([film, episode])
+        XCTAssertEqual(filled[0].externalIDs, ["plex": "plex://movie/1", "tmdb": "100"])
+        XCTAssertEqual(JoinedTitles.showKeys(of: filled[1]), ["show|tmdb|900"])
+        let again = await ids.learn([film, episode], fetch: fetch)
+        XCTAssertFalse(again)
+        XCTAssertEqual(asked.count, 1, "a title without any id is not asked for again")
     }
 
     func test_alphabeticalListsShowASharedFilmOnce() {

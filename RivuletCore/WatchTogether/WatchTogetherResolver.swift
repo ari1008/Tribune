@@ -83,7 +83,7 @@ enum WatchTogetherResolver {
             throw PartyError(.invalidMessage)
         }
         let server = await serverKey(for: provider)
-        if let plex = provider as? PlexProvider {
+        if let plex = provider.alone as? PlexProvider {
             let network = PlexNetworkManager.shared
             let full = try await network.getFullMetadata(
                 serverURL: plex.serverURL, authToken: plex.authToken, ratingKey: ref.itemID)
@@ -115,7 +115,7 @@ enum WatchTogetherResolver {
     /// What a descriptor's shortcut calls this server. Stable, unlike a restored
     /// session's provider id, which can be a hash of the URL.
     static func serverKey(for provider: any MediaProvider) async -> String {
-        guard let plex = provider as? PlexProvider,
+        guard let plex = provider.alone as? PlexProvider,
               let machineID = try? await PlexNetworkManager.shared.getMachineIdentifier(
                   serverURL: plex.serverURL, authToken: plex.authToken)
         else { return provider.id }

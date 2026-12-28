@@ -29,7 +29,7 @@ final class PhotoListing {
     /// The source a library's listing reads, shared by every app.
     static func source(for library: MediaLibrary) -> Source {
         {
-            (MediaProviderRegistry.shared.provider(for: library.providerID) as? any PhotoProvider)
+            (MediaProviderRegistry.shared.provider(for: library.providerID)?.alone as? any PhotoProvider)
                 .map { ($0, library) }
         }
     }

@@ -61,7 +61,7 @@ enum TitleCopies {
     typealias GUIDLookup = @MainActor @Sendable (_ guid: String, _ server: any MediaProvider) async throws -> [String]?
 
     static let plexGUIDLookup: GUIDLookup = { guid, server in
-        guard let plex = server as? PlexProvider else { return nil }
+        guard let plex = server.alone as? PlexProvider else { return nil }
         return try await PlexNetworkManager.shared.findByGuids(
             serverURL: plex.serverURL, authToken: plex.authToken, guids: [guid]).compactMap(\.ratingKey)
     }
@@ -75,14 +75,15 @@ enum TitleCopies {
     // MARK: - One server
 
     /// `query` on one server, leaving out `excluding`: by plex:// guid on Plex, else a title search
-    /// that `sameTitle` confirms. An Emby server's copies are those that share an id with it, whatever their name: two
-    /// films of one name must never be taken for each other between two libraries shown as one. An episode is found through its show, by season and episode number.
+    /// that `sameTitle` confirms. With `byIDs`, for servers shown as one library, only by an id both have, whatever the
+    /// name: two films of one name must never be taken for each other there. An episode is found through its show, by season and episode number.
     static func copies(of query: TitleQuery, on provider: any MediaProvider, excluding: Set<MediaItemRef> = [],
-                       guidLookup: GUIDLookup? = nil) async -> Found {
+                       byIDs: Bool = false, guidLookup: GUIDLookup? = nil) async -> Found {
+        let byIDs = byIDs || provider.kind == .emby
         let lookup = guidLookup ?? plexGUIDLookup
         if let show = query.show, let season = query.season, let episode = query.episode {
             return await episodeCopies(of: show, season: season, episode: episode, on: provider,
-                                       excluding: excluding, lookup: lookup)
+                                       excluding: excluding, byIDs: byIDs, lookup: lookup)
         }
         var found = Found()
         let owned = await plexMatches(query.plexGUID, on: provider, excluding: excluding, lookup: lookup)
@@ -90,7 +91,7 @@ enum TitleCopies {
             return await details(owned, on: provider)
         }
         if owned == nil { found.complete = false }
-        if provider.kind == .emby {
+        if byIDs {
             guard let refs = await sharingID(query.ids, title: query.title, kind: .movie, on: provider) else { return Found(complete: false) }
             return await details(refs.filter { !excluding.contains($0) }, on: provider)
         }
@@ -109,13 +110,15 @@ enum TitleCopies {
 
     private static func episodeCopies(of show: TitleQuery.Show, season: Int, episode: Int,
                                       on provider: any MediaProvider, excluding: Set<MediaItemRef>,
-                                      lookup: GUIDLookup) async -> Found {
+                                      byIDs: Bool, lookup: GUIDLookup) async -> Found {
         var complete = true
         var shows = await plexMatches(show.plexGUID, on: provider, excluding: excluding, lookup: lookup)
         if shows == nil { complete = false }
-        if provider.kind == .emby {
-            shows = await sharingID(show.ids, title: show.title, kind: .show, on: provider)?.filter { !excluding.contains($0) }
-            if shows == nil { complete = false }
+        if byIDs {
+            if shows?.isEmpty ?? true {
+                shows = await sharingID(show.ids, title: show.title, kind: .show, on: provider)?.filter { !excluding.contains($0) }
+                if shows == nil { complete = false }
+            }
         } else if shows?.isEmpty ?? true {
             guard let hits = try? await provider.search(show.title) else { return Found(complete: false) }
             shows = hits.filter {
@@ -141,17 +144,17 @@ enum TitleCopies {
     }
 
     /// The server's films or shows with one of `ids`: asked by id, and by name for a second copy in another of its
-    /// libraries, which the first request leaves out. Nil when neither answered.
+    /// libraries, which the first request leaves out. Nil when nothing was found and one of the two did not answer.
     private static func sharingID(_ ids: [String: String], title: String, kind: MediaKind, on provider: any MediaProvider) async -> [MediaItemRef]? {
         let wanted = TitleMatch(kind: kind, externalIDs: ids.filter { ["tmdb", "imdb", "tvdb"].contains($0.key) }, plexGUID: nil)
         guard !wanted.externalIDs.isEmpty else { return [] }
         async let owned = try? await provider.ownedItems(matching: [wanted], limit: 1)
         async let named = try? await provider.search(title)
-        let answers = [await owned, await named].compactMap(\.self)
-        guard !answers.isEmpty else { return nil }
+        let answers = [await owned, await named]
         var seen = Set<MediaItemRef>()
-        return answers.flatMap(\.self).filter { wanted.matches(kind: $0.kind, ids: $0.externalIDs ?? [:]) }
+        let refs = answers.compactMap(\.self).flatMap(\.self).filter { wanted.matches(kind: $0.kind, ids: $0.externalIDs ?? [:]) }
             .map(\.ref).filter { seen.insert($0).inserted }
+        return refs.isEmpty && answers.contains { $0 == nil } ? nil : refs
     }
 
     /// The server's items with a plex:// guid, one per item (a server can hold a title in several
@@ -176,7 +179,7 @@ enum TitleCopies {
 
     /// Every server Versions and Watch Together look on, each on its own: the selected Plex server first, then the rest.
     static func servers(in registry: MediaProviderRegistry) -> [any MediaProvider] {
-        [registry.plexProvider].compactMap { $0 } + registry.secondaryProviders.map(\.alone)
+        [registry.plexProvider?.alone].compactMap { $0 } + registry.secondaryProviders.map(\.alone)
     }
 
     /// The servers that can hold another copy: the shown item's own needs a second library of its
@@ -236,8 +239,10 @@ enum TitleCopies {
                 guard show != nil else { return Result(complete: false) }
             }
             guard let query = TitleQuery(subject, show: show) else { return Result() }
+            let joined = registry.joinedServers
             let answers = await inParallel(servers) { server in
-                (server.displayName, await copies(of: query, on: server, excluding: excluding, guidLookup: guidLookup))
+                (server.displayName, await copies(of: query, on: server, excluding: excluding, byIDs: joined.contains(server.id),
+                                                  guidLookup: guidLookup))
             }
             var result = Result(complete: answers.allSatisfy { $0.1.complete })
             for (server, found) in answers {

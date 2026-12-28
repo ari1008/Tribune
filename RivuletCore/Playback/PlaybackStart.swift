@@ -29,6 +29,13 @@ enum PlaybackStart {
             target = await EpisodePicker.resolvePlayTarget(for: item, provider: provider) ?? item
             startOffset = nil
         }
+        // Plex plays through its own session, so a title whose server is off is looked for on the others first.
+        if let joined = provider as? JoinedProvider, joined.kind == .plex, queue == nil, ClientHost.offline.localPlayback(for: target) == nil {
+            let playable = await joined.playable(target)
+            if playable.ref.providerID != target.ref.providerID {
+                return try await prepare(playable, fromBeginning: fromBeginning, sourceID: nil, queue: nil, plex: plex, startOffset: startOffset)
+            }
+        }
         let entries = queue.map { q in (queue: q, items: q.entries.map(\.item)) }
 
         // Plex keeps the Plex session: downloads, offline progress, the dashboard's

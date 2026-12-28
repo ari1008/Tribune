@@ -16,7 +16,7 @@ import Foundation
 enum HomeComposer {
     /// Returns hubs for the home screen.
     static func compose(provider: any MediaProvider) async throws -> [MediaHub] {
-        if let plex = provider as? PlexProvider {
+        if let plex = provider.alone as? PlexProvider {
             let native = try await plex.hubs()
             if !native.isEmpty { return native }
         }

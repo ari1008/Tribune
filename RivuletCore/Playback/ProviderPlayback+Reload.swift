@@ -74,7 +74,7 @@ extension ProviderPlayback {
     /// How a host plays an item from `provider`. Plex items need the host's Plex session, and
     /// without one the play fails rather than running Plex through the generic path.
     static func route(for provider: any MediaProvider, hasPlexSession: Bool) throws -> Route {
-        guard provider is PlexProvider else { return .provider }
+        guard provider.alone is PlexProvider else { return .provider }
         guard hasPlexSession else { throw MediaProviderError.unreachable }
         return .plexSession
     }

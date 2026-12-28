@@ -185,6 +185,21 @@ final class TitleCopiesTests: XCTestCase {
         XCTAssertFalse(searchFailed.complete)
     }
 
+    /// By ids, for servers shown as one library: a search that failed is not remembered as "no copy".
+    func test_copies_byIDs_aFailedSearch_isIncompleteUnlessTheIDFoundOne() async {
+        home.searchError = MediaProviderError.unreachable
+        let missed = await TitleCopies.copies(of: movie, on: home, byIDs: true, guidLookup: guids([:]))
+        XCTAssertFalse(missed.complete)
+
+        var copy = item("2", on: home)
+        copy.externalIDs = ["tmdb": "97546"]
+        home.ownedItemsResult = [copy]
+        serve(home, [detail(copy)])
+        let found = await TitleCopies.copies(of: movie, on: home, byIDs: true, guidLookup: guids([:]))
+        XCTAssertTrue(found.complete)
+        XCTAssertEqual(found.details.map(\.item.ref), [copy.ref])
+    }
+
     /// An episode is found through its show (by guid here), then by season and episode number.
     func test_copies_episode_walksTheOtherShow() async {
         let showOnDen = item("s9", on: den, kind: .show)

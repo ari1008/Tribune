@@ -96,6 +96,46 @@ final class JoinedProviderTests: XCTestCase {
         XCTAssertEqual(big.markedPlayed.map(\.itemID), ["film"])
     }
 
+    // MARK: With Plex
+
+    private let plexID = "plex:\(UUID().uuidString)"
+    private lazy var plex = StubMediaProvider(id: plexID, kind: .plex, displayName: "Plex")
+
+    func test_plexTitlePlaysFromEmbyOnlyWhenPlexIsOff() async {
+        let film = item("film", plexID, tmdb: "7")
+        KnownTitles.shared.learn([film])
+        small.ownedItemsResult = [item("copy", smallID, tmdb: "7")]
+        small.detailResultFor = { ref in MediaFixtures.detail(MediaFixtures.item(ref.itemID, on: ref.providerID, tmdb: "7")) }
+        plex.detailResult = MediaFixtures.detail(film)
+        let joined = JoinedProvider(plex, others: { [small] in [small] }, reach: reach, limits: .init(patience: .milliseconds(300)))
+        let own = await joined.playable(film)
+        XCTAssertEqual(own.ref, film.ref)
+        XCTAssertFalse(small.playbackCalls.contains("detail(copy)"))
+        plex.detailResultFor = { _ in throw MediaProviderError.unreachable }
+        let copy = await joined.playable(film)
+        XCTAssertEqual(copy.ref, MediaItemRef(providerID: smallID, itemID: "copy"), "the server that plays keeps the progress")
+        plex.detailResultFor = { _ in throw MediaProviderError.unauthorized }
+        reach.answered(plexID)
+        let refused = await joined.playable(film)
+        XCTAssertEqual(refused.ref, film.ref, "only a server that does not answer gives way")
+    }
+
+    /// Plex finds a title by its ids only through plex.tv. Its own search does the rest, held to the ids.
+    func test_plexCopyIsFoundThroughItsSearch_byIDNotByName() async throws {
+        let film = MediaFixtures.item("film", on: bigID, tmdb: "7", title: "Hamlet")
+        KnownTitles.shared.learn([film])
+        big.streamError = MediaProviderError.unreachable
+        plex.streamResult = stream("plex-file")
+        let joined = JoinedProvider(big, others: { [plex] in [plex] }, reach: reach, limits: .init(patience: .milliseconds(300)))
+        plex.searchItems = [MediaFixtures.item("twin", on: plexID, tmdb: "8", title: "Hamlet"), MediaFixtures.item("none", on: plexID, title: "Hamlet")]
+        let none = try? await joined.resolveStream(for: film.ref, sourceID: nil, maxBitrate: nil)
+        XCTAssertNil(none)
+        plex.searchItems.append(MediaFixtures.item("right", on: plexID, tmdb: "7", title: "Hamlet"))
+        let again = JoinedProvider(big, others: { [plex] in [plex] }, reach: ServerReach(), limits: .init(patience: .milliseconds(300)))
+        _ = try await again.resolveStream(for: film.ref, sourceID: nil, maxBitrate: nil)
+        XCTAssertTrue(plex.playbackCalls.contains("stream(right,nil)"))
+    }
+
     func test_anErrorOfTheServerIsNotHidden() async {
         bothHaveTheFilm()
         small.streamResult = stream("copy")

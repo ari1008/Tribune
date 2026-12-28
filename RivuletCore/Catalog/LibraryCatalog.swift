@@ -212,7 +212,7 @@ final class LibraryCatalog: ObservableObject {
     /// The server and the account on it: two Plex Home profiles see different titles, and only
     /// their tokens tell them apart.
     static func accountKey(_ provider: any MediaProvider) -> String {
-        guard let plex = provider as? PlexProvider else { return provider.sessionKey }
+        guard let plex = provider.alone as? PlexProvider else { return provider.sessionKey }
         return "\(plex.id)|\(plex.authToken)"
     }
 

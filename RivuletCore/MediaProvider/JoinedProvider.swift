@@ -2,7 +2,7 @@
 
 import Foundation
 
-/// An Emby server beside the others signed in: the same server, with what the others know of the same titles. A show has
+/// A server beside the others signed in, whatever their kinds: the same server, with what the others know of the same titles. A show has
 /// the seasons and episodes of all of them, a title is watched once any of them says so, and when this server does not
 /// answer, the copy another one has takes over. Every item keeps the server it is on, so playing it, its resume point
 /// and its watched mark stay between the app and that server: nothing is copied from one server to another.
@@ -47,7 +47,7 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
     private static let copyLifetime: TimeInterval = 300
 
     /// A film or a show on the other servers, by its ids.
-    private func copies(kind: MediaKind, ids: [String: String]) async -> [Copy] {
+    private func copies(kind: MediaKind, ids: [String: String], name: String?) async -> [Copy] {
         guard kind == .movie || kind == .show else { return [] }
         let keys = JoinedTitles.keys(kind: kind, ids: ids)
         guard !keys.isEmpty else { return [] }
@@ -57,7 +57,7 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
         let servers = others()
         let answers = await withTaskGroup(of: (Int, [MediaItem]?).self) { group in
             for (index, server) in servers.enumerated() where !reach.isResting(server.id) {
-                group.addTask { (index, await self.ask(server) { try await server.ownedItems(matching: [title], limit: 1) }) }
+                group.addTask { (index, await self.ask(server) { try await Self.owned(title, name: name, on: server) }) }
             }
             return await group.reduce(into: [Int: [MediaItem]]()) { $0[$1.0] = $1.1 }
         }
@@ -70,12 +70,21 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
         return copies
     }
 
+    /// The server's copy of a title. Plex finds one by its ids only through plex.tv, which may not know it or not answer:
+    /// then by its name, keeping what has the ids.
+    private static func owned(_ title: TitleMatch, name: String?, on server: any MediaProvider) async throws -> [MediaItem] {
+        let owned = Result { try await server.ownedItems(matching: [title], limit: 1) }
+        guard server.kind == .plex, let name, (try? owned.get())?.isEmpty != false else { return try owned.get() }
+        if case .failure(let error) = owned, error.isUnreachableServer { throw error }
+        return Array(try await server.search(name).filter { title.matches(kind: $0.kind, ids: $0.externalIDs ?? [:]) }.prefix(1))
+    }
+
     /// `ref` on the other servers: a film or a show by its ids, a season or an episode by its show's and its number.
     private func copies(of ref: MediaItemRef) async -> [Copy] {
         guard let known = KnownTitles.shared[ref] else { return [] }
-        guard let show = known.show else { return await copies(kind: known.kind, ids: known.ids) }
-        guard let season = known.season, let ids = KnownTitles.shared[show]?.ids else { return [] }
-        let shows = await copies(kind: .show, ids: ids)
+        guard let show = known.show else { return await copies(kind: known.kind, ids: known.ids, name: known.title) }
+        guard let season = known.season, let show = KnownTitles.shared[show] else { return [] }
+        let shows = await copies(kind: .show, ids: show.ids, name: show.title)
         return await withTaskGroup(of: (Int, Copy?).self) { group in
             for (index, show) in shows.enumerated() {
                 group.addTask {
@@ -207,6 +216,7 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
         guard let first = own.first, let show = first.kind == .season ? itemRef : first.kind == .episode ? first.grandparentRef : nil else { return own }
         if KnownTitles.shared[show] == nil { await learnTitle(show) }
         let known = KnownTitles.Known(kind: first.kind == .season ? .show : .season, ids: KnownTitles.shared[show]?.ids ?? [:],
+                                      title: KnownTitles.shared[show]?.title,
                                       show: first.kind == .season ? nil : show, season: first.seasonNumber)
         let late = Task { await self.childrenElsewhere(of: itemRef, known) }
         return JoinedTitles.byNumber(own, await Self.value(of: late, within: limits.grace) ?? [])
@@ -216,9 +226,9 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
         guard known.kind == .show || known.kind == .season else { return [] }
         let show = known.show ?? ref
         if known.kind == .season, KnownTitles.shared[show] == nil { await learnTitle(show) }
-        let ids = known.kind == .show ? known.ids : KnownTitles.shared[show]?.ids ?? [:]
+        let title = known.kind == .show ? known : KnownTitles.shared[show]
         var found: [MediaItem] = []
-        for copy in await copies(kind: .show, ids: ids) {
+        for copy in await copies(kind: .show, ids: title?.ids ?? [:], name: title?.title) {
             let provider = copy.provider, theirShow = copy.item.ref
             let list = await ask(provider) {
                 known.kind == .show ? try await provider.children(of: theirShow)
@@ -238,7 +248,7 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
     private func learn(_ detail: MediaItemDetail) {
         KnownTitles.shared.learn([detail.item])
         guard !detail.externalIDs.isEmpty, detail.item.kind == .movie || detail.item.kind == .show else { return }
-        KnownTitles.shared.learn(detail.item.ref, kind: detail.item.kind, ids: detail.externalIDs)
+        KnownTitles.shared.learn(detail.item.ref, kind: detail.item.kind, ids: detail.externalIDs, title: detail.item.title)
     }
 
     func allEpisodes(of showRef: MediaItemRef) async throws -> [MediaItem] {
@@ -313,6 +323,18 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
     }
 
     // MARK: - Playback
+
+    /// `item`, or its copy on a server that answers when its own cannot be reached. For Plex, whose players ask their
+    /// server themselves: what this reads is the answer they then share (`RecentReads`), so a press waits for nothing more.
+    func playable(_ item: MediaItem) async -> MediaItem {
+        let answered = try? await answer(for: item.ref) { [base] in
+            _ = try await base.fullDetail(for: item.ref)
+            return item
+        } elsewhere: { copy in
+            try await copy.provider.fullDetail(for: copy.item.ref).item
+        }
+        return answered ?? item
+    }
 
     /// The copy that plays instead of a title whose server did not answer: its server gets the progress.
     private var standIns: [MediaItemRef: Copy] = [:]
@@ -507,7 +529,9 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
     func recentlyAdded(limit: Int) async throws -> [MediaItem] { learned(try await base.recentlyAdded(limit: limit)) }
     func hubs() async throws -> [MediaHub] { learned(try await base.hubs()) }
     func hubs(in library: MediaLibrary) async throws -> [MediaHub] { learned(try await base.hubs(in: library)) }
-    func promotedHubs(in libraries: [MediaLibrary]) async throws -> [String: [MediaHub]] { try await base.promotedHubs(in: libraries) }
+    func promotedHubs(in libraries: [MediaLibrary]) async throws -> [String: [MediaHub]] {
+        try await base.promotedHubs(in: libraries).mapValues { learned($0) }
+    }
     func recentlyAddedHub(in library: MediaLibrary) async throws -> MediaHub? {
         let hub = try await base.recentlyAddedHub(in: library)
         KnownTitles.shared.learn(hub?.items ?? [])

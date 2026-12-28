@@ -25,7 +25,7 @@ final class FolderListing {
 
     /// The library's own provider, from the registry.
     static func source(for library: MediaLibrary) -> Source {
-        { (MediaProviderRegistry.shared.provider(for: library.providerID) as? any FolderProvider).map { ($0, library) } }
+        { (MediaProviderRegistry.shared.provider(for: library.providerID)?.alone as? any FolderProvider).map { ($0, library) } }
     }
 
     let folder: MediaItemRef?

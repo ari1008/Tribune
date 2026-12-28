@@ -3,11 +3,11 @@
 import Foundation
 import Synchronization
 
-/// How the titles of several Emby servers become one list. Two copies are the same title only when they share a TMDB,
+/// How the titles of several servers become one list. Two copies are the same title only when they share a TMDB,
 /// IMDb or TVDB id, and an episode or a season also its number: never by name.
 nonisolated enum JoinedTitles {
     /// Stands for the joined servers where a row or a group names one server.
-    static let providerID = "\(MediaProviderKind.emby.rawValue):joined"
+    static let providerID = "joined:servers"
 
     /// The ids two servers can share, as keys: "movie|tmdb|603".
     static func keys(kind: MediaKind, ids: [String: String]) -> [String] {
@@ -16,15 +16,31 @@ nonisolated enum JoinedTitles {
 
     static func keys(of item: MediaItem) -> [String] { keys(kind: item.kind, ids: item.externalIDs ?? [:]) }
 
+    /// The show an item stands for, as keys: a server's row of additions has shows, another's their seasons.
+    static func showKeys(of item: MediaItem) -> [String] {
+        guard let show = item.kind == .episode ? item.grandparentRef : item.kind == .season ? item.parentRef : nil else { return keys(of: item) }
+        let named = (item.externalIDs ?? [:]).filter { $0.key.hasPrefix(showPrefix) }
+        let ids = Dictionary(uniqueKeysWithValues: named.map { (String($0.key.dropFirst(showPrefix.count)), $0.value) })
+        return keys(kind: .show, ids: ids.isEmpty ? KnownTitles.shared[show]?.ids ?? [:] : ids)
+    }
+
+    /// Before the name of an id that is the show's, on a season or an episode.
+    static let showPrefix = "show."
+
+    /// The ids two servers can share. A Plex item also carries its own guid, which only Plex servers know.
+    static func sharedIDs(_ ids: [String: String]) -> [String: String] {
+        ids.filter { ["tmdb", "imdb", "tvdb"].contains($0.key) }
+    }
+
     /// Each film, show and episode once, where its first copy stands, as the copy of the server listed first. Anything else,
     /// and every title of a server outside `servers`, passes through.
-    static func oncePerTitle(_ items: [MediaItem], servers: [String]) -> [MediaItem] {
+    static func oncePerTitle(_ items: [MediaItem], servers: [String], keys keysOf: (MediaItem) -> [String] = { keys(of: $0) }) -> [MediaItem] {
         guard servers.count > 1 else { return items }
         func rank(_ item: MediaItem) -> Int? { servers.firstIndex(of: item.ref.providerID) }
         var shown: [MediaItem] = []
         var places: [String: Int] = [:]
         for item in items {
-            let keys = keys(of: item)
+            let keys = keysOf(item)
             guard let itemRank = rank(item), !keys.isEmpty else {
                 shown.append(item)
                 continue
@@ -33,7 +49,9 @@ nonisolated enum JoinedTitles {
             if let place = keys.lazy.compactMap({ places[$0] }).first, shown[place].ref.providerID != item.ref.providerID {
                 let standing = shown[place]
                 let isBetter = itemRank < rank(standing) ?? .max
-                shown[place] = (isBetter ? item : standing).with(state: state(standing.userState, item.userState))
+                let best = isBetter ? item : standing
+                // A season's marks are not its show's.
+                shown[place] = item.kind == standing.kind ? best.with(state: state(standing.userState, item.userState)) : best
                 for key in keys { places[key] = places[key] ?? place }
             } else {
                 for key in keys { places[key] = places[key] ?? shown.count }
@@ -51,6 +69,12 @@ nonisolated enum JoinedTitles {
         }.map(\.element)
     }
 
+    /// Whether a row's id is one of Recently Added: "12.recentlyAdded", and Plex's "movie.recentlyadded.1" and "home.movies.recent".
+    static func isRecentlyAdded(rowID: String) -> Bool {
+        let id = rowID.lowercased()
+        return id.contains("recentlyadded") || id.hasSuffix(".recent")
+    }
+
     /// The Recently Added rows of the servers as one of films and one of shows, where the first of them stood. A kind only
     /// one server has keeps its rows, one per library, and so do the libraries that mix kinds.
     static func recentlyAdded<Row>(_ rows: [Row], servers: [String], server: (Row) -> String, id: (Row) -> String,
@@ -58,7 +82,8 @@ nonisolated enum JoinedTitles {
                                    make: (_ first: Row, _ id: String, _ title: String, _ items: [MediaItem]) -> Row) -> [Row] {
         guard servers.count > 1 else { return rows }
         func kind(_ row: Row) -> MediaKind? {
-            guard servers.contains(server(row)), id(row).hasSuffix(".recentlyAdded") else { return nil }
+            // A row already joined takes the others in.
+            guard servers.contains(server(row)) || server(row) == providerID, isRecentlyAdded(rowID: id(row)) else { return nil }
             let kinds = Set(items(row).map(\.kind))
             return kinds == [.movie] ? .movie : kinds.isSubset(of: [.show, .season, .episode]) && !kinds.isEmpty ? .show : nil
         }
@@ -67,7 +92,8 @@ nonisolated enum JoinedTitles {
                                       (.show, "shows", String(localized: "Recently Added TV Shows"))] {
             let mine = joined.indices.filter { kind(joined[$0]) == wanted }
             guard let first = mine.first, Set(mine.map { server(joined[$0]) }).count > 1 else { continue }
-            let titles = oncePerTitle(newestFirst(mine.map { items(joined[$0]) }), servers: servers)
+            let titles = oncePerTitle(newestFirst(mine.map { items(joined[$0]) }), servers: servers,
+                                      keys: { wanted == .show ? showKeys(of: $0) : keys(of: $0) })
             let row = make(joined[first], "\(providerID)|\(name).recentlyAdded", title, Array(titles.prefix(rowLimit)))
             joined = joined.indices.filter { $0 == first || !mine.contains($0) }.map { $0 == first ? row : joined[$0] }
         }
@@ -150,35 +176,51 @@ nonisolated final class KnownTitles: Sendable {
     struct Known: Sendable, Equatable {
         let kind: MediaKind
         let ids: [String: String]
+        /// What a server that cannot be asked for an id is searched for; its answers still have to share one.
+        var title: String?
         /// An episode's or a season's show, and their numbers.
         var show: MediaItemRef?
         var season: Int?
         var episode: Int?
     }
 
-    private let titles = Mutex<[MediaItemRef: Known]>([:])
+    /// The older half is forgotten whole once the newer one is full, so what was just listed is always known.
+    private struct Titles {
+        var newer: [MediaItemRef: Known] = [:]
+        var older: [MediaItemRef: Known] = [:]
+
+        mutating func add(_ ref: MediaItemRef, _ title: Known) {
+            if newer.count >= KnownTitles.limit { (older, newer) = (newer, [:]) }
+            newer[ref] = title
+        }
+
+        subscript(ref: MediaItemRef) -> Known? { newer[ref] ?? older[ref] }
+    }
+
+    private let titles = Mutex(Titles())
     private static let limit = 20_000
 
     subscript(ref: MediaItemRef) -> Known? { titles.withLock { $0[ref] } }
 
-    func learn(_ ref: MediaItemRef, kind: MediaKind, ids: [String: String]) {
+    func learn(_ ref: MediaItemRef, kind: MediaKind, ids: [String: String], title: String? = nil) {
+        let ids = JoinedTitles.sharedIDs(ids)
         guard !ids.isEmpty else { return }
-        titles.withLock { $0[ref] = Known(kind: kind, ids: ids) }
+        titles.withLock { $0.add(ref, Known(kind: kind, ids: ids, title: title ?? $0[ref]?.title)) }
     }
 
-    /// Emby's alone: only its servers are joined.
+    /// The servers' alone: an IPTV subscription's titles are joined to nothing.
     func learn(_ items: [MediaItem]) {
         let known = items.compactMap { item -> (MediaItemRef, Known)? in
-            guard MediaProviderKind(providerID: item.ref.providerID) == .emby else { return nil }
+            guard let kind = MediaProviderKind(providerID: item.ref.providerID), kind != .iptv else { return nil }
             let show = item.kind == .episode ? item.grandparentRef : item.kind == .season ? item.parentRef : nil
-            guard item.externalIDs?.isEmpty == false || show != nil else { return nil }
-            return (item.ref, Known(kind: item.kind, ids: item.externalIDs ?? [:], show: show,
+            let ids = JoinedTitles.sharedIDs(item.externalIDs ?? [:])
+            guard !ids.isEmpty || show != nil else { return nil }
+            return (item.ref, Known(kind: item.kind, ids: ids, title: item.title, show: show,
                                     season: item.seasonNumber, episode: item.episodeNumber))
         }
         guard !known.isEmpty else { return }
         titles.withLock { titles in
-            if titles.count + known.count > Self.limit { titles = [:] }
-            for (ref, title) in known { titles[ref] = title }
+            for (ref, title) in known { titles.add(ref, title) }
         }
     }
 }
