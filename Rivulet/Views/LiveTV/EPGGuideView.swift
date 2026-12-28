@@ -849,9 +849,10 @@ final class EPGContainerView: UIView {
         periodBar.translatesAutoresizingMaskIntoConstraints = true
         addLayoutGuide(categoryGuide)
         categoryGuide.isEnabled = false
+        categoryGuide.preferredFocusEnvironments = [categoryBar]
         NSLayoutConstraint.activate([
-            categoryGuide.topAnchor.constraint(equalTo: topAnchor, constant: EPGTheme.infoBarHeight + ChipBarView<GuidePeriod>.height),
-            categoryGuide.heightAnchor.constraint(equalToConstant: EPGTheme.periodBarHeight - ChipBarView<GuidePeriod>.height),
+            categoryGuide.topAnchor.constraint(equalTo: topAnchor, constant: EPGTheme.infoBarHeight + EPGTheme.periodBarHeight),
+            categoryGuide.heightAnchor.constraint(equalToConstant: EPGTheme.categoryBarHeight),
             categoryGuide.leadingAnchor.constraint(equalTo: leadingAnchor),
             categoryGuide.trailingAnchor.constraint(equalTo: trailingAnchor),
         ])
@@ -966,7 +967,6 @@ final class EPGContainerView: UIView {
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
         categoryGuide.isEnabled = context.nextFocusedView?.isDescendant(of: periodBar) == true
-        categoryGuide.preferredFocusEnvironments = [categoryBar.preferredFocusTarget()].compactMap(\.self)
         if context.nextFocusedView === miniPlayer, let miniChannel {
             onMiniPlayerFocus?(miniChannel)
         }
@@ -1177,6 +1177,7 @@ final class GuideCategoryBarView: UIView {
     private var onSelect: ((String?) -> Void)?
     private var onAction: (() -> Void)?
     private var lastFocusedIndexPath: IndexPath?
+    private var holdsFocus = false
     var onMoveDown: (() -> Void)?
     private var downSwipeBinding: DirectionalInputBinding?
     /// Fades the pills out at the row's ends: the sign that more scroll into
@@ -1314,6 +1315,11 @@ final class GuideCategoryBarView: UIView {
         }
     }
 
+    /// Asked at each move: the category may be chosen after focus reached the periods.
+    override var preferredFocusEnvironments: [UIFocusEnvironment] {
+        preferredFocusTarget().map { [$0] } ?? super.preferredFocusEnvironments
+    }
+
     /// Up from the grid lands on the current category, never on Recordings.
     func preferredFocusTarget() -> UIView? {
         collectionView.layoutIfNeeded()
@@ -1372,6 +1378,12 @@ extension GuideCategoryBarView: UICollectionViewDataSource,
         return CGSize(width: width, height: 48)
     }
 
+    /// From outside, only the category shown takes focus: landing on another would open it.
+    func collectionView(_ collectionView: UICollectionView, canFocusItemAt indexPath: IndexPath) -> Bool {
+        guard !holdsFocus, let shown = items.firstIndex(where: { !$0.isAction && $0.group == selectedGroup }) else { return true }
+        return indexPath.item == shown
+    }
+
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         guard let item = items[safe: indexPath.item] else { return }
         if item.isAction {
@@ -1387,6 +1399,7 @@ extension GuideCategoryBarView: UICollectionViewDataSource,
         didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
         with coordinator: UIFocusAnimationCoordinator
     ) {
+        holdsFocus = context.nextFocusedView?.isDescendant(of: collectionView) == true
         guard let next = context.nextFocusedIndexPath else { return }
         lastFocusedIndexPath = next
         if let item = items[safe: next.item],

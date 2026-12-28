@@ -16,6 +16,8 @@ final class ChipBarView<Chip: Hashable>: UIView {
     private var titles: [String] = []
     private var selected: Chip?
     private var holdsFocus = false
+    /// The chosen chip alone takes focus from outside, so this leads to it from anywhere above or below the bar.
+    private let entrance = UIFocusGuide()
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -27,17 +29,23 @@ final class ChipBarView<Chip: Hashable>: UIView {
         [scroller, row].forEach { $0.translatesAutoresizingMaskIntoConstraints = false }
         addSubview(scroller)
         scroller.addSubview(row)
+        addLayoutGuide(entrance)
         NSLayoutConstraint.activate([
             heightAnchor.constraint(equalToConstant: Self.height),
             scroller.topAnchor.constraint(equalTo: topAnchor),
             scroller.bottomAnchor.constraint(equalTo: bottomAnchor),
             scroller.leadingAnchor.constraint(equalTo: leadingAnchor),
             scroller.trailingAnchor.constraint(equalTo: trailingAnchor),
+            entrance.topAnchor.constraint(equalTo: topAnchor),
+            entrance.bottomAnchor.constraint(equalTo: bottomAnchor),
+            entrance.leadingAnchor.constraint(equalTo: leadingAnchor),
+            entrance.trailingAnchor.constraint(equalTo: trailingAnchor),
             row.topAnchor.constraint(equalTo: scroller.contentLayoutGuide.topAnchor),
             row.bottomAnchor.constraint(equalTo: scroller.contentLayoutGuide.bottomAnchor),
             row.leadingAnchor.constraint(equalTo: scroller.contentLayoutGuide.leadingAnchor),
             row.trailingAnchor.constraint(equalTo: scroller.contentLayoutGuide.trailingAnchor),
         ])
+        entrance.preferredFocusEnvironments = [self]
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
@@ -70,6 +78,7 @@ final class ChipBarView<Chip: Hashable>: UIView {
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
         holdsFocus = context.nextFocusedView?.isDescendant(of: self) == true
+        entrance.isEnabled = !holdsFocus
         coordinator.addCoordinatedAnimations { self.updateButtons() }
     }
 }
