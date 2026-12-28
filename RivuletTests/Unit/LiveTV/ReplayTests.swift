@@ -41,6 +41,13 @@ final class ReplayTests: XCTestCase {
         XCTAssertEqual(sections[0].stations.first?.replayDays, 7)
     }
 
+    func test_theCopyThatGoesBackTheFurthestIsAskedFirst() {
+        let short = channel("FR| TF1 FHD", days: 2), long = channel("FR| TF1 HD", days: 7), alike = channel("FR| TF1 SD", days: 7)
+        let station = Station(id: "tf1", name: "TF1", copies: [short, long, alike], logos: [])
+        XCTAssertEqual(station.copiesByReach, [long, alike, short])
+        XCTAssertEqual(station.copiesByReach.first?.archive?.days, station.replayDays, "the days told are the days listed")
+    }
+
     func test_noChannelKeepsAnything() {
         XCTAssertTrue(ReplayLineup.sections([channel("FR| TF1 HD")], favorites: [], home: ["fr"]).isEmpty)
     }
