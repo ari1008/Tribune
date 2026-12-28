@@ -89,6 +89,14 @@ final class ChipBarView<Chip: Hashable>: UIView {
         [buttons.first(where: \.isChosen) ?? buttons.first].compactMap(\.self)
     }
 
+    /// Left on the first chip and Right on the last stay there: what is under the bar can begin a little further out.
+    override func shouldUpdateFocus(in context: UIFocusUpdateContext) -> Bool {
+        let isSideways = context.focusHeading.contains(.left) || context.focusHeading.contains(.right)
+        if isSideways, context.previouslyFocusedView?.isDescendant(of: self) == true,
+           context.nextFocusedView?.isDescendant(of: self) != true { return false }
+        return super.shouldUpdateFocus(in: context)
+    }
+
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
         holdsFocus = context.nextFocusedView?.isDescendant(of: self) == true

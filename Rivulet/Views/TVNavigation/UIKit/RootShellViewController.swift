@@ -494,7 +494,11 @@ final class RootShellViewController: UIViewController {
             return false
         }
         // Nothing sits above the bar: without this, the top-edge guide hands Up back to the page.
-        if context.focusHeading.contains(.up), isInTopBar(context.previouslyFocusedItem) { return false }
+        // Nor beside it: only Down leaves the bar for the page.
+        if isInTopBar(context.previouslyFocusedItem) {
+            let isSideways = context.focusHeading.contains(.left) || context.focusHeading.contains(.right)
+            if context.focusHeading.contains(.up) || (isSideways && !isInTopBar(context.nextFocusedItem)) { return false }
+        }
         // Leaving a page upward takes a fresh press or swipe, so a held Up or a long
         // swipe up a page (or the fast-scroll hand-off) never overshoots out of it.
         let leavesUpward = (context.nextFocusedItem as? UIView) === edgeCatcher
