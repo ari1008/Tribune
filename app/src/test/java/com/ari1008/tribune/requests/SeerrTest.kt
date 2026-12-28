@@ -130,13 +130,12 @@ class SeerrTest {
         assertEquals(listOf(9.1), client().ratings(false, Ids(tmdb = 7)).map { it.value })
         assertTrue(client().ratings(true, Ids("tt1")).isEmpty())
     }
-    @Test fun `the server's copy, by number or by name and year`() {
+    @Test fun `the server's copy, by number and never by name`() {
         fun entry(id: String, kind: Kind, name: String, year: Int, tmdb: Int?) = CatalogEntry(Title(id, kind, name, year = year), ids = Ids(tmdb = tmdb))
         val entries = listOf(entry("a", Kind.SERIES, "Heat", 1995, 7), entry("b", Kind.MOVIE, "Autre", 1995, 7), entry("c", Kind.MOVIE, "L'Été", 2001, null))
         fun copy(tmdb: Int, name: String, year: String?) = RequestCenter.copy(SeerrTitle(TitleKey(true, tmdb), name, year), entries)?.id
         assertEquals("b", copy(7, "Heat", "1995"))
-        assertEquals("c", copy(8, "l'ete", "2001"))
-        assertNull(copy(8, "l'ete", null))
+        assertNull(copy(8, "l'ete", "2001"))
         assertNull(copy(9, "Autre", "1995"))
     }
 }

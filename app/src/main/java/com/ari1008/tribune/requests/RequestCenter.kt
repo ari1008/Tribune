@@ -5,7 +5,6 @@ package com.ari1008.tribune.requests
 
 import com.ari1008.tribune.people.Viewer
 import com.ari1008.tribune.catalog.CatalogEntry
-import com.ari1008.tribune.catalog.SearchRank
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.ServerKind
@@ -159,12 +158,10 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
         /** A Silo replaces its sign-in at each use, so two devices with the same one would put each other out. */
         fun isOneDevice(name: String, saved: String) = name.startsWith(SAVED) && runCatching { ServiceJson.decodeFromString<SeerrAccount>(saved) }.getOrNull()?.credential?.isSilo == true
 
-        /** The copy the person's server already has. Asked of the server's own titles: Seerr can say Available for another server. */
+        /** The copy the person's servers already have, by its number and never by its name. Asked of the server's own titles: Seerr can say Available for another server. */
         fun copy(title: SeerrTitle, entries: List<CatalogEntry>): Title? {
             val kind = if (title.key.isFilm) Kind.MOVIE else Kind.SERIES
-            val name = SearchRank.normalized(title.name)
-            return (entries.firstOrNull { it.title.kind == kind && it.ids.tmdb == title.key.tmdb }
-                ?: entries.firstOrNull { it.title.kind == kind && it.ids.tmdb == null && title.year != null && it.title.year?.toString() == title.year && SearchRank.normalized(it.title.name) == name })?.title
+            return entries.firstOrNull { it.title.kind == kind && it.ids.tmdb == title.key.tmdb }?.title
         }
     }
 }

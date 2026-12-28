@@ -26,7 +26,9 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as cells
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,8 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Ids
+import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.MediaServer
+import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.live.SheetFrame
 import com.ari1008.tribune.live.SheetLine
 import com.ari1008.tribune.services.Rating
@@ -105,7 +109,7 @@ private val Availability.look: Pair<Int, ImageVector>? get() = when (this) {
 
 /** What the person asked for on their Seerr or Silo, and lists of what they could ask for. */
 @Composable
-fun RequestsPage(app: TribuneApp, first: String?, navigator: Navigator) {
+fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator: Navigator) {
     val m = LocalMetrics.current
     val center = app.requests
     val account by center.account.collectAsStateWithLifecycle()
@@ -125,6 +129,8 @@ fun RequestsPage(app: TribuneApp, first: String?, navigator: Navigator) {
     val open = { title: SeerrTitle -> navigator.open(Page.Wanted(title.key)) }
     Column(Modifier.fillMaxSize().openedPage().imePadding(), Arrangement.spacedBy(12.dp)) {
         PageHeader(stringResource(R.string.requests), navigator::back)
+        val places = placesHere(app, server)
+        if (account == null && places.isNotEmpty()) return@Column Places(places, first?.trim()?.ifEmpty { null }) { navigator.open(Page.SeerrAccount) }
         if (account == null) return@Column Message(stringResource(R.string.requests_none), action = stringResource(R.string.online_connect), onAction = { navigator.open(Page.SeerrAccount) })
         val shown = found
         // The keyboard of a TV must not open by itself: the field comes after the cards took the focus.
@@ -146,6 +152,7 @@ fun RequestsPage(app: TribuneApp, first: String?, navigator: Navigator) {
             !feed.hasLoaded -> Waiting()
             else -> PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
                 val top = if (feed.requested.isNotEmpty()) "mine" else feed.rows.firstOrNull()?.first?.name ?: ideas.firstOrNull()?.first?.path
+                if (places.isNotEmpty()) item("places") { FlowRow(Modifier.padding(horizontal = m.margin, vertical = 6.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) { for (place in places) AskButton(place, null) } }
                 if (feed.requested.isNotEmpty()) item("mine") {
                     Column {
                         SectionTitle(stringResource(R.string.requests_mine))
@@ -211,6 +218,8 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
     val feed by center.feed.collectAsStateWithLifecycle()
     val catalog by app.catalog.state.collectAsStateWithLifecycle()
     val copy = remember(title, catalog.titles) { RequestCenter.copy(title, app.catalog.entries) }
+    // A series may lack seasons there, which nothing here can tell.
+    val places = placesHere(app, server).filter { place -> !title.key.isFilm || app.catalog.copies(Title("", Kind.MOVIE, title.name, ids = Ids(tmdb = title.key.tmdb))).none { server.of(it.id).account.serverId == place.server } }
     val ratings by produceState(emptyList<Rating>(), title.key) { value = app.ratings.of(title.key.isFilm, Ids(tmdb = title.key.tmdb)) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<ServiceError?>(null) }
@@ -246,6 +255,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
             if (title.canRequest) ActionButton(stringResource(if (busy) R.string.request_sending else if (title.key.isFilm) R.string.request_film else R.string.request_seasons), {
                 if (title.key.isFilm) ask { center.request(title.key) } else choosing = true
             }, wide.remembersFocus("request", first = copy == null), Icons.plus, main = copy == null, enabled = !busy)
+            for (place in places) AskButton(place, RequestLinks.message(title), wide, first = copy == null && !title.canRequest && waiting.isEmpty() && place === places[0])
             for (one in waiting) ActionButton(
                 if (title.key.isFilm || one.request.seasonNumbers.isEmpty()) stringResource(R.string.request_cancel) else stringResource(R.string.request_cancel_seasons, one.request.seasonNumbers.joinToString(", ")),
                 { ask { center.cancel(one.request) } }, wide.remembersFocus("cancel:${one.request.id}", first = copy == null && !title.canRequest), Icons.close, enabled = !busy,
@@ -267,6 +277,17 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
         if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.background.copy(alpha = 0.6f))
     }
     if (choosing) SeasonSheet(title, onClose = { choosing = false }) { seasons -> choosing = false; ask { center.request(title.key, seasons) } }
+}
+
+/** Without a Seerr, there is still where the servers' owners take requests. [wanted] is what was looked for. */
+@Composable
+private fun Places(places: List<RequestLinks.Place>, wanted: String?, onConnect: () -> Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.margin, vertical = 12.dp).widthIn(max = 620.dp), Arrangement.spacedBy(14.dp)) {
+        Text(stringResource(R.string.ask_places), color = Palette.secondary)
+        for (place in places) AskButton(place, wanted, main = place === places[0])
+        Text(stringResource(R.string.requests_none), Modifier.padding(top = 16.dp), Palette.secondary)
+        ActionButton(stringResource(R.string.online_connect), onConnect, Modifier.remembersFocus("connect"))
+    }
 }
 
 /** Which seasons to ask for: all of those left, to begin with. */
