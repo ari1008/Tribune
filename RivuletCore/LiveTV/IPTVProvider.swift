@@ -411,7 +411,11 @@ actor IPTVProvider: LiveTVProvider {
         let candidates = Dictionary(channels.map { channel in
             (channel.id, guideCandidates[channel.id] ?? [channel.tvgId, channel.name].compactMap { $0 })
         }, uniquingKeysWith: { first, _ in first })
-        let filter = XMLTVParser.GuideFilter(candidates: candidates, notBefore: min(startDate, Date()).addingTimeInterval(-3600))
+        let now = Date()
+        let replayed = Dictionary(channels.compactMap { channel in replayGuideStart(of: channel, now: now).map { (channel.id, $0) } },
+                                  uniquingKeysWith: { first, _ in first })
+        let filter = XMLTVParser.GuideFilter(candidates: candidates, notBefore: min(startDate, now).addingTimeInterval(-3600),
+                                             replayedSince: replayed)
         let xmltvParser = XMLTVParser()
         let parseResult: XMLTVParser.ParseResult
 
@@ -466,6 +470,11 @@ actor IPTVProvider: LiveTVProvider {
 
     /// Channel logos discovered in the XMLTV data (keyed by unified channel id).
     func channelLogosFromEPG() async -> [String: URL] { cachedChannelLogos }
+
+    /// What the guide file holds of `channel` between two times.
+    func guidePrograms(on channel: UnifiedChannel, from start: Date, to end: Date) -> [UnifiedProgram] {
+        cachedGuide?.listings(for: [channel.id], from: start, to: end)[channel.id]?.sorted { $0.startTime < $1.startTime } ?? []
+    }
 
     func getCurrentProgram(for channel: UnifiedChannel) async -> UnifiedProgram? {
         let now = Date()

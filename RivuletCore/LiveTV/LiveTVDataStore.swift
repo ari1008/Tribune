@@ -2004,6 +2004,20 @@ class LiveTVDataStore: ObservableObject {
             .sorted { $0.startTime > $1.startTime }
     }
 
+    /// All `channel` can play again, what is on now included, oldest first. The guide on screen adds what its source leaves out.
+    func replayablePrograms(on channel: UnifiedChannel, now: Date = Date()) async throws -> [UnifiedProgram] {
+        guard let archive = channel.archive else { return [] }
+        let since = now.addingTimeInterval(-TimeInterval(archive.days) * 86_400)
+        let onScreen = (epg[channel.id] ?? []).filter { $0.startTime < now && $0.isRealProgramme }
+        do {
+            let listed = try await (providers[channel.sourceId] as? IPTVProvider)?.pastPrograms(on: channel, since: since, now: now) ?? []
+            return GuideBlend.blending(listed, with: onScreen, on: channel)
+        } catch {
+            guard onScreen.isEmpty else { return onScreen }
+            throw error
+        }
+    }
+
     // MARK: - DVR
 
     /// Upcoming and in-progress recordings across every source that records.

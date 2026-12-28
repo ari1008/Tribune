@@ -52,10 +52,10 @@ final class GuideMatcherTests: XCTestCase {
 
     func test_theFilterKeepsEveryPossibleMatch() {
         let channels = result(channels: [("tf1hd", "TF1 HD"), ("TF1.fr", "TF1"), ("M6.fr", "M6")], listed: []).channels
-        let keeps = XMLTVParser.GuideFilter(candidates: ["a": ["tf1hd", "FR: TF1 HD"]], notBefore: .distantPast)
-            .keeps(channels: channels)
-        XCTAssertTrue(keeps("tf1hd"))
-        XCTAssertTrue(keeps("TF1.fr"))
-        XCTAssertFalse(keeps("M6.fr"))
+        let start = XMLTVParser.GuideFilter(candidates: ["a": ["tf1hd", "FR: TF1 HD"]], notBefore: .distantPast)
+            .start(channels: channels)
+        XCTAssertNotNil(start("tf1hd"))
+        XCTAssertNotNil(start("TF1.fr"))
+        XCTAssertNil(start("M6.fr"))
     }
 }
