@@ -19,6 +19,7 @@ struct IOSLibrarySelectionPage: View {
         case .requests: IOSRequestsView(showsAccount: showsAccount)
         case .iptv: IOSIPTVLibraryView(showsAccount: showsAccount)
         case .library(let library): IOSLibraryPage(library: library, showsAccount: showsAccount)
+        case .joined(let id): IOSJoinedLibraryView(id: id, showsAccount: showsAccount)
         case .music(let library): IOSMusicLibraryPage(library: library, showsAccount: showsAccount)
         case .playlists(let providerID): IOSPlexPlaylistsView(providerID: providerID, showsAccount: showsAccount)
         }

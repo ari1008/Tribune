@@ -426,6 +426,16 @@
         }
       }
     },
+    "%@ isn't answering. Some titles may be missing." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas de réponse de %@. Des titres peuvent manquer."
+          }
+        }
+      }
+    },
     "%@ isn’t reachable right now." : {
       "localizations" : {
         "de" : {
@@ -4882,6 +4892,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tous les épisodes"
+          }
+        }
+      }
+    },
+    "All Servers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les serveurs"
           }
         }
       }
@@ -13952,6 +13972,16 @@
         }
       }
     },
+    "Each title shows once, whichever server it is on. Nothing changes on your servers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque titre apparaît une seule fois, quel que soit son serveur. Rien ne change sur vos serveurs."
+          }
+        }
+      }
+    },
     "Earlier" : {
       "localizations" : {
         "de" : {
@@ -19574,6 +19604,56 @@
         }
       }
     },
+    "Join Automatically Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à l'automatique"
+          }
+        }
+      }
+    },
+    "Join Automatically Again?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenir à l'automatique ?"
+          }
+        }
+      }
+    },
+    "Join With" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunir avec"
+          }
+        }
+      }
+    },
+    "Joined" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Réunies"
+          }
+        }
+      }
+    },
+    "Joined Libraries" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothèques réunies"
+          }
+        }
+      }
+    },
     "Keep" : {
       "localizations" : {
         "de" : {
@@ -19926,6 +20006,16 @@
         }
       }
     },
+    "Leave it empty to use the name from your server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Laissez vide pour utiliser le nom donné par votre serveur."
+          }
+        }
+      }
+    },
     "Leave Room" : {
       "localizations" : {
         "de" : {
@@ -20108,6 +20198,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "資料庫"
+          }
+        }
+      }
+    },
+    "Libraries with the same content and an equivalent name join by themselves. Open one to join it with another." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les bibliothèques de même contenu et de nom équivalent se réunissent d'elles-mêmes. Ouvrez-en une pour la réunir avec une autre."
           }
         }
       }
@@ -24668,6 +24768,16 @@
         }
       }
     },
+    "On Their Own" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparées"
+          }
+        }
+      }
+    },
     "On This Day" : {
       "localizations" : {
         "de" : {
@@ -24900,6 +25010,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ouvrir les préférences MDBList"
+          }
+        }
+      }
+    },
+    "Open One Server's Library" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la bibliothèque d'un serveur"
           }
         }
       }
@@ -32295,6 +32415,26 @@
         }
       }
     },
+    "Separate" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparer"
+          }
+        }
+      }
+    },
+    "Separate %@, %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séparer %1$@, %2$@"
+          }
+        }
+      }
+    },
     "Series" : {
       "localizations" : {
         "de" : {
@@ -33080,6 +33220,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "顯示詳細資訊"
+          }
+        }
+      }
+    },
+    "Shows libraries of several servers as one, with each title once." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche les bibliothèques de plusieurs serveurs en une seule, avec chaque titre une seule fois."
           }
         }
       }
@@ -37237,6 +37387,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La clé n’a pas pu être enregistrée dans le trousseau."
+          }
+        }
+      }
+    },
+    "The libraries you joined, separated or renamed go back to the automatic choice, on all your devices." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les bibliothèques que vous avez réunies, séparées ou renommées reviennent au choix automatique, sur tous vos appareils."
           }
         }
       }
@@ -42006,6 +42166,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reprendre le nom d’origine"
+          }
+        }
+      }
+    },
+    "Use the Automatic Choice" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser le choix automatique"
           }
         }
       }

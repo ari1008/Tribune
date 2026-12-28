@@ -14,6 +14,8 @@ enum IOSLibrarySelection: Hashable {
     case requests
     case iptv
     case library(MediaLibrary)
+    /// Libraries of several servers shown as one, by the group's id: its libraries can change while it is open.
+    case joined(LibraryGroup.ID)
     case music(MediaLibrary)
     case playlists(providerID: String)
 }
@@ -125,7 +127,12 @@ struct IOSLibraryMenu: View {
             if !iptv.libraries.isEmpty {
                 row(Text("IPTV Movies & Shows"), icon: "popcorn", .iptv)
             }
-            ForEach(browse.libraryGroups(music: musicStore.libraries), id: \.id) { group in
+            let joined = browse.joinedLibraries
+            if !joined.isEmpty {
+                Divider().padding(.vertical, 6)
+                ForEach(joined) { row(Text(verbatim: $0.title), icon: $0.libraries[0].iosIcon, .joined($0.id)) }
+            }
+            ForEach(browse.serverLibraries(music: musicStore.libraries, playlists: showPlaylists), id: \.id) { group in
                 Divider().padding(.vertical, 6)
                 if let name = group.name {
                     Text(name).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
@@ -165,12 +172,18 @@ struct IOSLibraryMenu: View {
 
 private extension BrowseStore {
     /// The libraries, music included, one group per server, named once there are several, each in the
-    /// profile's order. `all` keeps the hidden ones, for Edit.
-    func libraryGroups(music: [MediaLibrary], all: Bool = false) -> [(id: String, name: String?, libraries: [MediaLibrary])] {
-        let pool = (libraries + photoLibraries + music).filter { all || isSidebarLibraryShown($0) }
-        let ids = pool.reduce(into: [String]()) { if !$0.contains($1.providerID) { $0.append($1.providerID) } }
+    /// profile's order, less those shown as one with others. `all` keeps every one, for Edit.
+    func serverLibraries(music: [MediaLibrary], all: Bool = false, playlists showsPlaylists: Bool) -> [(id: String, name: String?, libraries: [MediaLibrary])] {
+        let joined = Set(all ? [] : joinedLibraries.flatMap(\.libraries))
+        let every = libraries + photoLibraries + music
+        let pool = every.filter { all || isSidebarLibraryShown($0) && !joined.contains($0) }
+        // A server whose libraries are all joined keeps its section for its playlists.
+        let ids = (pool + every).reduce(into: [String]()) { ids, library in
+            let id = library.providerID
+            if !ids.contains(id), pool.contains(where: { $0.providerID == id }) || showsPlaylists && !playlists(providerID: id).isEmpty { ids.append(id) }
+        }
         return ids.map { id in
-            (id, ids.count > 1 ? labels.badge(providerID: id) : nil,
+            (id, Set(every.map(\.providerID)).count > 1 ? labels.badge(providerID: id) : nil,
              SidebarLibraryOrder.arranged(pool.filter { $0.providerID == id }, order: libraryOrder))
         }
     }
@@ -211,8 +224,18 @@ struct IOSPlexLibrariesView: View {
                     } else if !editing, videoLibraries.isEmpty, musicLibraries.isEmpty {
                         IOSLibrariesStatus().frame(maxWidth: .infinity).listRowBackground(Color.clear)
                     } else {
+                        let joined = editing ? [] : browse.joinedLibraries
+                        if !joined.isEmpty {
+                            Section {
+                                ForEach(joined) { group in
+                                    NavigationLink(value: IOSLibrarySelection.joined(group.id)) {
+                                        Label(group.title, systemImage: group.libraries[0].iosIcon)
+                                    }
+                                }
+                            }
+                        }
                         // One section per server, under its name once there are several.
-                        ForEach(browse.libraryGroups(music: musicStore.libraries, all: editing), id: \.id) { group in
+                        ForEach(browse.serverLibraries(music: musicStore.libraries, all: editing, playlists: showPlaylists && !editing), id: \.id) { group in
                             Section(group.name ?? "") {
                                 ForEach(group.libraries) { library in
                                     let shown = browse.isSidebarLibraryShown(library)
