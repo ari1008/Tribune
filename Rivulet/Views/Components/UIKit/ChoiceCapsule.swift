@@ -14,6 +14,7 @@ final class ChoiceCapsule: UIControl {
     private let restingColor: UIColor
     private let restsProminent: Bool
     private var takesFocus = false
+    private var isLeaving = false
 
     /// With a `symbol`, the title is only spoken. Not `restsProminent`: grey while open and focus is elsewhere, for a bar
     /// above another one.
@@ -47,7 +48,10 @@ final class ChoiceCapsule: UIControl {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    override var canBecomeFocused: Bool { takesFocus }
+    override var canBecomeFocused: Bool { takesFocus && !isLeaving }
+
+    /// Called before it is taken out of its bar, so that focus never goes to it then.
+    func leave() { isLeaving = true }
 
     func update(isSelected: Bool, barHoldsFocus: Bool) {
         isChosen = isSelected

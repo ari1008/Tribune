@@ -57,18 +57,26 @@ final class ShellTopBarView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
+    /// A place that stays keeps its button, and the focus on it. The new ones go in before the old ones leave: removing the
+    /// focused one hands focus to its neighbour at once, and the app stops if that one is on its way out too.
     func show(_ items: [ShellTopBarItem], selected: ShellTopBarItem.Kind?) {
         if items != self.items {
+            let kept = Dictionary(uniqueKeysWithValues: zip(self.items.map(\.kind), buttons))
+            let leaving = zip(self.items, buttons).filter { old, _ in !items.contains { $0.kind == old.kind } }.map(\.1)
             self.items = items
-            buttons.forEach { $0.removeFromSuperview() }
             buttons = items.map { item in
                 // Search is its symbol alone.
-                let button = ChoiceCapsule(title: item.title, symbol: item.kind == .search ? "magnifyingglass" : nil, fontSize: 29,
-                                           height: Metrics.height - 2 * Metrics.inset, restsProminent: false)
+                let button = kept[item.kind] ?? ChoiceCapsule(
+                    title: item.title, symbol: item.kind == .search ? "magnifyingglass" : nil, fontSize: 29,
+                    height: Metrics.height - 2 * Metrics.inset, restsProminent: false)
                 button.onPress = { [weak self] in self?.onSelect?(item) }
                 return button
             }
-            buttons.forEach(row.addArrangedSubview)
+            leaving.forEach { $0.leave() }
+            for (index, button) in buttons.enumerated() where row.arrangedSubviews.firstIndex(of: button) != index {
+                row.insertArrangedSubview(button, at: index)
+            }
+            leaving.forEach { $0.removeFromSuperview() }
         }
         self.selected = selected
         updateButtons()

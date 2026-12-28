@@ -7,6 +7,11 @@ import UIKit
 final class ChipBarView<Chip: Hashable>: UIView {
     static var height: CGFloat { 60 }
 
+    private struct Entry: Hashable {
+        let chip: Chip
+        let title: String
+    }
+
     var onSelect: ((Chip) -> Void)?
 
     private let scroller = UIScrollView()
@@ -54,15 +59,24 @@ final class ChipBarView<Chip: Hashable>: UIView {
     func show(_ chips: [Chip], titles: [String], selected: Chip) {
         self.selected = selected
         if chips != self.chips || titles != self.titles {
+            // As in the bar on top: what stays keeps its button, and the new ones go in before the old ones leave.
+            let new = Set(zip(chips, titles).map(Entry.init))
+            let old = zip(zip(self.chips, self.titles).map(Entry.init), buttons)
+            let kept = Dictionary(old.map { ($0, $1) }, uniquingKeysWith: { first, _ in first })
+            let leaving = old.filter { !new.contains($0.0) }.map(\.1)
             self.chips = chips
             self.titles = titles
-            buttons.forEach { $0.removeFromSuperview() }
             buttons = zip(chips, titles).map { chip, title in
+                if let button = kept[Entry(chip: chip, title: title)] { return button }
                 let button = ChoiceCapsule(title: title, fontSize: 26, height: Self.height, restingColor: AppColors.surface)
                 button.onPress = { [weak self] in self?.onSelect?(chip) }
                 return button
             }
-            buttons.forEach(row.addArrangedSubview)
+            leaving.forEach { $0.leave() }
+            for (index, button) in buttons.enumerated() where row.arrangedSubviews.firstIndex(of: button) != index {
+                row.insertArrangedSubview(button, at: index)
+            }
+            leaving.forEach { $0.removeFromSuperview() }
         }
         updateButtons()
     }
