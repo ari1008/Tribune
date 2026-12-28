@@ -85,31 +85,37 @@ struct IOSRequestTitleView: View {
                 Label("Watch on \(MediaProviderRegistry.shared.provider(for: copy.ref.providerID)?.displayName ?? "")",
                       systemImage: "play.fill")
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.large)
+            .buttonStyle(.appProminent)
         }
     }
 
+    /// The page's main action, unless a server already has the title.
     @ViewBuilder private var requestButton: some View {
         // Only the title page knows the seasons, so the button waits for it.
         if hasDetail, title.canRequest {
-            Button {
-                if id.type == .tv { choosingSeasons = true } else { request() }
-            } label: {
-                Label(title.availability == .notRequested ? "Request" : "Request More Seasons", systemImage: "plus")
-                    .opacity(isRequesting ? 0 : 1)
-                    .overlay { if isRequesting { ProgressView() } }
+            if copies.isEmpty {
+                requestAction.buttonStyle(.appProminent)
+            } else {
+                requestAction.buttonStyle(.appRaised)
             }
-            .buttonStyle(.appProminent)
-            .controlSize(.large)
-            .disabled(isRequesting)
         }
+    }
+
+    private var requestAction: some View {
+        Button {
+            if id.type == .tv { choosingSeasons = true } else { request() }
+        } label: {
+            Label(title.availability == .notRequested ? "Request" : "Request More Seasons", systemImage: "plus")
+                .opacity(isRequesting ? 0 : 1)
+                .overlay { if isRequesting { ProgressView() } }
+        }
+        .disabled(isRequesting)
     }
 
     /// A server that has the film is not asked for it again. A show can lack seasons.
     @ViewBuilder private var placeButtons: some View {
         ForEach(RequestLinks.shared.places.filter { place in id.type == .tv || !copies.contains { $0.ref.providerID == place.id } }) {
-            IOSRequestPlaceButton(place: $0, message: title.requestMessage).buttonStyle(.bordered)
+            IOSRequestPlaceButton(place: $0, message: title.requestMessage).buttonStyle(.appRaised)
         }
     }
 
