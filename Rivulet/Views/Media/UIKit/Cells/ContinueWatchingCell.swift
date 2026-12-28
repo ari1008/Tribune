@@ -31,7 +31,7 @@ final class ContinueWatchingCell: UICollectionViewCell {
     private let placeholderView = UIView()
     private let placeholderIcon = UIImageView()
     private let titleLogoView = ContinueWatchingTitleLogoView()
-    private let infoBar = MediaProgressInfoBar()
+    private let infoBar = MediaProgressInfoBar(spansCard: true)
     private var caption: PosterCaption!
 
     private var artworkLoadTask: Task<Void, Never>?

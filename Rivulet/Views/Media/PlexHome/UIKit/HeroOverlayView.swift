@@ -85,17 +85,17 @@ final class HeroOverlayView: UIView {
         pagingDotsBackground.isHidden = true
 
         NSLayoutConstraint.activate([
-            // Slide and buttons at the card's bottom left, dots under them.
-            slideView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side + HeroCardMetrics.inset),
-            slideView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -(HeroCardMetrics.side + HeroCardMetrics.inset)),
+            // Slide and buttons at the bottom left, dots across from them.
+            slideView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side),
+            slideView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -HeroCardMetrics.side),
 
-            buttonRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side + HeroCardMetrics.inset),
+            buttonRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side),
             buttonRow.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroCardMetrics.bottomInset),
             buttonRow.topAnchor.constraint(equalTo: slideView.bottomAnchor, constant: 28),
-            buttonRow.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -(HeroCardMetrics.side + HeroCardMetrics.inset)),
+            buttonRow.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -HeroCardMetrics.side),
 
-            pagingDotsBackground.centerXAnchor.constraint(equalTo: centerXAnchor),
-            pagingDotsBackground.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroCardMetrics.dotsBottomInset),
+            pagingDotsBackground.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -HeroCardMetrics.side),
+            pagingDotsBackground.centerYAnchor.constraint(equalTo: buttonRow.centerYAnchor),
 
             pagingDots.topAnchor.constraint(equalTo: pagingDotsBackground.topAnchor, constant: 8),
             pagingDots.bottomAnchor.constraint(equalTo: pagingDotsBackground.bottomAnchor, constant: -8),
@@ -564,16 +564,16 @@ final class MediaItemHeroOverlayView: UIView {
         pagingDotsBackground.isHidden = true
 
         NSLayoutConstraint.activate([
-            slideView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side + HeroCardMetrics.inset),
-            slideView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -(HeroCardMetrics.side + HeroCardMetrics.inset)),
+            slideView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side),
+            slideView.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -HeroCardMetrics.side),
 
-            buttonRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side + HeroCardMetrics.inset),
+            buttonRow.leadingAnchor.constraint(equalTo: leadingAnchor, constant: HeroCardMetrics.side),
             buttonRow.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroCardMetrics.bottomInset),
             buttonRow.topAnchor.constraint(equalTo: slideView.bottomAnchor, constant: 28),
-            buttonRow.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -(HeroCardMetrics.side + HeroCardMetrics.inset)),
+            buttonRow.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -HeroCardMetrics.side),
 
-            pagingDotsBackground.centerXAnchor.constraint(equalTo: centerXAnchor),
-            pagingDotsBackground.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -HeroCardMetrics.dotsBottomInset),
+            pagingDotsBackground.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -HeroCardMetrics.side),
+            pagingDotsBackground.centerYAnchor.constraint(equalTo: buttonRow.centerYAnchor),
 
             pagingDots.topAnchor.constraint(equalTo: pagingDotsBackground.topAnchor, constant: 8),
             pagingDots.bottomAnchor.constraint(equalTo: pagingDotsBackground.bottomAnchor, constant: -8),

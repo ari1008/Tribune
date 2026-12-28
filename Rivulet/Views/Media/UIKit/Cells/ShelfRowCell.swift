@@ -19,6 +19,7 @@ final class ShelfRowCell: UICollectionViewCell {
         case live    // Live TV Browse card (16:9, four across)
         case homeLive // the same card on Home, at Home's margin
         case person  // cast or crew circle (CastCollectionCell), poster width
+        case streaming // a streaming service's square logo (StreamingServiceCell)
         case episode // Search's episode card (EpisodeCollectionCell), the detail page's rail
 
         /// The cell: the lockup's frame, not its resting artwork.
@@ -32,6 +33,7 @@ final class ShelfRowCell: UICollectionViewCell {
             case .poster:           return MediaRowMetrics.poster
             case .music:            return MediaRowMetrics.music
             case .person:           return MediaRowMetrics.person
+            case .streaming:        return MediaRowMetrics.streaming
             case .episode:          return EpisodeCollectionCell.searchTile
             case .live, .homeLive:  return nil
             }
@@ -41,6 +43,7 @@ final class ShelfRowCell: UICollectionViewCell {
         var fullCount: Int {
             switch self {
             case .continueWatching: return MediaRowMetrics.cwFullCount
+            case .streaming:        return MediaRowMetrics.streamingFullCount
             case .episode:          return 4
             case .poster, .music, .person: return MediaRowMetrics.posterFullCount
             case .live, .homeLive:  return MediaRowMetrics.liveFullCount
@@ -285,6 +288,7 @@ final class ShelfRowCell: UICollectionViewCell {
         rowCollectionView.register(PosterSkeletonCell.self, forCellWithReuseIdentifier: PosterSkeletonCell.reuseID)
         rowCollectionView.register(LiveCardCell.self, forCellWithReuseIdentifier: LiveCardCell.reuseID)
         rowCollectionView.register(CastCollectionCell.self, forCellWithReuseIdentifier: CastCollectionCell.reuseID)
+        rowCollectionView.register(StreamingServiceCell.self, forCellWithReuseIdentifier: StreamingServiceCell.reuseID)
         rowCollectionView.register(EpisodeCollectionCell.self, forCellWithReuseIdentifier: EpisodeCollectionCell.reuseID)
 
         contentView.addSubview(headerLabel)
@@ -677,7 +681,7 @@ extension ShelfRowCell: UICollectionViewDataSource, UICollectionViewDelegate {
             switch tileKind {
             case .continueWatching: layout = .continueWatching
             case .music: layout = .music
-            case .poster, .live, .homeLive, .person, .episode: layout = .poster
+            case .poster, .live, .homeLive, .person, .episode, .streaming: layout = .poster
             }
             cell.configure(layout: layout)
             return cell
