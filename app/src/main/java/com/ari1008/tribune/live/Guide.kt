@@ -3,6 +3,14 @@
 
 package com.ari1008.tribune.live
 
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.draw.alpha
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.LazyListScope
+import java.time.temporal.ChronoUnit
+import java.time.ZoneId
+import java.time.Instant
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -78,7 +86,6 @@ import com.ari1008.tribune.ui.RoundButton
 import com.ari1008.tribune.ui.Shelf
 import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.remembersFocus
-import java.util.Calendar
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -86,17 +93,30 @@ private const val MINUTE = 60_000L
 private const val HALF_HOUR = 30 * MINUTE
 private const val SHOWN_DAYS = 4
 
-/** The next [hour] o'clock, [days] days from today. */
-private fun timeOf(now: Long, days: Int, hour: Int): Long = Calendar.getInstance().apply {
-    timeInMillis = now; add(Calendar.DAY_OF_YEAR, days); set(Calendar.HOUR_OF_DAY, hour); set(Calendar.MINUTE, 0); set(Calendar.SECOND, 0); set(Calendar.MILLISECOND, 0)
-}.timeInMillis
+/** The moments the guide leads to: now, this evening while it is to come, then the evening of each day. The same as on the iPhone and the iPad. */
+object GuidePeriods {
+    const val NOW = 0
+    /** Half past eight, [days] days from [now]: when people watch. */
+    fun evening(now: Long, days: Int, zone: ZoneId = ZoneId.systemDefault()): Long =
+        Instant.ofEpochMilli(now).atZone(zone).toLocalDate().plusDays(days.toLong()).atTime(20, 30).atZone(zone).toInstant().toEpochMilli()
+
+    /** By their number: [NOW], 1 for this evening, 2 for tomorrow's and so on. */
+    fun all(now: Long, days: Int, zone: ZoneId = ZoneId.systemDefault()): List<Pair<Int, Long>> =
+        listOf(NOW to now) + (0 until days).map { 1 + it to evening(now, it, zone) }.filter { it.second > now }
+
+    /** The one a moment belongs to. */
+    fun of(time: Long, now: Long, zone: ZoneId = ZoneId.systemDefault()): Int {
+        val days = ChronoUnit.DAYS.between(Instant.ofEpochMilli(now).atZone(zone).toLocalDate(), Instant.ofEpochMilli(time).atZone(zone).toLocalDate()).toInt()
+        return when { days > 0 -> 1 + days; now < evening(now, 0, zone) && time >= evening(now, 0, zone) -> 1; else -> NOW }
+    }
+}
 
 /**
  * The guide by time, which runs left to right. A finger drags the hours and the channels. With a remote the whole
  * guide is one stop that moves its own place in it, so that Up and Down keep the hour whatever the programmes' lengths.
  */
 @Composable
-fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channel>, onReplay: (ReplayId) -> Unit, onWatch: (Channel) -> Unit) {
+fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channel>, onReplay: (ReplayId) -> Unit, onWatch: (Channel) -> Unit, lead: LazyListScope.() -> Unit = {}) {
     val m = LocalMetrics.current
     val density = LocalDensity.current
     val now by rememberNow()
@@ -107,8 +127,8 @@ fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channe
     val first = start - back
     val last = start + SHOWN_DAYS * 86_400_000L - 6 * 3_600_000L
     val perMinute = with(density) { (if (m.isTv) 4.6.dp else 4.2.dp).toPx() }
-    val names = if (m.isPhone) 60.dp else 168.dp
-    val rowHeight = if (m.isTv) 50.dp else if (m.isPhone) 64.dp else 56.dp
+    val names = if (m.isPhone) 92.dp else 168.dp
+    val rowHeight = if (m.isTv) 50.dp else 78.dp
     val list = rememberLazyListState()
     val scope = rememberCoroutineScope()
 
@@ -137,14 +157,15 @@ fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channe
 
     fun press(channel: Channel, programme: Programme?) { if (programme == null || programme.isOn(System.currentTimeMillis())) onWatch(channel) else open = channel to programme }
 
+    // The hour in sight, a little after the left edge: a jump leaves half an hour before it.
+    val period by remember(back) { derivedStateOf { GuidePeriods.of(first + (scroll / perMinute).toLong() * MINUTE + HALF_HOUR + 1, opened) } }
+
     Column(Modifier.fillMaxSize()) {
         Shelf(Modifier.padding(top = 10.dp), gap = 8.dp, vertical = 0.dp) {
-            val jumps = listOf(0L to 0, timeOf(opened, 0, 21) to 1) + (1 until SHOWN_DAYS).map { timeOf(opened, it, 21) to 1 + it }
-            jumps.filter { it.second != 1 || it.first > opened }.forEach { (time, kind) ->
-                item(kind) {
-                    val label = when (kind) { 0 -> stringResource(R.string.live_now); 1 -> stringResource(R.string.live_tonight); 2 -> stringResource(R.string.live_tomorrow); else -> dayName(time) }
-                    Chip(label, false, { at = if (kind == 0) System.currentTimeMillis() else time; move(if (kind == 0) start else time - HALF_HOUR) })
-                }
+            lead()
+            items(GuidePeriods.all(opened, SHOWN_DAYS), key = { it.first }) { (kind, time) ->
+                val label = when (kind) { GuidePeriods.NOW -> stringResource(R.string.live_now); 1 -> stringResource(R.string.live_tonight); 2 -> stringResource(R.string.live_tomorrow); else -> dayName(time) }
+                Chip(label, period == kind, { at = if (kind == GuidePeriods.NOW) System.currentTimeMillis() else time; move(if (kind == GuidePeriods.NOW) start else time - HALF_HOUR) })
             }
         }
         if (m.isTv) Details(here, chosen, now)
@@ -199,12 +220,14 @@ fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channe
                     itemsIndexed(channels, key = { _, it -> it.id }) { i, channel ->
                         Row(Modifier.fillMaxWidth().height(rowHeight).padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
                             val programmes = rememberProgrammes(live, channel, state.guide)
-                            Row(
-                                Modifier.width(names).fillMaxHeight().clickable(enabled = !m.isTv) { onWatch(channel) }.padding(start = if (m.isPhone) 10.dp else m.margin, end = 8.dp),
-                                Arrangement.spacedBy(10.dp), Alignment.CenterVertically,
-                            ) {
-                                Logo(channel, programmes.firstOrNull { it.isOn(now) }?.progress(now), 38.dp)
-                                if (!m.isPhone) Text(channel.title, style = Type.small, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            val logo = @Composable { Logo(channel, programmes.firstOrNull { it.isOn(now) }?.progress(now), if (m.isPhone) 40.dp else 38.dp) }
+                            val beside = Modifier.width(names).fillMaxHeight().clickable(enabled = !m.isTv) { onWatch(channel) }
+                            if (m.isPhone) Column(beside.padding(horizontal = 6.dp), Arrangement.spacedBy(4.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                                logo()
+                                Text(channel.title, style = Type.note, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            } else Row(beside.padding(start = m.margin, end = 8.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                                logo()
+                                Text(channel.title, style = Type.note, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             }
                             Programmes(programmes, first, last, width, perMinute, { scroll }, now, if (focused && i == row) at else null, !m.isTv, marks[channel.id].orEmpty(), { if (it != null) open = channel to it }) { press(channel, it) }
                         }
@@ -248,14 +271,14 @@ private fun Programmes(
         val from = first + ((screen - 1).coerceAtLeast(0) * width / perMinute).toLong() * MINUTE
         val until = first + ((screen + 2) * width / perMinute).toLong() * MINUTE
         val near = programmes.filter { it.stop > from && it.start < until && it.stop > first && it.start < last }
-        if (near.isEmpty()) Cell(stringResource(R.string.live_no_programme), null, false, cursor != null, touch, Modifier.fillMaxSize()) { onPress(null) }
+        if (near.isEmpty()) Cell(stringResource(R.string.live_no_programme), null, null, null, false, cursor != null, touch, Modifier.fillMaxSize()) { onPress(null) }
         near.forEach { programme ->
             key(programme.start) {
                 val left = (maxOf(programme.start, first) - first) / MINUTE.toFloat() * perMinute
                 val right = (minOf(programme.stop, last) - first) / MINUTE.toFloat() * perMinute
                 // Wider than the screen when it lasts long, which a plain width would cut.
                 Cell(
-                    programme.title, "${hour(programme.start)} – ${hour(programme.stop)}", programme.isOn(now), cursor != null && programme.isOn(cursor), touch,
+                    programme.title, "${hour(programme.start)} – ${hour(programme.stop)}", programme.about.takeIf { touch }, if (programme.isOn(now)) programme.progress(now) else null, programme.stop <= now, cursor != null && programme.isOn(cursor), touch,
                     Modifier.offset { IntOffset((left - scroll()).toInt(), 0) }.wrapContentWidth(Alignment.Start, unbounded = true).width(with(density) { (right - left).toDp() }).fillMaxHeight(),
                     // A long programme keeps its name in sight while its start is off the screen.
                     { (scroll() - left).coerceIn(0f, (right - left - 60 * perMinute / 4).coerceAtLeast(0f)).toInt() },
@@ -267,20 +290,23 @@ private fun Programmes(
 }
 
 @Composable
-private fun Cell(title: String, time: String?, on: Boolean, selected: Boolean, touch: Boolean, modifier: Modifier, shift: () -> Int = { 0 }, isMarked: Boolean = false, onLong: () -> Unit = {}, onClick: () -> Unit) {
+private fun Cell(title: String, time: String?, about: String?, progress: Float?, isOver: Boolean, selected: Boolean, touch: Boolean, modifier: Modifier, shift: () -> Int = { 0 }, isMarked: Boolean = false, onLong: () -> Unit = {}, onClick: () -> Unit) {
     val shape = RoundedCornerShape(8.dp)
     Box(
-        modifier.padding(end = 2.dp).clip(shape).background(if (selected) Color.White else if (on) Palette.raised else Palette.surface)
+        modifier.padding(end = 2.dp).clip(shape).background(if (selected) Color.White else if (progress != null) Palette.raised else Palette.surface).alpha(if (isOver && !selected) 0.5f else 1f)
             .then(if (touch) Modifier.combinedClickable(onLongClick = onLong, onClick = onClick) else Modifier),
         Alignment.CenterStart,
     ) {
         Column(Modifier.offset { IntOffset(shift(), 0) }.padding(horizontal = 10.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (isMarked) Box(Modifier.size(9.dp).background(Palette.live, CircleShape))
-                Text(title, color = if (selected) Palette.onWhite else Palette.text, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(title, color = if (selected) Palette.onWhite else Palette.text, style = Type.card, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            if (time != null) Text(time, color = if (selected) Color(0xFF55555B) else Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (time != null) Text(time, color = if (selected) Color(0xFF55555B) else Palette.secondary, style = Type.note, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (about != null) Text(about, color = Palette.secondary, style = Type.note, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        // How far it is, along the bottom.
+        if (progress != null) Box(Modifier.align(Alignment.BottomStart).fillMaxWidth(progress).height(3.dp).background(Palette.progress))
     }
 }
 

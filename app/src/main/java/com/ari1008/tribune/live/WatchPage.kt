@@ -3,6 +3,11 @@
 
 package com.ari1008.tribune.live
 
+import androidx.compose.foundation.layout.height
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -103,10 +108,11 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
     val context = LocalContext.current
     val playback = remember { LivePlayback(context.applicationContext, state.source, app.http, app.line, copies = live::copies, switches = { live.state.value.choices.switches }, recorded = { c -> app.recordings.running(c.id)?.let { r -> GrowingFile.Factory(app.recordings.file(r)) { app.recordings.running(c.id)?.id == r.id } } }) }
     // Fixed when the page opens: a star taken off must not move the channels under the remote.
-    val channels = remember { state.inGroup(page.group).ifEmpty { state.channels } }
+    val channels = remember { live.listed(page.group).ifEmpty { state.channels } }
     var place by remember { mutableIntStateOf(channels.indexOfFirst { it.id == page.channel }.coerceAtLeast(0)) }
     var controls by remember { mutableStateOf(true) }
-    var choosing by remember { mutableStateOf(false) }
+    // The remote is on the buttons, and no longer changes the channel with Up and Down.
+    var handling by remember { mutableStateOf(false) }
     var picking by remember { mutableStateOf(false) }
     var uses by remember { mutableIntStateOf(0) }
     var recording by remember { mutableStateOf<Pair<Channel, Programme?>?>(null) }
@@ -133,30 +139,36 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
     LifecycleEventEffect(Lifecycle.Event.ON_START) { if (left) { left = false; if (risk == null) playback.retry() } }
     val small = rememberSmallWindow(playback.isPlaying, playback.size)
     WholeScreen(m.form == Form.PHONE, playback.isPlaying)
+    // What was watched for a moment comes back on Home and on the live page.
+    LaunchedEffect(picked.id, playback.isPlaying) { if (playback.isPlaying) { delay(5_000); live.watched(picked) } }
     fun step(by: Int) { place = (place + by).mod(channels.size) }
 
-    LaunchedEffect(controls, uses, playback.isPlaying, choosing, picking, recording, qualities) { if (controls && playback.isPlaying && !choosing && !picking && !qualities && recording == null) { delay(4000); controls = false } }
-    BackHandler(choosing || (tv && controls && playback.isPlaying)) { if (choosing) choosing = false else controls = false }
+    LaunchedEffect(controls, uses, playback.isPlaying, picking, recording, qualities) { if (controls && playback.isPlaying && !picking && !qualities && recording == null) { delay(if (handling) 8000 else 4000); controls = false } }
+    BackHandler(tv && controls && playback.isPlaying) { controls = false }
     if (risk != null) { LineQuestion(app, risk, onClose); return }
     val picture = remember { FocusRequester() }
     val button = remember { FocusRequester() }
     var onPicture by remember { mutableStateOf(false) }
-    LaunchedEffect(controls, choosing, playback.failed) { if (tv && !choosing) runCatching { if (controls && uses > 1 && !playback.isWaiting && !playback.failed) button.requestFocus() else picture.requestFocus() } }
+    LaunchedEffect(controls, handling, playback.failed) {
+        if (!controls) handling = false
+        if (tv) runCatching { if (controls && handling && !playback.failed) button.requestFocus() else picture.requestFocus() }
+    }
 
     Box(
         Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { event ->
             uses++
-            if (event.type != KeyEventType.KeyDown || choosing) return@onPreviewKeyEvent false
+            if (event.type != KeyEventType.KeyDown) return@onPreviewKeyEvent false
             when (event.key) {
-                Key.ChannelUp, Key.PageUp, Key.DirectionUp -> { step(-1); true }
-                Key.ChannelDown, Key.PageDown, Key.DirectionDown -> { step(1); true }
+                Key.ChannelUp, Key.PageUp -> { step(-1); true }
+                Key.ChannelDown, Key.PageDown -> { step(1); true }
                 else -> false
             }
         }.onKeyEvent { event ->
-            if (event.type != KeyEventType.KeyDown || choosing || !onPicture) return@onKeyEvent false
+            if (event.type != KeyEventType.KeyDown || !onPicture) return@onKeyEvent false
             when (event.key) {
-                Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionRight -> { if (playback.failed) playback.retry() else { controls = true; runCatching { button.requestFocus() } }; true }
-                Key.DirectionLeft -> { choosing = true; true }
+                Key.DirectionUp -> { step(-1); true }
+                Key.DirectionDown -> { step(1); true }
+                Key.DirectionCenter, Key.Enter, Key.NumPadEnter, Key.DirectionRight, Key.DirectionLeft -> { if (playback.failed) playback.retry() else { controls = true; handling = true }; true }
                 else -> false
             }
         },
@@ -169,31 +181,43 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
         if (word != null && !small.isOpen) Text(
             word, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 24.dp).background(Color(0xCC000000), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), style = Type.small,
         )
-        AnimatedVisibility((controls || playback.failed) && !choosing && !picking && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
-            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(0x80000000), 0.3f to Color.Transparent, 0.55f to Color.Transparent, 1f to Color(0xE6000000)))) {
-                Box(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = m.margin, vertical = if (tv) 32.dp else 12.dp)) {
-                    if (!tv) {
-                        RoundButton(Icons.back, stringResource(R.string.back), onClose, tint = Color(0x66000000))
-                        if (own == null) RoundButton(Icons.cast, stringResource(R.string.cast_pick), { picking = true }, Modifier.align(Alignment.TopEnd), tint = Color(0x66000000))
+        AnimatedVisibility((controls || playback.failed) && !picking && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0f to Color(if (tv) 0x00000000 else 0xB3000000), 0.35f to Color.Transparent, 0.5f to Color.Transparent, 1f to Color(0xE6000000)))) {
+                Box(Modifier.fillMaxSize().safeDrawingPadding().padding(vertical = if (tv) 24.dp else 12.dp)) {
+                    val glass = Color(0x66000000)
+                    val now by rememberNow()
+                    val on = rememberProgrammes(live, channel, state.guide).firstOrNull { it.isOn(now) }
+                    val copy = ChannelName(channel.provided).quality?.label?.takeIf { copies.size > 1 && !channel.title.endsWith(it) }
+                    val what = @Composable { modifier: Modifier -> What(channel, on, now, own != null, copy, modifier) }
+                    val buttons = @Composable {
+                        val starred = channel.id in state.favorites
+                        if (on != null && own == null && channel.keeps(on, now)) ActionButton(stringResource(R.string.live_start), { onOpen(Page.Play("${ReplayId(channel.replayId, on.start, on.stop, on.title)}")) }, icon = Icons.previous)
+                        if (own != null) ActionButton(stringResource(R.string.recording_stop), { app.recordings.stop(own) }, icon = Icons.stop)
+                        else ActionButton(stringResource(R.string.record), { recording = channel to on }, icon = Icons.record)
+                        RoundButton(if (starred) Icons.star else Icons.starOutline, stringResource(if (starred) R.string.live_in_mine else R.string.live_add_mine), { live.toggleFavorite(channel) }, size = m.button, tint = Palette.raised)
+                        if (copies.size > 1 && own == null) RoundButton(Icons.quality, stringResource(R.string.live_quality), { qualities = true }, size = m.button, tint = Palette.raised)
+                        if (state.allowsMultiview) RoundButton(Icons.tiles, stringResource(R.string.multiview), { onOpen(Page.Multiview(listOf(picked.id))) }, size = m.button, tint = Palette.raised)
                     }
-                    val starred = channel.id in state.favorites
-                    Column(Modifier.align(Alignment.BottomStart), Arrangement.spacedBy(14.dp)) {
-                        Now(live, state, channel, own != null, ChannelName(channel.provided).quality?.label?.takeIf { copies.size > 1 && !channel.title.endsWith(it) })
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            ActionButton(stringResource(R.string.live_channels), { choosing = true }, Modifier.focusRequester(button), Icons.list)
-                            ActionButton(stringResource(if (starred) R.string.live_in_mine else R.string.live_add_mine), { live.toggleFavorite(channel) }, icon = if (starred) Icons.star else Icons.starOutline)
-                            val on = rememberProgrammes(live, channel, state.guide).firstOrNull { it.isOn(System.currentTimeMillis()) }
-                            if (own != null) RoundButton(Icons.stop, stringResource(R.string.recording_stop), { app.recordings.stop(own) })
-                            else RoundButton(Icons.record, stringResource(R.string.record), { recording = channel to on })
-                            if (on != null && own == null && channel.keeps(on, System.currentTimeMillis())) RoundButton(Icons.replay, stringResource(R.string.live_from_start), { onOpen(Page.Play("${ReplayId(channel.replayId, on.start, on.stop, on.title)}")) })
-                            if (copies.size > 1 && own == null) RoundButton(Icons.quality, stringResource(R.string.live_quality), { qualities = true })
-                            if (state.allowsMultiview) RoundButton(Icons.tiles, stringResource(R.string.multiview), { onOpen(Page.Multiview(listOf(picked.id))) })
-                            if (!tv) {
-                                RoundButton(Icons.up, stringResource(R.string.live_previous), { step(-1) })
-                                RoundButton(Icons.down, stringResource(R.string.live_following), { step(1) })
-                                small.open?.let { RoundButton(Icons.small, stringResource(R.string.small_window), it) }
-                            }
+                    if (!tv) Row(Modifier.fillMaxWidth().padding(horizontal = m.margin), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        RoundButton(Icons.close, stringResource(R.string.close), onClose, tint = glass)
+                        small.open?.let { RoundButton(Icons.small, stringResource(R.string.small_window), it, tint = glass) }
+                        what(Modifier.weight(1f))
+                        if (own == null) RoundButton(Icons.cast, stringResource(R.string.cast_pick), { picking = true }, tint = glass)
+                    }
+                    Column(Modifier.align(Alignment.BottomStart), Arrangement.spacedBy(12.dp)) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = m.margin), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                            if (tv) what(Modifier.weight(1f))
+                            buttons()
                         }
+                        Row(Modifier.padding(horizontal = m.margin), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                            if (on != null) {
+                                Text(hour(on.start), style = Type.note)
+                                ProgressLine(on.progress(now), Modifier.weight(1f).clip(CircleShape))
+                            }
+                            LiveBadge()
+                            if (on != null) Text(hour(on.stop), style = Type.note)
+                        }
+                        Strip(live, state, channels, place, Modifier.focusRequester(button)) { place = it }
                     }
                 }
             }
@@ -211,56 +235,46 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
             app.cast.start(LiveCastSource(app, channel, page.group), device)
             onCast()
         }
-        if (choosing && !small.isOpen) Channels(live, state, channels, place, onClose = { choosing = false }) { place = it; choosing = false }
     }
 }
 
 /** What tells one copy of a station from another: its quality, and its folder. */
 private fun Channel.copyLabel(): String = listOfNotNull(ChannelName(provided).quality?.label, group ?: provided).joinToString(" · ")
 
-/** The channel and what is on it, with what follows. */
+/** What is on, and the channel it is on. */
 @Composable
-private fun Now(live: LiveTv, state: LiveState, channel: Channel, isRecorded: Boolean, copy: String?) {
-    val now by rememberNow()
-    val programmes = rememberProgrammes(live, channel, state.guide)
-    val on = programmes.firstOrNull { it.isOn(now) }
-    val next = programmes.firstOrNull { it.start > now }
-    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
-        Logo(channel, on?.progress(now), 60.dp)
-        Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) { LiveBadge(); if (isRecorded) RecordingDot(); Text(listOfNotNull(channel.title, copy).joinToString(" · "), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-            if (on != null) {
-                Text(on.title, style = Type.page, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(hour(on.start), style = Type.small)
-                    ProgressLine(on.progress(now), Modifier.weight(1f).clip(CircleShape))
-                    Text(hour(on.stop), style = Type.small)
-                }
+private fun What(channel: Channel, on: Programme?, now: Long, isRecorded: Boolean, copy: String?, modifier: Modifier) {
+    Row(modifier, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Logo(channel, on?.progress(now), if (LocalMetrics.current.isTv) 58.dp else 48.dp)
+        Column {
+            Text(on?.title ?: channel.title, style = Type.heading, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                val words = listOfNotNull(channel.title.takeIf { on != null }, copy, on?.category)
+                if (words.isNotEmpty()) Text(words.joinToString(" · "), style = Type.detail, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (isRecorded) RecordingDot()
             }
-            if (next != null) Text(stringResource(R.string.live_then, hour(next.start), next.title), color = Palette.text.copy(alpha = 0.8f), style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
 
+/** The channels around the one watched, which is white. On a TV white is where the remote is, so the one watched is only lighter there. */
 @Composable
-private fun Channels(live: LiveTv, state: LiveState, channels: List<Channel>, place: Int, onClose: () -> Unit, onPick: (Int) -> Unit) {
+private fun Strip(live: LiveTv, state: LiveState, channels: List<Channel>, place: Int, here: Modifier, onPick: (Int) -> Unit) {
+    val m = LocalMetrics.current
     val now by rememberNow()
-    val here = remember { FocusRequester() }
-    val list = rememberLazyListState((place - 2).coerceAtLeast(0))
-    LaunchedEffect(Unit) { runCatching { here.requestFocus() } }
-    val tv = LocalMetrics.current.isTv
-    Box(Modifier.fillMaxSize().background(Color(0x66000000)).pointerInput(Unit) { detectTapGestures { onClose() } }) {
-        LazyColumn(Modifier.width(380.dp).fillMaxHeight().background(Palette.background.copy(alpha = 0.94f)).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding().padding(horizontal = 12.dp, vertical = 12.dp), list) {
-            itemsIndexed(channels, key = { _, it -> it.id }) { i, channel ->
-                val on = rememberProgrammes(live, channel, state.guide).firstOrNull { it.isOn(now) }
-                Pressable({ onPick(i) }, Modifier.fillMaxWidth().then(if (i == place) Modifier.focusRequester(here) else Modifier), RoundedCornerShape(12.dp), grows = false, outlined = false) { focused ->
-                    val lit = focused && tv
-                    Row(Modifier.fillMaxWidth().background(if (lit) Color.White else if (i == place) Palette.raised else Color.Transparent).padding(8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-                        Logo(channel, on?.progress(now), 40.dp)
-                        Column(Modifier.weight(1f)) {
-                            Text(channel.title, color = if (lit) Palette.onWhite else Palette.text, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            if (on != null) Text(on.title, color = if (lit) Color(0xFF55555B) else Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
+    val row = rememberLazyListState((place - 1).coerceAtLeast(0))
+    LaunchedEffect(place) { row.animateScrollToItem((place - 1).coerceAtLeast(0)) }
+    LazyRow(Modifier.fillMaxWidth(), row, PaddingValues(horizontal = m.margin, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        itemsIndexed(channels, key = { _, it -> it.id }) { i, channel ->
+            val on = rememberProgrammes(live, channel, state.guide).firstOrNull { it.isOn(now) }
+            Pressable({ onPick(i) }, Modifier.width(196.dp).then(if (i == place) here else Modifier).semantics { selected = i == place }, RoundedCornerShape(12.dp), grows = false, outlined = false) { focused ->
+                val lit = if (m.isTv) focused else i == place
+                Row(Modifier.fillMaxWidth().height(60.dp).background(if (lit) Color.White else if (i == place) Color(0xFF55555B) else Palette.raised).padding(horizontal = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                    Logo(channel, on?.progress(now), 42.dp)
+                    Column(Modifier.weight(1f)) {
+                        val soft = if (lit) Color(0xFF55555B) else Palette.secondary
+                        Text(channel.title, color = if (on != null) soft else if (lit) Palette.onWhite else Palette.text, style = Type.note, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (on != null) Text(on.title, color = if (lit) Palette.onWhite else Palette.text, style = Type.card, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
             }

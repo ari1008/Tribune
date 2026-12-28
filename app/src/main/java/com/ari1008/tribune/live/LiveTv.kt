@@ -197,6 +197,23 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         found
     }
 
+    /** What [ON_NOW] showed last, for the player to go through the same channels. */
+    var onNow: List<Channel> = emptyList(); private set
+
+    /** The stations with a programme at this moment: the person's own first, then in the order of the subscription. A station shows once. */
+    suspend fun readOnNow(): List<Channel> {
+        val at = System.currentTimeMillis()
+        val seen = _state.value
+        val countries = countries()
+        val on = airings(seen.channels.filter { CountryLineup.isStation(it) && isPresentable(it) }, at, at + 1) { it.isOn(at) }.mapTo(HashSet()) { it.first.id }
+        val stations = HashSet<String>()
+        onNow = withContext(Dispatchers.Default) {
+            seen.channels.filter { it.id in on }.sortedBy { if (it.id in seen.favorites) 0 else 1 }
+                .filter { stations.add("${countries[it.id]}|${ChannelName.of(it).station}") }.take(ON_NOW_MOST)
+        }
+        return onNow
+    }
+
     /** The other copies of a station, in any folder, best picture first; [channel] is one of them. Two countries can use one name, so those that are known must agree. */
     suspend fun copies(channel: Channel): List<Channel> {
         val index = try { index() } catch (e: CancellationException) { currentCoroutineContext().ensureActive(); return listOf(channel) }
@@ -528,7 +545,8 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         const val USER_AGENT = "Tribune/${BuildConfig.VERSION_NAME}"
         private const val FRESH_MS = 12 * 3_600_000L
         private const val OWN = 0
-        private const val LATELY = 12
+        private const val ON_NOW_MOST = 150
+private const val LATELY = 12
         const val KEPT_BEFORE_MS = 4 * 3_600_000L
         /** Days of the past take room: those of the channels that can be seen again only. */
         const val ARCHIVE_MS = 3 * 86_400_000L
