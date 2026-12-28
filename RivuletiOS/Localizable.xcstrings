@@ -1,9 +1,7 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
-    "" : {
-
-    },
+    "" : {},
     " " : {
       "localizations" : {
         "ru" : {
@@ -3982,6 +3980,16 @@
         }
       }
     },
+    "Add Another %@ Server" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un autre serveur %@"
+          }
+        }
+      }
+    },
     "Add Another Guide…" : {
       "localizations" : {
         "fr" : {
@@ -5288,12 +5296,32 @@
         }
       }
     },
+    "Ask for It on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander sur %@"
+          }
+        }
+      }
+    },
     "Ask for Stars at the End" : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demander des étoiles à la fin"
+          }
+        }
+      }
+    },
+    "Ask on Discord for %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander sur Discord pour %@"
           }
         }
       }
@@ -18826,6 +18854,16 @@
         }
       }
     },
+    "If this server's owner takes requests on Discord or on a web page, paste the link here. A button then opens it from Requests, with the title ready to paste." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si le propriétaire de ce serveur prend les demandes sur Discord ou sur une page web, collez le lien ici. Un bouton l'ouvre alors depuis Demandes, avec le titre prêt à coller."
+          }
+        }
+      }
+    },
     "If your account has several profiles, write the profile after the username, like name#Profile." : {
       "localizations" : {
         "fr" : {
@@ -20195,6 +20233,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "J’aime"
+          }
+        }
+      }
+    },
+    "Link" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lien"
           }
         }
       }
@@ -23692,6 +23740,16 @@
         }
       }
     },
+    "Not Shown" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas affiché"
+          }
+        }
+      }
+    },
     "Not started, so Dispatcharr can finish its recording." : {
       "localizations" : {
         "fr" : {
@@ -25476,6 +25534,16 @@
         }
       }
     },
+    "Paste the whole address, for example https://discord.gg/ and what follows." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Collez l'adresse entière, par exemple https://discord.gg/ et la suite."
+          }
+        }
+      }
+    },
     "Pause" : {
       "localizations" : {
         "de" : {
@@ -26154,6 +26222,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放第一集"
+          }
+        }
+      }
+    },
+    "Play First From" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire d'abord depuis"
           }
         }
       }
@@ -28576,6 +28654,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ 中最近新增"
+          }
+        }
+      }
+    },
+    "Recently Added Movies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films ajoutés récemment"
+          }
+        }
+      }
+    },
+    "Recently Added TV Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries ajoutées récemment"
           }
         }
       }
@@ -33166,6 +33264,16 @@
         }
       }
     },
+    "Sign In to a Request Server" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter à un serveur de demandes"
+          }
+        }
+      }
+    },
     "Sign in to iCloud in the Settings app to sync." : {
       "localizations" : {
         "de" : {
@@ -36417,6 +36525,16 @@
         }
       }
     },
+    "That isn't a link." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n'est pas un lien."
+          }
+        }
+      }
+    },
     "That playlist URL doesn't look right. Check it and try again." : {
       "localizations" : {
         "de" : {
@@ -38633,6 +38751,16 @@
         }
       }
     },
+    "The title is copied, ready to paste." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le titre est copié, prêt à coller."
+          }
+        }
+      }
+    },
     "The TV couldn't play this." : {
       "localizations" : {
         "fr" : {
@@ -39325,6 +39453,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此伺服器的 HTTPS 憑證不受信任。請嘗試使用其 http:// 位址。"
+          }
+        }
+      }
+    },
+    "This server's owner takes requests there. Search for the title first: it may already be here." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le propriétaire de ce serveur prend les demandes à cet endroit. Cherchez d'abord le titre : il est peut-être déjà là."
           }
         }
       }
@@ -43245,6 +43383,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Si aucun pays n’est choisi, ils sont tous lus. Un dossier dont le pays n’est pas reconnu est lu tant que vous ne le désactivez pas."
+          }
+        }
+      }
+    },
+    "With several servers, a child sees only those you choose a user for. A movie one of them rates too old for the child stays hidden on all of them." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec plusieurs serveurs, un enfant ne voit que ceux pour lesquels vous choisissez un utilisateur. Un film que l'un d'eux classe pour plus âgé reste caché sur tous."
           }
         }
       }

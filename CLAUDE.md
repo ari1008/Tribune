@@ -421,16 +421,19 @@ sidebar.
 - **A child's profile** (`Viewer.childAge`): `MediaProviderRegistry` hands out each server inside a `ChildSafeProvider`,
   which keeps the titles whose rating suits (`AgeRating`, unrated ones hidden). Get providers from the registry's
   functions, never from `providers`; a server's Live TV reads `signedInSecondaryProviders`. No IPTV films, music,
-  requests or settings, and `AdultLock` never opens. Leaving takes a code (`codeHolder`), so the first person needs one.
+  requests or settings, and `AdultLock` never opens. With several Emby servers, a child sees only those the first person
+  gave them a user on, and a title one server rates too old stays out of all (`RefusedTitles`). Leaving takes a code (`codeHolder`), so the first person needs one.
 - **Whose Live TV** (`LiveTVDataStore.applyProfileRestrictions`): the home's sources are for people with
   `Viewer.watchesLiveTV`; a source added by anyone but the first person is theirs alone (`sourceOwners`, saved and synced
   with it). A source not for who is here is withheld, never deleted. `mayStart` asks before a channel takes a stream
   the panel says is in use on another device (`isTakenElsewhere`).
 - **Manage** (`RivuletCore/Manage`): `HomeManager` is offered to the first person only, when their Emby user is an
-  administrator (`EmbyAdmin.signedIn`) or their Seerr account manages requests. A user's policy goes back whole
+  administrator (`EmbyAdmin.signedIn`, one per server they administer; a change goes to the server picked only) or their Seerr account manages requests. A user's policy goes back whole
   (`AnyJSON`), read again just before: Emby takes a missing setting for its default. Never limit an administrator.
 - **Seerr has one account per person** (`SeerrSession.use(viewer:)`), so a request carries their name; only the first
   person's syncs. Pages ask `isOffered` (the home has a Seerr), not `isSignedIn`.
+- **A server whose owner takes requests elsewhere has a link** (`RequestLinks`: Discord or a web page, one per Emby
+  server, never hard-coded). Pages that lead to requests ask `RequestLinks.isRequestingOffered`.
 - **Apple TV users: one Rivulet, a profile each** (`AppleTVUsers`, `HouseholdDefaults`).
   The app runs as each Apple TV user (`runs-as-current-user-with-user-independent-keychain`),
   which splits UserDefaults and the Keychain per user. `HouseholdDefaults` mirrors the
@@ -1044,7 +1047,7 @@ which never names a backend.
 
 - **One GUI for every server.** No Jellyfin-only or Emby-only surface. A Plex-only feature
   is simply absent on a Jellyfin or Emby item.
-- **Never merge across servers, except Continue Watching.** Each server's
+- **Never merge across servers, except Continue Watching and several Emby servers (next rule).** Each server's
   libraries and Home rows show on their own, labelled by server. With more than
   one server signed in, Continue Watching is ONE row (`ContinueWatchingRow`,
   `ContinueWatchingMerge`): the same title on two servers is one card, matched
@@ -1052,6 +1055,14 @@ which never names a backend.
   Plex to Plex costs no request (`plex://` guids, `includeGuids=1` on the hub);
   show ids for episodes come from one batched lookup per server, kept forever.
   A card's Mark Watched / Remove reach every copy.
+- **Several Emby servers are shown as one library** (`JoinedTitles`, `JoinedProvider`), on the device only: no film,
+  account, request or watched mark goes from one server to another. Titles join on a TMDB, IMDb or TVDB id, never on a
+  name. `MediaProviderRegistry.joinedServers` is their order, the preferred server first, and is empty with one; the
+  registry then hands each one out inside a `JoinedProvider`, which adds the seasons of the others and falls back to a
+  copy when its server is off. Progress and Mark Watched go to the server that plays. What must look at one server alone
+  (copies, ownership, managing) takes `provider.alone`.
+- **The first Emby keeps its old storage keys** (`EmbySession+Servers`): an older version reads that one, and leaves the
+  others' vault entries alone. Pass the server's provider id to `EmbySession`; nil means the first.
 - **The account's other Plex servers (#87) ride the same seam.** The selected
   server keeps `PlexDataStore` and the legacy `.plex` paths; every other server
   on the account is a `PlexProvider` from `PlexExtraServers` (RivuletCore:
@@ -1242,7 +1253,7 @@ owner steps (developer portal, CloudKit schema deploy, profiles) are in
 - **Credentials ride one CloudKit record, encrypted with `encryptedValues`.**
   `AccountVault` holds the record, `AccountSyncCoordinator` runs a cycle, and the
   kinds (`SyncedAccountKind`: Plex, Live TV, backup guides, Jellyfin, Emby, Silo, Seerr,
-  MDBList, TMDB, subtitle services) live in RivuletCore beside
+  MDBList, TMDB, subtitle services, request links) live in RivuletCore beside
   their sessions. A new account type is one kind registered in `CloudSync.accountKinds`,
   not a per-app hook. Adoption verifies the token with one authenticated call first.
 - **Sign-out asks "this device only" or "all devices" when the account is shared**

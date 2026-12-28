@@ -5011,6 +5011,16 @@
         }
       }
     },
+    "Add Another %@ Server" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ajouter un autre serveur %@"
+          }
+        }
+      }
+    },
     "Add Anyway" : {
       "localizations" : {
         "fr" : {
@@ -6393,6 +6403,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "插圖"
+          }
+        }
+      }
+    },
+    "Ask Elsewhere" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander ailleurs"
+          }
+        }
+      }
+    },
+    "Ask for It on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander sur %@"
+          }
+        }
+      }
+    },
+    "Ask for: %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À demander : %@"
+          }
+        }
+      }
+    },
+    "Ask on Discord for %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander sur Discord pour %@"
           }
         }
       }
@@ -27715,6 +27765,16 @@
         }
       }
     },
+    "Not Shown" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas affiché"
+          }
+        }
+      }
+    },
     "Not started, so Dispatcharr can finish its recording." : {
       "localizations" : {
         "fr" : {
@@ -28303,6 +28363,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "開啟"
+          }
+        }
+      }
+    },
+    "On %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur %@"
           }
         }
       }
@@ -30546,6 +30616,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放第一集"
+          }
+        }
+      }
+    },
+    "Play First From" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lire d'abord depuis"
           }
         }
       }
@@ -33769,6 +33849,26 @@
         }
       }
     },
+    "Recently Added Movies" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Films ajoutés récemment"
+          }
+        }
+      }
+    },
+    "Recently Added TV Shows" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Séries ajoutées récemment"
+          }
+        }
+      }
+    },
     "Recently Searched" : {
       "localizations" : {
         "de" : {
@@ -36221,6 +36321,16 @@
         }
       }
     },
+    "Request Link" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lien pour les demandes"
+          }
+        }
+      }
+    },
     "Request movies and TV shows from your Seerr or Silo server. Requests joins the sidebar once you are signed in." : {
       "localizations" : {
         "fr" : {
@@ -37767,6 +37877,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已儲存的 PIN 碼已失效，請輸入你的 PIN 碼。"
+          }
+        }
+      }
+    },
+    "Scan this code with your phone to open the place where this server's owner takes requests." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez ce code avec votre téléphone pour ouvrir l'endroit où le propriétaire de ce serveur prend les demandes."
           }
         }
       }
@@ -45625,6 +45745,16 @@
         }
       }
     },
+    "The Discord invitation or web page where this server's owner takes requests, or nothing to remove it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L'invitation Discord ou la page web où le propriétaire de ce serveur prend les demandes, ou rien pour l'enlever."
+          }
+        }
+      }
+    },
     "The download is too large." : {
       "localizations" : {
         "de" : {
@@ -47189,6 +47319,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器已停止轉換。"
+          }
+        }
+      }
+    },
+    "The server this page is about. Select to see the next one." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le serveur dont parle cette page. Sélectionnez pour voir le suivant."
           }
         }
       }
@@ -51900,6 +52040,16 @@
         }
       }
     },
+    "Use a second %@ server too. A title both have shows once." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilise aussi un deuxième serveur %@. Un titre présent sur les deux apparaît une fois."
+          }
+        }
+      }
+    },
     "Use English Subtitles" : {
       "localizations" : {
         "de" : {
@@ -53701,6 +53851,16 @@
         }
       }
     },
+    "When several servers have a title, play it from this one first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand plusieurs serveurs ont un titre, le lire d'abord depuis celui-ci."
+          }
+        }
+      }
+    },
     "When the credits start, Up Next opens the next episode card, Skip Button shows only Skip Credits, and Off waits for the end. Countdown decides whether the next episode autoplays." : {
       "localizations" : {
         "de" : {
@@ -53811,6 +53971,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "觀看時間"
+          }
+        }
+      }
+    },
+    "Where this server's owner takes requests, such as Discord. Requests then shows a code to scan." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Où le propriétaire de ce serveur prend les demandes, comme Discord. Demandes affiche alors un code à scanner."
           }
         }
       }
