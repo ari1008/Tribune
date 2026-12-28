@@ -235,8 +235,8 @@ enum MacSettingsKeys {
 }
 
 extension PlexSession {
-    /// The sidebar's Discover row and its Go menu item: TMDB's rows, offered with Plex signed in, as on tvOS.
-    var showsDiscover: Bool { isSignedIn }
+    /// The sidebar's Discover row and its Go menu item: who gets them is the same on every app.
+    var showsDiscover: Bool { DiscoverOffer.isOffered(plexSignedIn: isSignedIn) }
 }
 
 extension BrowseStore {

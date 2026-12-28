@@ -8323,6 +8323,16 @@
         }
       }
     },
+    "Can't reach %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre %@"
+          }
+        }
+      }
+    },
     "Can't Reach Your Server" : {
       "localizations" : {
         "de" : {
@@ -22628,6 +22638,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隔離對白"
+          }
+        }
+      }
+    },
+    "It may have what's missing here. You can make a request once it answers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il a peut-être ce qui manque ici. Vous pourrez faire une demande quand il répondra."
           }
         }
       }

@@ -38,7 +38,8 @@ struct IOSTitleRequestButton: View {
     }
 }
 
-/// What a title's page says under its buttons about asking for it: where the request stands, and the servers' own links.
+/// What a title's page says under its buttons about asking for it: where the request stands, and the servers' own links,
+/// or the server to hear from first.
 struct IOSTitleRequestStatus: View {
     let request: TitleRequest
 
@@ -48,8 +49,34 @@ struct IOSTitleRequestStatus: View {
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(request.status.tint)
         }
+        if let unanswered = request.unanswered {
+            IOSUnansweredServers(text: unanswered, isLooking: request.isLooking) { Task { await request.lookAgain() } }
+        }
         if let message = request.title?.requestMessage {
             ForEach(request.places) { IOSRequestPlaceButton(place: $0, message: message).buttonStyle(.appRaised) }
+        }
+    }
+}
+
+/// In place of Request while a server that may have the title is off.
+struct IOSUnansweredServers: View {
+    let text: String
+    let isLooking: Bool
+    let lookAgain: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label(text, systemImage: "exclamationmark.triangle").font(.subheadline.weight(.semibold))
+            Text("It may have what's missing here. You can make a request once it answers.")
+                .font(.footnote)
+                .foregroundStyle(AppTheme.secondaryText)
+            Button(action: lookAgain) {
+                Label("Try Again", systemImage: "arrow.clockwise")
+                    .opacity(isLooking ? 0 : 1)
+                    .overlay { if isLooking { ProgressView() } }
+            }
+            .buttonStyle(.appRaised)
+            .disabled(isLooking)
         }
     }
 }

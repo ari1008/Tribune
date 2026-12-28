@@ -228,43 +228,36 @@ final class RequestsViewController: SideListPageViewController {
         work?.cancel()
         work = Task { [weak self] in
             do {
-                async let owned = SignedInServers.names(having: tile.title)
+                async let owned = tile.title.look(on: SignedInServers.providers, within: .seconds(5))
                 let title = try await client.title(tile.title.id)
-                let servers = await owned
+                let look = await owned
                 guard !Task.isCancelled, let self, presentedViewController == nil, view.window != nil else { return }
                 updated[title.id] = title
                 let status = tile.request?.availability ?? title.availability
                 let taken = tile.request.flatMap { $0.canCancel ? $0 : nil }
-                present(RequestTitleMenu.make(for: title, status: status, servers: servers.map(\.name), places: places(for: title, on: servers),
+                present(RequestTitleMenu.make(for: title, status: status, look: look, places: places(for: title, look),
                                               sourceFrame: frame,
-                                              watch: { [weak self] in self?.watch(title) },
+                                              watch: { [weak self] in self?.watch(look.copies.first) },
                                               request: { [weak self] in self?.request(title.id, seasons: $0) },
-                                              cancel: taken.map { request in { [weak self] in self?.cancel(request) } }), animated: false)
+                                              cancel: taken.map { request in { [weak self] in self?.cancel(request) } },
+                                              lookAgain: { [weak self] in self?.gridItemSelected(at: indexPath) }), animated: false)
             } catch {
                 if !Task.isCancelled { self?.showFailure(String(localized: "Couldn't Load This Title"), error) }
             }
         }
     }
 
-    /// Where to ask for the title beside the request server: a film a server has is not asked of it again.
-    private func places(for title: SeerrTitle, on servers: [(id: String, name: String)]) -> [TileMenuAction] {
-        let places = RequestLinks.shared.places.filter { place in title.id.type == .tv || !servers.contains { $0.id == place.id } }
-        return RequestTitleMenu.rows(for: places, title: title) { [weak self] in self?.present($0, animated: true) }
+    /// Where to ask for the title beside the request server.
+    private func places(for title: SeerrTitle, _ look: SeerrTitle.Look) -> [TileMenuAction] {
+        RequestTitleMenu.rows(for: look.places, title: title) { [weak self] in self?.present($0, animated: true) }
     }
 
     /// Opens your server's copy. The request server can have it on one that isn't signed in here.
-    private func watch(_ title: SeerrTitle) {
-        work?.cancel()
-        work = Task { [weak self] in
-            let copy = await title.copy(on: SignedInServers.providers, isShown: SignedInServers.isShown)
-            guard !Task.isCancelled, let self, presentedViewController == nil, view.window != nil else { return }
-            if let copy {
-                showDetail(copy)
-            } else {
-                showMessage(String(localized: "Not on Your Servers Yet"),
-                            String(localized: "This title has arrived, but none of the servers you're signed in to has it yet. Try again in a few minutes."))
-            }
-        }
+    private func watch(_ copy: MediaItem?) {
+        guard presentedViewController == nil, view.window != nil else { return }
+        if let copy { return showDetail(copy) }
+        showMessage(String(localized: "Not on Your Servers Yet"),
+                    String(localized: "This title has arrived, but none of the servers you're signed in to has it yet. Try again in a few minutes."))
     }
 
     private func request(_ id: SeerrTitle.ID, seasons: [Int]) {

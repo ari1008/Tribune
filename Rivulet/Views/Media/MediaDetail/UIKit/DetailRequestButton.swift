@@ -77,6 +77,7 @@ final class DetailRequestButton {
         if let label = request.status.label, let symbol = request.status.symbol {
             return (label, item.isMetadataOnly ? symbol : "clock")
         }
+        if let unanswered = request.unanswered { return (unanswered, "exclamationmark.triangle") }
         if request.canRequest || !request.places.isEmpty {
             return item.isMetadataOnly ? (String(localized: "Request"), "tray.and.arrow.down")
                 : (String(localized: "Request More Seasons"), "rectangle.stack.badge.plus")
@@ -87,16 +88,29 @@ final class DetailRequestButton {
     // MARK: Press
 
     private func press() {
-        guard let host = host(), let title = request.title, !request.isRequesting else { return }
+        guard let host = host(), let title = request.title, let look = request.look, !request.isRequesting, !request.isLooking else { return }
         if let copy = request.copies.first {
             return host.present(PreviewCarouselViewController(items: [copy], selectedIndex: 0, sourceFrame: .zero, sourceTarget: nil,
                                                               standaloneDetail: true, onDismiss: { _ in }), animated: true)
         }
+        if request.status == .notRequested, let unanswered = request.unanswered {
+            return host.present(ConfirmationPopupViewController(
+                title: unanswered, message: String(localized: "It may have what's missing here. You can make a request once it answers."),
+                confirmTitle: String(localized: "Try Again"), cancelTitle: String(localized: "Cancel"),
+                onConfirm: { [weak self] in self?.lookAgain() }), animated: true)
+        }
         let places = RequestTitleMenu.rows(for: request.places, title: title) { [weak host] in host?.present($0, animated: true) }
-        host.present(RequestTitleMenu.make(for: title, status: request.status, servers: [], places: places,
+        host.present(RequestTitleMenu.make(for: title, status: request.status, look: look, places: places,
                                            sourceFrame: button.map { $0.view.convert($0.view.bounds, to: nil) },
-                                           seasons: request.seasons, watch: nil,
+                                           watch: nil,
                                            request: { [weak self] in self?.send(seasons: $0) }, cancel: nil), animated: false)
+    }
+
+    private func lookAgain() {
+        work = Task { [weak self, request] in
+            await request.lookAgain()
+            if !Task.isCancelled { self?.render() }
+        }
     }
 
     private func send(seasons: [Int]) {

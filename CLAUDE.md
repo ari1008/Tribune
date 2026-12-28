@@ -422,7 +422,7 @@ sidebar.
 - **A child's profile** (`Viewer.childAge`): `MediaProviderRegistry` hands out each server inside a `ChildSafeProvider`,
   which keeps the titles whose rating suits (`AgeRating`, unrated ones hidden). Get providers from the registry's
   functions, never from `providers`; a server's Live TV reads `signedInSecondaryProviders`. No IPTV films, music,
-  requests or settings, and `AdultLock` never opens. A local child never sees Plex (`seen`); with several Emby servers, a child sees only those the first person
+  requests, Discover (`DiscoverOffer`, nor for a Plex Home profile with limits) or settings, and `AdultLock` never opens. A local child never sees Plex (`seen`); with several Emby servers, a child sees only those the first person
   gave them a user on, and a title one server rates too old stays out of all (`RefusedTitles`). Leaving takes a code (`codeHolder`), so the first person needs one.
 - **Whose Live TV** (`LiveTVDataStore.applyProfileRestrictions`): the home's sources are for people with
   `Viewer.watchesLiveTV`; a source added by anyone but the first person is theirs alone (`sourceOwners`, saved and synced
@@ -438,6 +438,9 @@ sidebar.
 - **A title's own page asks for what is missing** (`TitleRequest`): a catalog title no server has, or a show's seasons.
   What is missing is the seasons the request server still takes, less those the page shows: that server knows only the
   media server it is tied to. A link takes no season, so it is offered for a whole title only.
+  Title pages and the Requests pages both go by `SeerrTitle.Look`: what a server has is not asked for, and one that is off
+  may have it, so the page names it (`unanswered`) and offers nothing until it answers. Requests are for whoever
+  `RequestLinks.isForWhoIsHere` says: no child, no managed Plex profile.
 - **Apple TV users: one Rivulet, a profile each** (`AppleTVUsers`, `HouseholdDefaults`).
   The app runs as each Apple TV user (`runs-as-current-user-with-user-independent-keychain`),
   which splits UserDefaults and the Keychain per user. `HouseholdDefaults` mirrors the

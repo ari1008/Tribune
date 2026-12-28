@@ -10,8 +10,9 @@ struct IOSRequestTitleView: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     /// The list's entry until the title page answers with its seasons and genres.
     @State private var title: SeerrTitle
-    /// The title on each of your servers that has it.
-    @State private var copies: [MediaItem] = []
+    /// What your servers have of it, nil until they said.
+    @State private var look: SeerrTitle.Look?
+    @State private var isLooking = false
     @EnvironmentObject private var browse: BrowseStore
     @State private var hasDetail = false
     @State private var ratings: [MediaRating] = []
@@ -49,6 +50,9 @@ struct IOSRequestTitleView: View {
                         watchButton
                         requestButton
                         placeButtons
+                        if let unanswered = look?.unanswered(for: hasDetail ? title : nil) {
+                            IOSUnansweredServers(text: unanswered, isLooking: isLooking) { Task { await findCopy() } }
+                        }
                     }
                 }
                 if let loadFailure {
@@ -70,7 +74,7 @@ struct IOSRequestTitleView: View {
         .task(id: browse.providerOrder) { await findCopy() }
         .task { ratings = await RatingsClient.shared.ratings(type: id.type == .movie ? "movie" : "show", tmdbID: "\(id.tmdbID)") }
         .sheet(isPresented: $choosingSeasons) {
-            IOSSeasonRequestSheet(title: title.title, seasons: title.requestableSeasons) { request(seasons: $0) }
+            IOSSeasonRequestSheet(title: title.title, seasons: look?.missingSeasons(of: title) ?? []) { request(seasons: $0) }
         }
         .alert("Couldn't Request", isPresented: Binding(get: { requestFailure != nil }, set: { if !$0 { requestFailure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -80,7 +84,7 @@ struct IOSRequestTitleView: View {
     }
 
     @ViewBuilder private var watchButton: some View {
-        ForEach(copies) { copy in
+        ForEach(look?.copies ?? []) { copy in
             NavigationLink(value: copy) {
                 Label("Watch on \(MediaProviderRegistry.shared.provider(for: copy.ref.providerID)?.displayName ?? "")",
                       systemImage: "play.fill")
@@ -92,8 +96,8 @@ struct IOSRequestTitleView: View {
     /// The page's main action, unless a server already has the title.
     @ViewBuilder private var requestButton: some View {
         // Only the title page knows the seasons, so the button waits for it.
-        if hasDetail, title.canRequest {
-            if copies.isEmpty {
+        if hasDetail, let look, look.canRequest(title) {
+            if look.copies.isEmpty {
                 requestAction.buttonStyle(.appProminent)
             } else {
                 requestAction.buttonStyle(.appRaised)
@@ -112,9 +116,8 @@ struct IOSRequestTitleView: View {
         .disabled(isRequesting)
     }
 
-    /// A server that has the film is not asked for it again. A show can lack seasons.
     @ViewBuilder private var placeButtons: some View {
-        ForEach(RequestLinks.shared.places.filter { place in id.type == .tv || !copies.contains { $0.ref.providerID == place.id } }) {
+        ForEach(look?.places ?? []) {
             IOSRequestPlaceButton(place: $0, message: title.requestMessage).buttonStyle(.appRaised)
         }
     }
@@ -131,8 +134,10 @@ struct IOSRequestTitleView: View {
     }
 
     private func findCopy() async {
-        let found = await title.copies(on: browse.allProviders, isShown: browse.isShownOnHome)
-        if !Task.isCancelled { copies = found }
+        isLooking = true
+        defer { isLooking = false }
+        let found = await title.look(on: browse.allProviders)
+        if !Task.isCancelled { look = found }
     }
 
     private func request(seasons: [Int] = []) {

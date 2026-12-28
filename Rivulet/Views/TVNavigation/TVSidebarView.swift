@@ -110,6 +110,8 @@ struct TVSidebarView: View {
         return false
     }
 
+    private var offersDiscover: Bool { showDiscoverTab && DiscoverOffer.isOffered(plexSignedIn: authManager.hasCredentials) }
+
     /// The sidebar's content, built from LIVE values: this view observes all
     /// the feeding stores, so any change re-renders and pushes fresh sections
     /// into the shell. The old snapshot dance existed only because the system
@@ -120,7 +122,7 @@ struct TVSidebarView: View {
             liveTVSources: liveTVDataStore.sources,
             combineLiveTV: combineLiveTVSources,
             // Both need a Plex account; a Jellyfin-only setup has neither (#478).
-            showDiscover: showDiscoverTab && authManager.hasCredentials,
+            showDiscover: offersDiscover,
             showWatchlist: showWatchlistTab && authManager.hasCredentials,
             showFavorites: showFavoritesTab && hasFavoritesServer,
             showWatchTogether: showWatchTogetherTab,
@@ -246,9 +248,9 @@ struct TVSidebarView: View {
                 selectedTab = .liveTV(sourceId: combined ? nil : liveTVDataStore.channelSources.first?.id)
             }
         }
-        // If the user disables the Discover tab while it's selected, bounce
-        // back to Home so they're not stuck on a hidden tab.
-        .onChange(of: showDiscoverTab) { _, shown in
+        // If the Discover tab goes while it's selected (its setting, a child's
+        // profile), bounce back to Home so they're not stuck on a hidden tab.
+        .onChange(of: offersDiscover) { _, shown in
             if !shown && selectedTab == .discover {
                 selectedTab = .home
             }

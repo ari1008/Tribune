@@ -34,65 +34,80 @@ final class TitleRequest {
     }
 
     private(set) var subject: Subject?
-    /// The servers' copies of a catalog title. Its page can open before Discover knows a server has it.
-    private(set) var copies: [MediaItem] = []
     private(set) var isRequesting = false
+    private(set) var isLooking = false
     /// The request server's answer: only it knows the seasons and what was asked already.
     private var answer: SeerrTitle?
-    /// Whether the servers have said if they have a copy: asking for a title they have would be a mistake.
-    private var hasLooked = false
+    /// What the servers have, nil until they said: asking for a title they have would be a mistake.
+    private(set) var look: SeerrTitle.Look?
     @ObservationIgnored private let session: SeerrSession
+    @ObservationIgnored private let patience: Duration
+    @ObservationIgnored private var providers: [any MediaProvider] = []
 
-    init(session: SeerrSession? = nil) { self.session = session ?? .shared }
+    init(session: SeerrSession? = nil, patience: Duration = .seconds(10)) {
+        self.session = session ?? .shared
+        self.patience = patience
+    }
 
     /// Whether there is a request server or a link to ask at. A page reads nothing more when there isn't.
     var isOffered: Bool { session.isOffered && session.client != nil || !RequestLinks.shared.places.isEmpty }
 
     var title: SeerrTitle? { answer ?? subject?.title }
 
+    /// The servers' copies of a catalog title. Its page can open before Discover knows a server has it.
+    var copies: [MediaItem] { subject?.seasonsHere == nil ? look?.copies ?? [] : [] }
+
     /// The seasons to ask for: neither on a server nor on their way.
-    var seasons: [SeerrTitle.Season] {
-        guard let answer else { return [] }
-        guard let here = subject?.seasonsHere else { return answer.requestableSeasons }
-        // An announced season has no episode yet: a show being made would never look whole.
-        return answer.requestableSeasons.filter { !here.contains($0.seasonNumber) && $0.episodeCount != 0 }
+    var seasons: [SeerrTitle.Season] { answer.flatMap { look?.missingSeasons(of: $0) } ?? [] }
+
+    /// A catalog title that is here is watched, not asked for: the server's own page offers its missing seasons.
+    var canRequest: Bool {
+        guard let answer, let look else { return false }
+        return copies.isEmpty && look.canRequest(answer)
     }
 
-    var canRequest: Bool {
-        guard let answer, copies.isEmpty, answer.canRequest else { return false }
-        return answer.id.type == .movie || !seasons.isEmpty
-    }
+    /// The servers to hear from before anything is asked for, in words. nil when they all answered.
+    var unanswered: String? { copies.isEmpty ? look?.unanswered(for: answer) : nil }
 
     /// Where the title stands; for a show a server has, only the seasons on their way.
     var status: SeerrAvailability {
         guard let answer, copies.isEmpty else { return .notRequested }
-        guard let here = subject?.seasonsHere else { return answer.availability }
+        guard let here = subject?.seasonsHere?.union(look?.seasons ?? []) else { return answer.availability }
         return answer.mediaInfo?.progress(ofSeasonsBeyond: here) ?? .notRequested
     }
 
-    /// The servers' own links, for a title that no server has. A link takes a title and no season, so a show already here is not
-    /// asked for there.
-    var places: [RequestLinks.Place] {
-        hasLooked && subject?.seasonsHere == nil && copies.isEmpty ? RequestLinks.shared.places : []
-    }
+    var places: [RequestLinks.Place] { look?.places ?? [] }
 
     /// Reads where `subject` stands. What was shown stays while the same title is read again.
     func load(_ subject: Subject?, on providers: [any MediaProvider]) async {
         if subject?.title.id != self.subject?.title.id {
             answer = nil
-            copies = []
-            hasLooked = false
+            look = nil
         }
         self.subject = subject
+        self.providers = providers
         guard let subject, isOffered else { return }
-        async let copies = subject.seasonsHere == nil ? subject.title.copies(on: providers, isShown: { _ in true }) : []
+        isLooking = true
+        // A load for another title goes on after this one.
+        defer { if self.subject == subject { isLooking = false } }
+        async let early = subject.seasonsHere == nil ? subject.title.look(on: providers, within: patience) : nil
         async let answer = try? session.client?.title(subject.title.id)
-        let found = await (copies: copies, answer: answer)
+        let found = await (look: early, answer: answer)
         guard !Task.isCancelled, self.subject == subject else { return }
-        self.copies = found.copies
         self.answer = found.answer ?? self.answer
-        hasLooked = true
+        guard let here = subject.seasonsHere else { return look = found.look }
+        var look = SeerrTitle.Look(seasons: here)
+        if let answer = self.answer, look.canRequest(answer) {
+            // The page's own list can lack the part of a server that is slow or off.
+            look = await subject.title.look(on: providers, within: patience)
+            guard !Task.isCancelled, self.subject == subject else { return }
+            look.seasons.formUnion(here)
+        }
+        self.look = look
     }
+
+    /// Asks the servers again, once the one that was off may be back.
+    func lookAgain() async { await load(subject, on: providers) }
 
     /// Asks for the film, or for these seasons of the show. It ends once the page knows where that stands: a button back
     /// before then would ask a second time.

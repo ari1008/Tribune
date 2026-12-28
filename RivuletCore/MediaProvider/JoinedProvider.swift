@@ -72,7 +72,7 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
 
     /// The server's copy of a title. Plex finds one by its ids only through plex.tv, which may not know it or not answer:
     /// then by its name, keeping what has the ids.
-    private static func owned(_ title: TitleMatch, name: String?, on server: any MediaProvider) async throws -> [MediaItem] {
+    static func owned(_ title: TitleMatch, name: String?, on server: any MediaProvider) async throws -> [MediaItem] {
         let owned = Result { try await server.ownedItems(matching: [title], limit: 1) }
         guard server.kind == .plex, let name, (try? owned.get())?.isEmpty != false else { return try owned.get() }
         if case .failure(let error) = owned, error.isUnreachableServer { throw error }
@@ -118,7 +118,7 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
     // MARK: - Asking this server
 
     /// `task`'s value, or nil once `limit` has passed. The task goes on.
-    private nonisolated static func value<T: Sendable>(of task: Task<T, Never>, within limit: Duration) async -> T? {
+    nonisolated static func value<T: Sendable>(of task: Task<T, Never>, within limit: Duration) async -> T? {
         let (answers, continuation) = AsyncStream.makeStream(of: T?.self)
         let waiting = Task { continuation.yield(await task.value) }
         let clock = Task {
