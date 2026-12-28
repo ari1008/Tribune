@@ -14,11 +14,14 @@ object GuideBlend {
     fun blend(first: List<Programme>, second: List<Programme>, channel: Channel): List<Programme> {
         if (second.isEmpty()) return first
         val name = folded(ChannelName.title(channel.provided))
-        // The blocks a panel fills an unknown channel with: "No information", or the channel's own name all day.
-        val kept = first.filterNot { val title = folded(it.title); title.isEmpty() || title == name || title in STAND_INS }
+        val kept = first.filterNot { isStandIn(it, name) }
         if (kept.isEmpty()) return second
         return (described(kept, second) + fillers(second, kept)).sortedBy { it.start }
     }
+
+    /** The blocks a panel fills an unknown channel with: "No information", or the channel's own name all day. */
+    fun isStandIn(programme: Programme, channel: Channel) = isStandIn(programme, folded(ChannelName.title(channel.provided)))
+    private fun isStandIn(programme: Programme, name: String): Boolean { val title = folded(programme.title); return title.isEmpty() || title == name || title in STAND_INS }
 
     private fun fillers(from: List<Programme>, around: List<Programme>): List<Programme> {
         val found = ArrayList<Programme>()

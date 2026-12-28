@@ -96,7 +96,7 @@ class LiveDatabase(context: Context, name: String = "live.db") : SQLiteOpenHelpe
     ).use { row -> HashSet<Int>().apply { while (row.moveToNext()) if (row.getLong(1) >= until - from - 1_800_000 && row.getInt(2) * 2 >= row.getInt(3) && row.getInt(4) > 1) add(row.getInt(0)) } }
 
     fun programmes(guide: Int, from: Long): List<Programme> = readableDatabase.rawQuery(
-        "SELECT start,stop,title,subtitle,about,category,picture FROM programmes WHERE guide=? AND stop>? ORDER BY start LIMIT 800", arrayOf("$guide", "$from"),
+        "SELECT start,stop,title,subtitle,about,category,picture FROM programmes WHERE guide=? AND stop>? ORDER BY start LIMIT 2500", arrayOf("$guide", "$from"),
     ).use { row -> ArrayList<Programme>(row.count).apply { while (row.moveToNext()) add(programme(row)) } }
 
     /** What several channels of the guides show between two times. No programme worth finding lasts more than twelve hours. */

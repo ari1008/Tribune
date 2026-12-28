@@ -42,6 +42,17 @@ data class LiveSource(
     companion object {
         private val ENDPOINTS = listOf("/player_api.php", "/get.php", "/xmltv.php", "/panel_api.php")
 
+        /** The panel behind a channel's address in a list, and the channel's number there. Lists often leave "live" out. */
+        fun ofStream(address: String): Pair<LiveSource, String>? {
+            val url = address.toHttpUrlOrNull() ?: return null
+            val path = url.encodedPathSegments.filter { it.isNotEmpty() }
+            if (path.size < 3) return null
+            val names = url.pathSegments.filter { it.isNotEmpty() }.takeLast(3)
+            val before = path.dropLast(3).let { if (it.lastOrNull() == "live") it.dropLast(1) else it }
+            val panel = url.newBuilder().encodedPath("/" + before.joinToString("/")).query(null).fragment(null).build().toString()
+            return LiveSource(panel, names[0], names[1]) to names[2].substringBefore('.')
+        }
+
         /** What was typed or pasted. A `get.php?username=…&password=…` link, the usual way to be given a subscription, fills in the login. */
         fun xtream(typed: String, username: String, password: String): LiveSource? {
             val text = typed.trim().let { if ("://" in it) it else "http://$it" }

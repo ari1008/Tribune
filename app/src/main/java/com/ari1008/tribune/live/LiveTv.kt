@@ -288,7 +288,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         withContext(Dispatchers.IO) { database.clear(); vault.write(name("live"), EmbyJson.encodeToString(checked)) }
         _hasSource.value = true
         forgetReadings()
-        every = emptyList(); links = emptyMap()
+        every = emptyList(); links = emptyMap(); pasts.clear()
         _state.update { LiveState(checked, favorites = it.favorites, lately = it.lately, choices = it.choices, backups = it.backups, opened = true) }
         job = scope.launch { read(checked) { channels } }
     }
@@ -298,7 +298,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         vault.write(name("live"), null); vault.write(name("guides"), null); vault.write(name("listGuide"), null)
         _hasSource.value = false
         saved.edit { clear() }
-        recent.evictAll()
+        recent.evictAll(); pasts.clear(); replays = null
         every = emptyList(); links = emptyMap(); index = null
         // The locks are the home's.
         if (own == null) { adults.forget(); locks.forget() }
@@ -463,17 +463,17 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
             val numbers = HashMap<String, Int>()
             val filled = HashSet<Int>()
             // What can be seen again is worth knowing for days.
-            val kept = HashSet<Int>()
+            val kept = HashMap<Int, Long>()
             var candidates: List<List<String>> = emptyList()
             database.replaceGuide(slot) { add ->
-                GuideReader(now - ARCHIVE_MS, now + KEPT_AFTER_MS, wanted = { names ->
+                GuideReader(now - (channels.maxOfOrNull(::keptFor) ?: 0), now + KEPT_AFTER_MS, wanted = { names ->
                     val matcher = GuideMatcher(names)
                     candidates = channels.mapIndexed { i, c -> matcher.ids(if (c.provided in c.guideNames) c.guideNames.map { if (it == c.provided) ChannelName.filed(it, c.group) else it } else c.guideNames, countries[i] ?: only) }
                     candidates.flatMapTo(LinkedHashSet()) { it }.also { wanted -> wanted.forEach { numbers[it] = base + numbers.size + 1 } }
-                        .also { channels.forEachIndexed { i, c -> if (c.archive != null) candidates[i].forEach { id -> kept += numbers.getValue(id) } } }
+                        .also { channels.forEachIndexed { i, c -> val back = keptFor(c); if (back > KEPT_BEFORE_MS) candidates[i].forEach { id -> kept.merge(numbers.getValue(id), back, ::maxOf) } } }
                 }) { id, programme ->
                     val n = numbers.getValue(id)
-                    if (programme.stop > now - KEPT_BEFORE_MS || n in kept) { filled += n; add(n, programme) }
+                    if (programme.stop > now - (kept[n] ?: KEPT_BEFORE_MS)) { filled += n; add(n, programme) }
                 }.read(input)
                 // Guides name channels they have nothing for: the best match that has programmes wins.
                 val own = HashMap<String, Int>()
@@ -512,8 +512,53 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         recent[channel.id]?.let { return it }
         val guides = order.mapNotNull { links[it]?.get(channel.id) }
         if (guides.isEmpty()) return emptyList()
-        val from = System.currentTimeMillis() - if (channel.archive == null) KEPT_BEFORE_MS else minOf(ARCHIVE_MS, channel.archive.days * 86_400_000L)
+        val from = System.currentTimeMillis() - keptFor(channel)
         return withContext(Dispatchers.IO) { guides.map { database.programmes(it, from) }.reduce { first, second -> GuideBlend.blend(first, second, channel) } }.also { recent.put(channel.id, it) }
+    }
+
+    // Replay
+
+    private fun panelOf(channel: Channel) = _state.value.source?.let { ReplaySource.panel(it, channel) }
+    private fun keptFor(channel: Channel) = _state.value.source?.let { ReplaySource.keptFor(it, channel) } ?: KEPT_BEFORE_MS
+
+    private var replays: Triple<List<Channel>, Set<String>, List<ReplaySection>>? = null
+    /** The Replay page's channels when nothing changed since they were last read. */
+    fun knownReplays(): List<ReplaySection>? = replays?.takeIf { it.first === _state.value.channels && it.second == _state.value.favorites }?.third
+    suspend fun replays(): List<ReplaySection> {
+        knownReplays()?.let { return it }
+        val state = _state.value
+        val sections = withContext(Dispatchers.Default) { ReplayLineup.sections(state.channels, state.favorites) }
+        replays = Triple(state.channels, state.favorites, sections)
+        return sections
+    }
+
+    private val pasts = HashMap<String, Pair<Long, ReplayListing>>()
+    /** What was read of a station a moment ago. */
+    fun knownPast(station: ReplayStation): ReplayListing? = pasts[station.id]?.takeIf { System.currentTimeMillis() - it.first < PAST_LASTS_MS }?.second
+
+    /** What a station showed and still keeps. A few of its copies are asked in turn while none says it. Plays nothing. */
+    suspend fun past(station: ReplayStation): ReplayListing {
+        knownPast(station)?.let { return it }
+        var failure: Exception? = null
+        for (channel in station.copies.take(COPIES_ASKED)) {
+            val now = System.currentTimeMillis()
+            val days = try { withContext(Dispatchers.Default) { ReplayDay.of(past(channel, now), channel, now) } } catch (e: CancellationException) { throw e } catch (e: Exception) { failure = e; continue }
+            if (days.isNotEmpty()) return ReplayListing(channel, days).also { pasts[station.id] = now to it }
+        }
+        failure?.let { throw it }
+        return ReplayListing(station.copies[0], emptyList())
+    }
+
+    private suspend fun past(channel: Channel, now: Long): List<Programme> {
+        val guide = programmes(channel)
+        val (panel, id) = panelOf(channel) ?: return guide
+        val listed = try {
+            ask(panel.api("get_simple_data_table", "stream_id" to id)?.toString()) { XtreamReply.listings(it.readBytes().decodeToString(), now) }
+        } catch (e: LiveError) { if (guide.any { channel.keeps(it, now) }) return guide else throw e }
+        if (listed.none { channel.keeps(it, now) }) return guide
+        // The panel gives no picture: the guide may.
+        val known = guide.associateBy { it.start }
+        return listed.map { p -> known[p.start]?.let { p.copy(about = p.about ?: it.about, picture = it.picture, category = it.category) } ?: p }
     }
 
     /** A programme that is over or began, to see from its start. Null when the channel no longer keeps it, or is out of sight. */
@@ -550,6 +595,8 @@ private const val LATELY = 12
         const val KEPT_BEFORE_MS = 4 * 3_600_000L
         /** Days of the past take room: those of the channels that can be seen again only. */
         const val ARCHIVE_MS = 3 * 86_400_000L
+        private const val PAST_LASTS_MS = 600_000L
+        private const val COPIES_ASKED = 3
         const val KEPT_AFTER_MS = 4 * 86_400_000L
     }
 }

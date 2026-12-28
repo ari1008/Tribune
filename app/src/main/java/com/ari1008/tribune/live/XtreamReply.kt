@@ -55,6 +55,33 @@ object XtreamReply {
     /** How many streams of the account play now. */
     fun linesInUse(reply: String): Int? = (root(reply)?.get("user_info") as? JsonObject)?.number("active_cons")?.toInt()
 
+    /**
+     * What one channel showed and will show, oldest first. Where the panel marks what it still has, only that is kept,
+     * with what is not over.
+     */
+    fun listings(reply: String, now: Long): List<Programme> {
+        // An empty answer may be a list.
+        val root = try { json.parseToJsonElement(reply.trimStart('\uFEFF')) } catch (_: SerializationException) { null }
+        // Read loosely, a page of a site is one long word.
+        if (root == null || root is JsonPrimitive && root.contentOrNull != null) throw LiveError.NotAList()
+        val entries = ((root as? JsonObject)?.get("epg_listings") as? JsonArray).orEmpty().filterIsInstance<JsonObject>()
+        val marks = entries.any { it.number("has_archive") == 1L }
+        return entries.mapNotNull { entry ->
+            val start = entry.number("start_timestamp")?.takeIf { it > 0 }?.times(1000) ?: return@mapNotNull null
+            val stop = entry.number("stop_timestamp")?.times(1000)?.takeIf { it > start } ?: return@mapNotNull null
+            if (marks && stop <= now && entry.number("has_archive") != 1L) return@mapNotNull null
+            Programme(start, stop, words(entry.text("title")) ?: return@mapNotNull null, about = words(entry.text("description")))
+        }.distinctBy { it.start }.sortedBy { it.start }
+    }
+
+    /** Panels send these in base64; a few send them as they are. */
+    private fun words(raw: String?): String? {
+        if (raw == null) return null
+        val read = try { BASE64.decode(raw).decodeToString(throwOnInvalidSequence = true) } catch (_: IllegalArgumentException) { raw } catch (_: java.nio.charset.CharacterCodingException) { raw }
+        return (if (read.any { it < ' ' && it !in "\n\r\t" }) raw else read).trim().ifEmpty { null }
+    }
+    private val BASE64 = kotlin.io.encoding.Base64.withPadding(kotlin.io.encoding.Base64.PaddingOption.PRESENT_OPTIONAL)
+
     /** One entry at a time: the whole list can weigh 30 MB. An empty list may come as `{}`, `false` or `null`. */
     internal fun entries(input: InputStream): Sequence<JsonObject> {
         val text = BufferedInputStream(input, 1 shl 16)
