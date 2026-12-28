@@ -237,6 +237,171 @@ class Regarder(Monde):
                 self.rien_efface()
 
 
+class Enregistrements(Monde):
+    """TV recordings: a match in a home videos library, the deletion turned on, finished 40 days ago by someone else."""
+
+    def monter(self, allume=True, **item):
+        super().monter([film("30", "Ligue 1 PSG", None, section="3", file="/media/enregistrements/Ligue 1/psg.mkv") | item, film("11", "Seul ici", "2")])
+        self.nas.videos = [{"key": "3", "type": "movie", "title": "Enregistrements", "agent": "tv.plex.agents.none"}]
+        self.tautulli.sections["3"] = 1
+        self.tautulli.vues["30"] = [(T0 - 40 * JOUR, 1, 2)]
+        self.coffre.etat["rien_a_garder"].append("3")
+        if allume:
+            self.coffre.config["options"]["enregistrements"] = "3"
+            self.coffre.config["enregistrements_depuis"] = T0
+
+    def vu(self, *plays, **item):
+        self.monter(**item)
+        self.tautulli.vues["30"] = [(T0 + day * JOUR, status, who) for day, status, who in plays]
+        self.nuits(0, 1, 7)
+        return len(self.nas.supprimes())
+
+    def test_efface_apres_l_attente(self):
+        self.monter()
+        self.nuits(0, 1, 2, 6)
+        self.rien_efface()
+        self.assertEqual(self.nuit(7), [])
+        self.assertEqual(self.nas.supprimes(), ["/library/metadata/30"])
+        self.assertEqual(self.coffre.etat["journal"][0]["genre"], "enregistrement")
+
+    def test_eteint_au_depart(self):
+        self.monter(allume=False)
+        self.nuits(0, 1, 7, 90)
+        self.rien_efface()
+        self.assertEqual(self.coffre.etat["attente"], {})
+
+    def test_menage_eteint(self):
+        self.monter()
+        self.coffre.config["actif"] = False
+        self.nuits(0, 1, 7)
+        self.rien_efface()
+        self.assertEqual(len(self.coffre.etat["attente"]), 1)
+
+    def test_allume_apres_coup_attend_tout_le_delai(self):
+        self.monter()
+        self.coffre.config["enregistrements_depuis"] = T0 + 20 * JOUR
+        self.nuits(0, 1, 20, 26)
+        self.rien_efface()
+        self.nuit(27)
+        self.assertEqual(len(self.nas.supprimes()), 1)
+
+    def test_jamais_regarde(self):
+        self.assertEqual(self.vu(), 0)
+        self.assertIn("jamais regardé", self.raisons()["Ligue 1 PSG"])
+
+    def test_quelqu_un_est_au_milieu(self):
+        self.assertEqual(self.vu((-90, 1, 2), (-80, 0.5, 3)), 0)
+        self.assertIn("sans le finir", self.raisons()["Ligue 1 PSG"])
+
+    def test_commence_puis_fini_par_la_meme_personne(self): self.assertEqual(self.vu((-90, 0.5, 2), (-80, 1, 2)), 1)
+    def test_delai_apres_la_derniere_lecture(self): self.assertEqual(self.vu((-90, 1, 2), (-20, 1, 3)), 0)
+
+    def test_delai_reglable(self):
+        self.monter()
+        self.tautulli.vues["30"] = [(T0 - 3 * JOUR, 1, 2)]
+        self.coffre.config["options"]["enregistrements_jours"] = 10
+        self.nuits(0, 1, 5, 6)
+        self.rien_efface()
+        self.assertIn("gardé jusqu'au", self.raisons()["Ligue 1 PSG"])
+        self.nuit(7)
+        self.assertEqual(len(self.nas.supprimes()), 1)
+
+    def test_part_30_jours_apres_et_pas_37(self):
+        self.monter()
+        self.tautulli.vues["30"] = [(T0, 1, 2)]
+        self.nuits(0, 1, 2, 28, 29)
+        self.rien_efface()
+        self.nuit(30)
+        self.assertEqual(len(self.nas.supprimes()), 1)
+
+    def test_lecture_de_quelqu_un_d_inconnu(self):
+        self.assertEqual(self.vu((-90, 1, 2), (-80, 0.5, None)), 0)
+        self.assertEqual(self.vu((-90, 1, None), (-80, 0.5, None)), 0)
+
+    def test_fichier_aussi_dans_une_autre_bibliotheque_de_videos(self):
+        # The same folder in two libraries: deleting from one would empty the other.
+        self.monter(allume=False)
+        self.nas.items["31"] = film("31", "Dune", None, section="3", file="/media/films/10.mkv")
+        self.nas.items["10"] = film("10", "Dune", "1")
+        self.nuits(0, 1, 7)
+        self.rien_efface()
+
+    def test_marque_vu_par_le_proprietaire(self):
+        # A match stopped at the final whistle: the end of the file was never played.
+        self.assertEqual(self.vu((-60, 0.75, 1)), 0)
+        self.assertEqual(self.vu((-60, 0.75, 1), seen=T0 - 60 * JOUR, views=1), 1)
+        self.assertEqual(self.vu((-60, 0.75, 2), seen=T0 - 60 * JOUR, views=1), 0)
+
+    def test_protege(self):
+        for kind in ("collection", "playlist"):
+            with self.subTest(kind):
+                self.monter()
+                if kind == "collection":
+                    self.nas.collections = {"3": {"Ne pas supprimer": ["30"]}}
+                else:
+                    self.nas.playlists = {"Ne pas supprimer": ["30"]}
+                self.nuits(0, 1, 7)
+                self.rien_efface()
+
+    def test_collection_absente_sans_accord(self):
+        self.monter()
+        self.coffre.etat["rien_a_garder"].remove("3")
+        self.nuits(0, 1, 7)
+        self.rien_efface()
+
+    def test_en_lecture_ou_sans_historique(self):
+        self.monter()
+        self.nuits(0, 1)
+        self.nas.lecture = ["30"]
+        self.nuit(7)
+        self.rien_efface()
+        self.monter()
+        self.tautulli.sections["3"] = 0
+        self.nuits(0, 1, 7)
+        self.rien_efface()
+
+    def test_jamais_une_bibliotheque_de_films(self):
+        self.monter()
+        self.nas.videos[0]["agent"] = "tv.plex.agents.movie"
+        self.nuits(0, 1, 7)
+        self.rien_efface()
+        self.monter(ids={"tmdb": "77"})
+        self.nuits(0, 1, 7)
+        self.rien_efface()
+
+    def test_relance_juste_avant_l_effacement(self):
+        self.monter()
+        self.nuits(0, 1)
+        passage = Passage(self.coffre, T0 + 7 * JOUR)
+        effacer = passage.effacer
+        def pendant(*args):
+            self.tautulli.vues["30"].append((T0 + 7 * JOUR, 0.25, 4))
+            return effacer(*args)
+        passage.effacer = pendant
+        passage.lancer()
+        self.rien_efface()
+
+    def test_page(self):
+        self.monter(allume=False)
+        site = page.Site(self.coffre, Veilleur(self.coffre), "motdepasse")
+        form = dict(delai="7", apres_vu="30", max_par_nuit="5", heure="4", collection="Ne pas supprimer", enregistrements="3", enregistrements_jours="15")
+        with self.assertRaises(Panne):
+            site.agir("/options", form)
+        self.nuit(0)
+        self.assertIn("Oui, dans Enregistrements", site.reglages())
+        self.assertIn("Suppression éteinte", site.accueil())
+        site.agir("/options", form)
+        self.assertEqual(self.coffre.config["options"]["enregistrements_jours"], 15)
+        self.assertGreaterEqual(self.coffre.config["enregistrements_depuis"], T0)
+        self.nuit(1)
+        self.assertIn("bientôt effacés (1)", site.accueil())
+        # The day shown counts from when the rule was turned on.
+        self.coffre.config["enregistrements_depuis"] = T0 + 20 * JOUR
+        self.assertIn(page.quand(T0 + 27 * JOUR, False), site.accueil())
+        site.changer_serveurs(nas="autre")
+        self.assertEqual(self.coffre.config["options"]["enregistrements"], "")
+
+
 class Playlist(Monde):
     def test_protege_puis_disparait(self):
         self.monter([film("10", "Dune", "1"), film("12", "Autre", "4")], [film("90", "Dune", "1"), film("92", "Autre", "4")])
@@ -460,7 +625,7 @@ class Page(Monde):
         self.assertIn("Dune", self.appeler("GET", "/")[1])
         self.assertEqual(self.appeler("POST", "/allumer")[0], 303)
         self.assertIn("Allumé", self.appeler("GET", "/")[1])
-        self.assertEqual(self.appeler("POST", "/options", delai="1", apres_vu="30", max_par_nuit="5", heure="4", collection="x")[0], 400)
+        self.assertEqual(self.appeler("POST", "/options", delai="1", apres_vu="30", max_par_nuit="5", heure="4", collection="x", enregistrements_jours="30")[0], 400)
         self.assertNotIn('value="k"', self.appeler("GET", "/reglages")[1])
         self.appeler("POST", "/arreter")
         self.assertFalse(self.coffre.config["actif"])

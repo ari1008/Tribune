@@ -28,6 +28,19 @@ Chaque nuit, ce programme cherche sur le NAS les films et les épisodes que le g
 
 Si un serveur, Tautulli ou Seerr ne répond pas, rien n'est effacé cette nuit-là. Le gros serveur est seulement lu.
 
+## Les enregistrements télé
+
+Éteint au départ. Pour l'allumer : dans Plex, les enregistrements doivent être dans une bibliothèque « Autres vidéos ». Touche « Vérifier maintenant », puis choisis cette bibliothèque dans Réglages, Règles. L'interrupteur général du ménage doit aussi être allumé. Le gros serveur ne compte pas ici.
+
+Un enregistrement part 30 jours après la dernière lecture (réglable de 1 à 365), si quelqu'un l'a vu en entier, et jamais moins de 7 jours après avoir allumé cette règle. Il reste toujours :
+
+- s'il est dans la playlist ou la collection « Ne pas supprimer » ;
+- si personne ne l'a fini ;
+- si quelqu'un l'a commencé sans le finir ;
+- si quelqu'un le regarde.
+
+Un match arrêté au coup de sifflet final peut compter comme « pas fini », car la fin du fichier n'a pas été lue. Le propriétaire du NAS peut le marquer « vu » dans Plex. Les autres vont jusqu'à la fin du fichier, ou l'enregistrement s'efface à la main.
+
 ## Les demandes
 
 Une demande part avec le film effacé. Une demande dont le film n'est pas sur le NAS part aussi après l'attente, si le gros serveur l'a en français, et en 4K pour une demande 4K. Pour une série, il faut tous les épisodes des saisons demandées.

@@ -202,7 +202,9 @@ class Plex:
                 return items
 
     def sections(self):
-        return [{"cle": str(d["key"]), "type": d["type"], "titre": d.get("title") or ""}
+        # Without an agent, a library holds home videos: that is where the TV recordings are.
+        return [{"cle": str(d["key"]), "type": d["type"], "titre": d.get("title") or "",
+                 "videos": d["type"] == "movie" and (d.get("agent") or "").endswith(".agents.none")}
                 for d in self._get("/library/sections").get("Directory") or [] if d.get("type") in ("movie", "show")]
 
     def titres(self, section, complet=True):
@@ -428,10 +430,15 @@ class Tautulli:
                 raise Panne(f"Tautulli ne garde pas l'historique de {user.get('friendly_name') or 'quelqu’un'}")
         return {str(s["section_id"]) for s in self._table("get_libraries_table") if int(s["keep_history"]) == 1}
 
+    def proprietaire(self):
+        """The NAS owner's id, whose marks in Plex count as having watched. None when Tautulli doesn't say."""
+        found = [str(u["user_id"]) for u in self._get("get_users") or [] if int(u.get("is_admin") or 0) == 1]
+        return found[0] if len(found) == 1 else None
+
     def lectures(self, cle):
-        """Each time anyone played an item: (when it stopped, whether it was watched to the end)."""
+        """Each time anyone played an item: (when it stopped, whether it was watched to the end, who)."""
         rows = self._table("get_history", rating_key=cle, grouping=0, include_activity=0, include_archived=1)
-        return [(int(r.get("stopped") or r["date"]), float(r["watched_status"]) == 1) for r in rows if str(r["rating_key"]) == cle]
+        return [(int(r.get("stopped") or r["date"]), float(r["watched_status"]) == 1, None if r.get("user_id") is None else str(r["user_id"])) for r in rows if str(r["rating_key"]) == cle]
 
 
 # --- Seerr ------------------------------------------------------------------------------------------------------------

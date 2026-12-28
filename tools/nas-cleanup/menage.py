@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 """Deletes from the NAS the films and episodes the big server also has, and their Seerr requests.
+When asked, it also deletes the TV recordings the family has finished with.
 
 Whatever can't be read, checked or understood is kept."""
 import json
@@ -13,7 +14,8 @@ from regles import est_video, manque, meme_episode, meme_titre, normalise
 from serveurs import Emby, Introuvable, LectureSeule, NasPlex, Panne, Plex, Seerr, Tautulli, plex_serveurs
 
 JOUR = 86400
-DEFAUTS = {"delai": 7, "apres_vu": 30, "max_par_nuit": 20, "qualite": True, "langue": True, "collection": "Ne pas supprimer", "heure": 4}
+DEFAUTS = {"delai": 7, "apres_vu": 30, "max_par_nuit": 20, "qualite": True, "langue": True, "collection": "Ne pas supprimer", "heure": 4,
+           "enregistrements": "", "enregistrements_jours": 30}
 NUITS_MINIMUM = 3
 ROBOT = "suivi par Radarr ou Sonarr, qui le retéléchargerait"
 LECTURE_SEULE = ("Plex n'a pas pu effacer un fichier : le dossier des films est sans doute en lecture seule pour lui. "
@@ -100,15 +102,24 @@ class Passage:
     def lire_nas(self):
         self.sections = self.nas.sections()
         self.films, self.episodes, self.series = [], [], {}
+        self.enregistrements, everything = [], []
+        with self.coffre.lock:
+            self.etat["videos"] = {s["cle"]: s["titre"] for s in self.sections if s["videos"]}
         for section in self.sections:
             titles = self.nas.titres(section)
-            if section["type"] == "movie":
+            everything += titles
+            if section["videos"]:
+                # Home videos are never doubles. Only the library chosen for the recordings is looked at.
+                if section["cle"] == self.options["enregistrements"]:
+                    self.enregistrements = titles
+            elif section["type"] == "movie":
                 self.films += titles
             else:
                 self.series |= {t["cle"]: t for t in titles}
                 self.episodes += self.nas.tous_les_episodes(section)
         self.par_fichier = {}
-        for item in self.films + self.episodes:
+        # Every library counts here, home videos too: a file may be in two of them.
+        for item in everything + self.episodes:
             for path, _ in item["fichiers"]:
                 self.par_fichier.setdefault(path, set()).add(item["cle"])
 
@@ -242,7 +253,7 @@ class Passage:
             return "Tautulli n'est pas relié, impossible de savoir qui l'a vu"
         if item["section"] not in self.suivies:
             return "Tautulli ne garde pas l'historique de cette bibliothèque"
-        plays = self.tautulli.lectures(item["cle"])
+        plays = [(when, whole) for when, whole, _ in self.tautulli.lectures(item["cle"])]
         # The owner can also mark a title watched without playing it.
         ended = [when for when, whole in plays if whole] + ([mine["vu_le"]] if mine["vues"] and mine["vu_le"] else [])
         if not ended:
@@ -251,6 +262,65 @@ class Passage:
         if self.maintenant < free:
             return f"regardé il y a moins de {self.options['apres_vu']} jours, gardé jusqu'au {date.fromtimestamp(free):%d/%m/%Y}"
         return None
+
+    # --- TV recordings: nothing to do with the big server ---
+
+    def verdict_enregistrement(self, item):
+        """(why a recording stays, or None; the NAS's own sheet)."""
+        reason = self.est_protege(item)
+        if reason:
+            return reason, None
+        # A film Plex has recognised isn't a recording: the wrong library may have been chosen.
+        if item["type"] != "movie" or item["ids"]:
+            return "reconnu comme un film, pas comme un enregistrement", None
+        if not item["fichiers"] or any(len(self.par_fichier.get(path, ())) != 1 for path, _ in item["fichiers"]):
+            return "fichier commun à plusieurs vidéos", None
+        mine = self.nas.fiche(item["cle"])
+        if mine["section"] != item["section"] or mine["fichiers"] != item["fichiers"] or not all(p["present"] for v in mine["versions"] for p in v["parts"]):
+            return "le fichier du NAS vient de changer", mine
+        return None, mine
+
+    def enregistrement_utile(self, item, mine):
+        """Why a recording is still needed: nobody has finished it, someone is in the middle of it, or it was too lately."""
+        if not self.tautulli:
+            return "Tautulli n'est pas relié, impossible de savoir qui l'a vu"
+        if item["section"] not in self.suivies:
+            return "Tautulli ne garde pas l'historique de cette bibliothèque"
+        plays = self.tautulli.lectures(item["cle"])
+        started, finished = {who for _, _, who in plays}, {who for _, whole, who in plays if whole}
+        if None in started:
+            return "Tautulli ne dit pas qui l'a regardé"
+        marked = bool(mine["vues"] and mine["vu_le"])
+        if marked and self.proprietaire is not None:
+            finished.add(self.proprietaire)
+        if not finished and not marked:
+            return "commencé, jamais terminé" if started or mine["vu_le"] else "jamais regardé"
+        if started - finished:
+            return "quelqu'un l'a commencé sans le finir"
+        days = self.options["enregistrements_jours"]
+        free = max([when for when, _, _ in plays] + [mine["vu_le"]]) + days * JOUR
+        if self.maintenant < free:
+            return f"regardé il y a moins de {days} jours, gardé jusqu'au {date.fromtimestamp(free):%d/%m/%Y}"
+        return None
+
+    def trier_enregistrements(self, waiting, work):
+        """What the recordings library can lose, and why the rest stays."""
+        kept = []
+        for item in self.enregistrements:
+            reason, mine = self.verdict_enregistrement(item)
+            if reason:
+                kept.append({"nom": item["titre"], "raison": reason, "genre": "enregistrement"})
+                continue
+            key = f"{self.nas.id}/{item['cle']}/" + "|".join(sorted(p or "" for p, _ in item["fichiers"]))
+            waiting[key] = self.compter(key, {"nom": item["titre"], "taille": sum(s or 0 for _, s in mine["fichiers"]), "genre": "enregistrement"})
+            # As for a double, the wait runs meanwhile: a recording goes 30 days after it was watched, not 37.
+            needed = self.enregistrement_utile(item, mine)
+            if needed:
+                waiting[key]["pas_fini"] = True
+                kept.append({"nom": item["titre"], "raison": needed, "genre": "enregistrement"})
+                continue
+            work.append((key, item, None))
+        return kept
 
     def suivi_par_un_robot(self, item):
         ids = item["ids"] if item["type"] == "movie" else self.series[item["serie"]]["ids"]
@@ -282,6 +352,8 @@ class Passage:
     def echeance(self, entry):
         """When a title may go: the whole delay after it was found, and after the cleanup was turned on."""
         start = max(entry["depuis"], self.config.get("active_depuis") or self.maintenant)
+        if entry["genre"] == "enregistrement":
+            start = max(start, self.config.get("enregistrements_depuis") or self.maintenant)
         return start + self.options["delai"] * JOUR
 
     def mur(self, entry):
@@ -295,6 +367,7 @@ class Passage:
         if self.tautulli:
             self.tautulli.verifier(self.nas.id)
             self.suivies = self.tautulli.suivies()
+            self.proprietaire = self.tautulli.proprietaire() if self.options["enregistrements"] else None
         self.lire_nas()
         self.lire_collections()
         self.lire_gros()
@@ -320,6 +393,7 @@ class Passage:
                 kept.append({"nom": nom(item), "raison": unseen})
                 continue
             work.append((key, item, candidates))
+        kept += self.trier_enregistrements(waiting, work)
         self.effaces, errors = set(), []
         if work and not any(e.get("refus") for e in waiting.values()):
             self.etat["lecture_seule"] = False
@@ -343,10 +417,10 @@ class Passage:
                 break
             entry = waiting.pop(key)
             if reason:
-                kept.append({"nom": entry["nom"], "raison": reason})
+                kept.append({"nom": entry["nom"], "raison": reason, "genre": entry["genre"]})
             else:
                 self.effaces.add(item["cle"])
-                self._journal("fichier", entry["nom"], entry["taille"], [p for p, _ in item["fichiers"]])
+                self._journal("enregistrement" if entry["genre"] == "enregistrement" else "fichier", entry["nom"], entry["taille"], [p for p, _ in item["fichiers"]])
             self._noter(waiting | asked, kept)
         if self.seerr:
             self.nettoyer_demandes(waiting, kept, errors)
@@ -358,8 +432,12 @@ class Passage:
         section = next(s for s in self.sections if s["cle"] == item["section"])
         self.proteges[section["cle"]] = self._collection(section)
         self.liste = self._playlist()
-        reason, mine = self.verdict(item, candidates, False)
-        reason = reason or self.pas_fini(item, mine)
+        if candidates is None:
+            reason, mine = self.verdict_enregistrement(item)
+            reason = reason or self.enregistrement_utile(item, mine)
+        else:
+            reason, mine = self.verdict(item, candidates, False)
+            reason = reason or self.pas_fini(item, mine)
         if reason:
             return reason
         if item["cle"] in self.nas.en_lecture():

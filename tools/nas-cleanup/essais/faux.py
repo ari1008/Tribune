@@ -66,7 +66,7 @@ class FauxPlex(Faux):
         super().__init__()
         self.ident, self.items, self.owned = ident, {i["key"]: i for i in items}, owned
         self.collections, self.lecture, self.permis, self.illisibles, self.menteur = {}, [], 1, set(), False
-        self.playlists, self.lecture_seule = {}, False
+        self.playlists, self.lecture_seule, self.videos = {}, False, []
 
     def resource(self, ip):
         return {"clientIdentifier": self.ident, "name": self.ident, "provides": "server", "owned": self.owned, "accessToken": "t-" + self.ident,
@@ -96,7 +96,7 @@ class FauxPlex(Faux):
         if path == "/":
             return 200, {"MediaContainer": {"allowMediaDeletion": self.permis}}
         if path == "/library/sections":
-            return 200, {"MediaContainer": {"Directory": [{"key": "1", "type": "movie", "title": "Films"}, {"key": "2", "type": "show", "title": "Séries"}]}}
+            return 200, {"MediaContainer": {"Directory": [{"key": "1", "type": "movie", "title": "Films"}, {"key": "2", "type": "show", "title": "Séries"}] + self.videos}}
         if path == "/playlists":
             return box([{"ratingKey": f"p{n}", "title": t, "leafCount": len(keys)} for n, (t, keys) in enumerate(self.playlists.items())])
         if m := re.fullmatch(r"/playlists/p(\d)/items", path):
@@ -176,7 +176,7 @@ class FauxEmby(Faux):
 
 
 class FauxTautulli(Faux):
-    """`vues` is {rating key: [(when it stopped, watched_status)]}; a key it doesn't name was finished long ago."""
+    """`vues` is {rating key: [(when it stopped, watched_status, who)]}, `who` being 1, the owner, when left out; a key it doesn't name was finished long ago."""
 
     def __init__(self, serveur, debut):
         super().__init__()
@@ -187,13 +187,15 @@ class FauxTautulli(Faux):
             return 401, {"response": {"result": "error", "message": "Invalid apikey", "data": {}}}
         if q["cmd"] == "get_server_info":
             return 200, {"response": {"result": "success", "data": {"pms_identifier": self.ident}}}
+        if q["cmd"] == "get_users":
+            return 200, {"response": {"result": "success", "data": [{"user_id": "1", "is_admin": 1}, {"user_id": "2", "is_admin": 0}]}}
         if q["cmd"] == "get_users_table":
             rows = [{"user_id": 1, "friendly_name": "Maman", "keep_history": self.garde}]
         elif q["cmd"] == "get_libraries_table":
             rows = [{"section_id": int(k), "keep_history": v} for k, v in self.sections.items()]
         else:
-            rows = [{"rating_key": int(q["rating_key"]), "date": when - 9, "stopped": when, "watched_status": status}
-                    for when, status in self.vues.get(q["rating_key"], [(self.debut - 40 * 86400, 1)])]
+            rows = [{"rating_key": int(q["rating_key"]), "date": when - 9, "stopped": when, "watched_status": status, "user_id": who[0] if who else 1}
+                    for when, status, *who in self.vues.get(q["rating_key"], [(self.debut - 40 * 86400, 1)])]
         start = int(q["start"])
         return 200, {"response": {"result": "success", "data": {"recordsFiltered": len(rows), "data": rows[start:start + int(q["length"])]}}}
 

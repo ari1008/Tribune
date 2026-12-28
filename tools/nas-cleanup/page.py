@@ -155,22 +155,35 @@ class Site:
         def rows_of(kinds):
             rows = []
             for w in sorted((w for w in waiting if w["genre"] in kinds and not w.get("pas_fini")), key=lambda w: w["depuis"]):
-                start = max(w["depuis"], c.get("active_depuis") or 0)
+                start = max(w["depuis"], c.get("active_depuis") or 0, (c.get("enregistrements_depuis") or 0) if w["genre"] == "enregistrement" else 0)
                 when = f"à partir du {quand(start + options['delai'] * 86400, False)}" if on else "quand tu l'allumeras"
                 rows.append((w["nom"], w["taille"], when))
             return rows
-        files, total = rows_of(("movie", "episode")), sum(w["taille"] for w in waiting if not w.get("pas_fini"))
+        files, total = rows_of(("movie", "episode")), sum(w["taille"] for w in waiting if not w.get("pas_fini") and w["genre"] != "enregistrement")
         out.append(f'<section><h2>Bientôt effacés du NAS ({len(files)})</h2>' + (f'<p class="doux">{taille(total)} à gagner</p>' if files else "") + liste(par_serie(files), "Rien pour l'instant.") + "</section>")
         asked = rows_of(("demande",))
         out.append(f"<section><h2>Demandes bientôt retirées ({len(asked)})</h2>" + (liste(par_serie(asked), "Aucune pour l'instant.") if c.get("seerr") else '<p class="doux">Seerr n\'est pas relié.</p>') + "</section>")
+        out.append(self._enregistrements(options, state, rows_of(("enregistrement",)), [k for k in kept if k.get("genre") == "enregistrement"]))
+        kept = [k for k in kept if k.get("genre") != "enregistrement"]
         robots = sum(k["raison"] == ROBOT for k in kept)
         if robots:
             out.append(f'<section><h2>Radarr et Sonarr</h2><p>{pluriel(robots, "fichier")} en double {"restent" if robots > 1 else "reste"} sur le NAS, car Radarr ou Sonarr les suit et les retéléchargerait. Si presque toutes les demandes passent par eux, le ménage effacera donc peu de choses.</p></section>')
         out.append(f"<section><details><summary>Gardés, même si le gros serveur les a ({len(kept)})</summary>" + liste(par_serie([(k["nom"], 0, k["raison"]) for k in kept]), "Aucun.") + "</details></section>")
         out.append(f"<section><details><summary>Déjà retirés ({len(state['journal'])})</summary>" + liste(
-            par_serie([(j["nom"], j["taille"], quand(j["date"], False) + (", demande" if j["genre"] == "demande" else "")) for j in journal]), "Rien encore.") + "</details></section>")
+            par_serie([(j["nom"], j["taille"], quand(j["date"], False) + {"demande": ", demande", "enregistrement": ", enregistrement"}.get(j["genre"], "")) for j in journal]), "Rien encore.") + "</details></section>")
         out.append('<p><a href="/reglages">Réglages</a></p>')
         return "".join(out)
+
+    @staticmethod
+    def _enregistrements(options, state, going, kept):
+        chosen = (state.get("videos") or {}).get(options["enregistrements"])
+        if not options["enregistrements"]:
+            return '<section><h2>Enregistrements télé</h2><p class="doux">Suppression éteinte : ils restent tous. Pour l\'allumer, choisis leur bibliothèque dans les réglages.</p></section>'
+        if not chosen:
+            return '<section><h2>Enregistrements télé</h2><p class="alerte">Leur bibliothèque n\'a pas été trouvée, donc rien n\'y est effacé. Vérifie les réglages.</p></section>'
+        return (f'<section><h2>Enregistrements télé bientôt effacés ({len(going)})</h2><p class="doux">Vus en entier, et plus regardés depuis {e(options["enregistrements_jours"])} jours.</p>'
+                + liste(par_serie(going), "Rien pour l'instant.")
+                + f"<details><summary>Enregistrements gardés ({len(kept)})</summary>" + liste(par_serie([(k["nom"], 0, k["raison"]) for k in kept]), "Aucun.") + "</details></section>")
 
     def reglages(self, message=""):
         c, options = self.coffre.config, self.coffre.config["options"]
@@ -192,10 +205,18 @@ class Site:
         out.append(f"""<section><h2>4. Seerr</h2><p class="doux">{'Relié.' if saved else 'Pour retirer aussi les demandes. Tu peux passer cette étape.'}</p>
 <form method="post" action="/seerr"><label for="su">Adresse</label><input id="su" name="url" value="{e(saved.get('url', ''))}" placeholder="http://192.168.1.20:5055" required>
 <label for="sk">Clé d'API (Seerr, Paramètres, Général)</label><input id="sk" name="cle" type="password" autocomplete="off" required><button>Relier Seerr</button></form></section>""")
+        videos = self.coffre.etat.get("videos") or {}
+        pick = lambda key, text: f'<option value="{e(key)}"{" selected" if key == options["enregistrements"] else ""}>{e(text)}</option>'
+        if options["enregistrements"] and options["enregistrements"] not in videos:
+            videos = videos | {options["enregistrements"]: "Bibliothèque introuvable"}
+        recordings = f"""<label for="r">Effacer les enregistrements télé déjà vus</label><select id="r" name="enregistrements">{pick("", "Non, tout garder")}{"".join(pick(k, "Oui, dans " + t) for k, t in videos.items())}</select>
+<p class="doux">{"Un enregistrement part seulement si quelqu'un l'a fini et si personne ne l'a laissé en cours." if videos else "Crée d'abord dans Plex une bibliothèque « Autres vidéos », puis touche « Vérifier maintenant »."}</p>
+<label for="rj">Jours à garder un enregistrement après l'avoir regardé (1 à 365)</label><input id="rj" name="enregistrements_jours" type="number" min="1" max="365" value="{e(options['enregistrements_jours'])}" required>"""
         check = lambda key: " checked" if options[key] else ""
         out.append(f"""<section><h2>5. Règles</h2><form method="post" action="/options">
 <label for="d">Jours d'attente avant d'effacer (3 à 60)</label><input id="d" name="delai" type="number" min="3" max="60" value="{e(options['delai'])}" required>
 <label for="v">Jours à garder un titre après l'avoir regardé (1 à 365)</label><input id="v" name="apres_vu" type="number" min="1" max="365" value="{e(options['apres_vu'])}" required>
+{recordings}
 <label for="n">Fichiers effacés par nuit, au plus (1 à 200)</label><input id="n" name="max_par_nuit" type="number" min="1" max="200" value="{e(options['max_par_nuit'])}" required>
 <label for="h">Heure du passage (0 à 23)</label><input id="h" name="heure" type="number" min="0" max="23" value="{e(options['heure'])}" required>
 <label for="k">Collection à ne jamais effacer</label><input id="k" name="collection" value="{e(options['collection'])}" maxlength="80" required>
@@ -229,7 +250,10 @@ class Site:
         """A new server starts over: turned off, with nothing waiting."""
         with self.coffre.lock:
             self.coffre.config.update(changes, actif=False)
-            self.coffre.etat.update(attente={}, gardes=[], collections={}, rien_a_garder=[], playlist=None, lecture_seule=False)
+            self.coffre.etat.update(attente={}, gardes=[], collections={}, rien_a_garder=[], playlist=None, lecture_seule=False, videos={})
+            # Another server's libraries have other numbers.
+            if "nas" in changes:
+                self.coffre.config["options"]["enregistrements"] = ""
             self.coffre.sauver()
 
     def agir(self, path, form):
@@ -315,7 +339,7 @@ class Site:
         return "/"
 
     def _options(self, form):
-        limits = {"delai": (3, 60), "apres_vu": (1, 365), "max_par_nuit": (1, 200), "heure": (0, 23)}
+        limits = {"delai": (3, 60), "apres_vu": (1, 365), "enregistrements_jours": (1, 365), "max_par_nuit": (1, 200), "heure": (0, 23)}
         try:
             new = {key: int(form.get(key, "")) for key in limits}
         except ValueError:
@@ -325,6 +349,13 @@ class Site:
             raise Panne("une valeur n'est pas valable")
         with self.coffre.lock:
             options = self.coffre.config["options"]
+            library = form.get("enregistrements", "")
+            if library != options["enregistrements"]:
+                if library and library not in (self.coffre.etat.get("videos") or {}):
+                    raise Panne("cette bibliothèque n'est pas une bibliothèque de vidéos personnelles")
+                # Turned on, or moved to another library: the whole wait starts now.
+                self.coffre.config["enregistrements_depuis"] = time.time()
+                options["enregistrements"] = library
             if name != options["collection"]:
                 self.coffre.etat.update(collections={}, rien_a_garder=[], playlist=None)
             options.update(new, collection=name, qualite="qualite" in form, langue="langue" in form)
