@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.recording
 
+import com.ari1008.tribune.ui.PageFrame
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -70,7 +71,7 @@ import kotlinx.coroutines.launch
 
 /** What will record, what does, and what was: on this device and on Dispatcharr. */
 @Composable
-fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
+fun RecordingsPage(app: TribuneApp, navigator: Navigator, embedded: Boolean = false) {
     val m = LocalMetrics.current
     val context = LocalContext.current
     val shield by app.adults.shield.collectAsStateWithLifecycle()
@@ -100,8 +101,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator) {
     val scope = rememberCoroutineScope()
     fun onServer(work: suspend () -> Unit) { asking = null; scope.launch { try { error = null; work() } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e } } }
 
-    Column(Modifier.fillMaxSize().statusBarsPadding().padding(top = 16.dp), Arrangement.spacedBy(8.dp)) {
-        PageHeader(stringResource(R.string.recordings), navigator::back)
+    PageFrame(stringResource(R.string.recordings), navigator, embedded) {
         PageScroll {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(m.margin, 8.dp, m.margin, 32.dp)) {
                 error?.let { item("error") { Text(explain(it), Modifier.padding(vertical = 8.dp), Palette.progress) } }

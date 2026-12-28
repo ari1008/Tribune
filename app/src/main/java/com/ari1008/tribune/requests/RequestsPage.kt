@@ -3,6 +3,9 @@
 
 package com.ari1008.tribune.requests
 
+import com.ari1008.tribune.ui.PageFrame
+import com.ari1008.tribune.ui.PosterCard
+import com.ari1008.tribune.data.Wished
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -109,7 +112,7 @@ private val Availability.look: Pair<Int, ImageVector>? get() = when (this) {
 
 /** What the person asked for on their Seerr or Silo, and lists of what they could ask for. */
 @Composable
-fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator: Navigator) {
+fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator: Navigator, embedded: Boolean = false) {
     val m = LocalMetrics.current
     val center = app.requests
     val account by center.account.collectAsStateWithLifecycle()
@@ -127,11 +130,10 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
         try { found = center.client?.search(text.trim()).orEmpty() } catch (e: ServiceError) { found = null; error = e }
     }
     val open = { title: SeerrTitle -> navigator.open(Page.Wanted(title.key)) }
-    Column(Modifier.fillMaxSize().openedPage().imePadding(), Arrangement.spacedBy(12.dp)) {
-        PageHeader(stringResource(R.string.requests), navigator::back)
+    PageFrame(stringResource(R.string.requests), navigator, embedded, Modifier.imePadding()) {
         val places = placesHere(app, server)
-        if (account == null && places.isNotEmpty()) return@Column Places(places, first?.trim()?.ifEmpty { null }) { navigator.open(Page.SeerrAccount) }
-        if (account == null) return@Column Message(stringResource(R.string.requests_none), action = stringResource(R.string.online_connect), onAction = { navigator.open(Page.SeerrAccount) })
+        if (account == null && places.isNotEmpty()) return@PageFrame Places(places, first?.trim()?.ifEmpty { null }) { navigator.open(Page.SeerrAccount) }
+        if (account == null) return@PageFrame Message(stringResource(R.string.requests_none), action = stringResource(R.string.online_connect), onAction = { navigator.open(Page.SeerrAccount) })
         val shown = found
         // The keyboard of a TV must not open by itself: the field comes after the cards took the focus.
         if (!m.isTv || feed.hasLoaded) Field(text, { text = it }, stringResource(R.string.requests_search), KeyboardType.Text, modifier = Modifier.padding(horizontal = m.margin), last = true)
@@ -141,8 +143,8 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
                 shown == null -> Waiting()
                 shown.isEmpty() -> Message(stringResource(R.string.nothing_found, text.trim()))
                 else -> PageScroll { LazyVerticalGrid(
-                    GridCells.Adaptive(if (m.isPhone) 104.dp else m.poster), Modifier.fillMaxSize(), contentPadding = PaddingValues(m.margin, 6.dp, m.margin, 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(m.gap), horizontalArrangement = Arrangement.spacedBy(m.gap),
+                    GridCells.Adaptive(m.gridPoster), Modifier.fillMaxSize(), contentPadding = PaddingValues(m.margin, 6.dp, m.margin, 24.dp),
+                    verticalArrangement = Arrangement.spacedBy(m.gridGap), horizontalArrangement = Arrangement.spacedBy(m.gridGap),
                 ) { cells(shown, key = { it.key.path }) { WantedCard(center, it, m.poster, Modifier.fillMaxWidth(), Modifier.remembersFocus("found:${it.key.path}")) { open(it) } } } }
             }
             feed.error != null -> {
@@ -158,7 +160,7 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
                         SectionTitle(stringResource(R.string.requests_mine))
                         Shelf { items(feed.requested, key = { it.request.id }) { one ->
                             Column(Modifier.width(m.poster), Arrangement.spacedBy(6.dp)) {
-                                WantedCard(center, one.title, m.poster, Modifier.fillMaxWidth(), Modifier.remembersFocus("mine:${one.request.id}", first = one === feed.requested[0]), one.request.availability) { open(one.title) }
+                                WantedCard(center, one.title, m.poster, Modifier.fillMaxWidth(), Modifier.remembersFocus("mine:${one.request.id}", first = !embedded && one === feed.requested[0]), one.request.availability) { open(one.title) }
                                 one.request.availability.look?.let { Text(stringResource(it.first), color = Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                             }
                         } }
@@ -167,7 +169,7 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
                 fun row(id: String, title: @Composable () -> String, titles: List<SeerrTitle>) = item(id) {
                     Column(Modifier.padding(top = 18.dp)) {
                         SectionTitle(title())
-                        Shelf { items(titles, key = { it.key.path }) { WantedCard(center, it, m.poster, Modifier.width(m.poster), Modifier.remembersFocus("$id:${it.key.path}", first = id == top && it === titles[0])) { open(it) } } }
+                        Shelf { items(titles, key = { it.key.path }) { WantedCard(center, it, m.poster, Modifier.width(m.poster), Modifier.remembersFocus("$id:${it.key.path}", first = !embedded && id == top && it === titles[0])) { open(it) } } }
                     }
                 }
                 for ((shelf, titles) in feed.rows) row(shelf.name, { stringResource(shelf.title) }, titles)
@@ -186,6 +188,16 @@ private fun WantedCard(center: RequestCenter, listed: SeerrTitle, width: Dp, mod
     Pressable(onOpen, modifier.aspectRatio(2f / 3f).then(spot), label = listOfNotNull(title.name, title.year, status).joinToString(", ")) {
         Artwork(title.poster, width, title.name, Modifier.fillMaxSize())
         if (look != null) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).background(Color.Black.copy(alpha = 0.7f), CircleShape), Alignment.Center) { Icon(look.second, null, Modifier.size(15.dp), Color.White) }
+    }
+}
+
+/** Titles put aside that no server has: each can be asked for. */
+@Composable
+fun WishedRow(all: List<Wished>, navigator: Navigator) {
+    val m = LocalMetrics.current
+    Column {
+        SectionTitle(stringResource(R.string.list_to_ask))
+        Shelf { items(all, key = { it.key!!.path }) { one -> PosterCard(one.title, Modifier.width(m.poster), m.poster, Modifier.remembersFocus("wished:${one.key!!.path}")) { navigator.open(Page.Wanted(one.key!!)) } } }
     }
 }
 
@@ -240,7 +252,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
     val facts = listOfNotNull(title.year, title.minutes?.let { duration(it * 60_000L) }, title.genres.take(2).joinToString(", ").ifEmpty { null }).joinToString(" · ")
 
     val words = @Composable {
-        Text(title.name, style = Type.hero, maxLines = 3, overflow = TextOverflow.Ellipsis)
+        Text(title.name, style = Type.heading, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Text(facts, color = Palette.secondary, style = Type.label)
         title.availability.look?.let { (text, icon) ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, Modifier.size(18.dp), Palette.text); Text(stringResource(text), style = Type.label) }

@@ -30,7 +30,7 @@ import com.ari1008.tribune.data.Library
 import com.ari1008.tribune.data.Sort
 import com.ari1008.tribune.films.FilmFolder
 
-private val SORTS = listOf(Sort.ADDED to R.string.sort_added, Sort.TITLE to R.string.sort_title, Sort.RELEASED to R.string.sort_released, Sort.RATING to R.string.sort_rating)
+private val SORTS = listOf(Sort.ADDED to R.string.sort_added, Sort.TITLE to R.string.sort_title, Sort.RELEASED to R.string.sort_released)
 
 /** The films, or the series, of the subscription: the panel's folders, and the same grid as a server's library. */
 @Composable
@@ -58,7 +58,7 @@ fun PanelLibrary(app: TribuneApp, ofSeries: Boolean, navigator: Navigator) {
         Shelf(gap = 8.dp, vertical = 0.dp) {
             // Always there: added once the folders are read, it would come in out of sight.
             item("folder") { Chip(chosen?.name ?: stringResource(R.string.iptv_every_folder), chosen != null, { choosing = true }, icon = Icons.down) }
-            item("kept") { Chip(stringResource(R.string.my_list), kept, { kept = !kept }) }
+            item("kept") { Chip(stringResource(R.string.favorites), kept, { kept = !kept }) }
             if (!kept) {
                 items(SORTS, key = { it.first }) { (value, name) -> Chip(stringResource(name), value == sort, { sort = value }) }
                 item("unwatched") { Chip(stringResource(R.string.unwatched_only), unwatched, { unwatched = !unwatched }) }
@@ -72,7 +72,7 @@ fun PanelLibrary(app: TribuneApp, ofSeries: Boolean, navigator: Navigator) {
         val underWay = if (chosen == null && !unwatched) rememberLoaded(films, "underWay:$mark") { films.underWay(ofSeries) }.value.orEmpty() else emptyList()
         // There even when empty, for the same reason as the folders.
         val header = @Composable {
-            if (underWay.isNotEmpty()) TitleRow("underWay", stringResource(R.string.continue_watching), underWay, wide = true) { navigator.open(Page.Play(it.id)) }
+            if (underWay.isNotEmpty()) ResumeRow("underWay", underWay) { navigator.open(Page.Play(it.id)) }
         }
         ListingGrid(films, "panel:$mark:${library.id}:$sort:$unwatched", navigator, header) { films.titles(library, sort, unwatched, it) }
     }

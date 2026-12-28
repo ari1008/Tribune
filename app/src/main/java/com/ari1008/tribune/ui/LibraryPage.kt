@@ -71,27 +71,12 @@ import kotlinx.coroutines.delay
 fun Modifier.underBar(): Modifier = when (LocalMetrics.current.form) {
     Form.PHONE -> statusBarsPadding().padding(top = 12.dp)
     Form.TABLET -> statusBarsPadding().padding(top = 72.dp)
-    Form.TV -> this
+    Form.TV -> padding(top = 68.dp)
 }
 
 /** Room above a page opened from another, which has no bar over it. */
 @Composable
 fun Modifier.openedPage(): Modifier = statusBarsPadding().padding(top = if (LocalMetrics.current.isTv) 24.dp else 16.dp)
-
-private val SORTS = listOf(Sort.TITLE to R.string.sort_title, Sort.ADDED to R.string.sort_added, Sort.RELEASED to R.string.sort_released, Sort.RATING to R.string.sort_rating)
-
-@Composable
-fun LibraryPage(app: TribuneApp, server: MediaServer, firstId: String?, navigator: Navigator) {
-    LaunchedEffect(Unit) { app.live.open(); app.films.read() }
-    val libraries = rememberLoaded(server, "every library") { everyLibrary(server) }
-    val list = libraries.value
-    when {
-        list != null && list.isEmpty() -> Message(stringResource(R.string.empty_library))
-        list != null -> LibraryContent(app, server, list, firstId, navigator)
-        libraries.error != null -> NoAnswer(app, server, libraries.error!!, libraries::retry, navigator)
-        else -> Waiting()
-    }
-}
 
 /** The music and the photos are asked for apart: a server without any must not lose its films to an error. */
 internal suspend fun everyLibrary(server: MediaServer): List<Library> {
@@ -100,57 +85,14 @@ internal suspend fun everyLibrary(server: MediaServer): List<Library> {
     return server.libraries().filter { film -> photos.none { it.id == film.id } } + runCatching { server.music.libraries() }.getOrDefault(emptyList()) + photos
 }
 
-/** "My list" is the server's favourites, shown as one more library. */
-private const val COLLECTIONS = "collections"
 internal const val FAVORITES = "favorites"
-const val PANEL_FILMS = "iptv:films"
-const val PANEL_SERIES = "iptv:series"
-
-@Composable
-private fun LibraryContent(app: TribuneApp, server: MediaServer, libraries: List<Library>, firstId: String?, navigator: Navigator) {
-    val films by app.films.state.collectAsStateWithLifecycle()
-    var chosen by rememberSaveable { mutableStateOf(firstId ?: libraries.first().id) }
-    var sort by rememberSaveable { mutableStateOf(Sort.TITLE) }
-    var unwatched by rememberSaveable { mutableStateOf(false) }
-    val library = libraries.firstOrNull { it.id == chosen }
-    val all by server.silent.collectAsStateWithLifecycle()
-    // A list of several servers is read again once one of them is back.
-    val silent = if (library?.name?.isEmpty() == true) all else emptyList()
-
-    val panel = if (peopleHere(app).childAge != null) emptyList() else listOfNotNull(PANEL_FILMS.takeIf { films.films > 0 }, PANEL_SERIES.takeIf { films.series > 0 })
-    val names = mapOf(FAVORITES to stringResource(R.string.my_list), PANEL_FILMS to stringResource(R.string.iptv_films), PANEL_SERIES to stringResource(R.string.iptv_series), COLLECTIONS to stringResource(R.string.collections))
-
-    Column(Modifier.fillMaxSize().underBar(), Arrangement.spacedBy(10.dp)) {
-        ChipRow(libraries.map { it.id } + FAVORITES + panel + COLLECTIONS, chosen, { id -> libraries.firstOrNull { it.id == id }?.title() ?: names[id].orEmpty() }, { it }) { if (it == COLLECTIONS) navigator.open(Page.Collections) else chosen = it }
-        if (chosen == PANEL_FILMS || chosen == PANEL_SERIES) {
-            // Its own state, so that one does not open on the other's folder.
-            key(chosen) { PanelLibrary(app, chosen == PANEL_SERIES, navigator) }
-            return@Column
-        }
-        if (library?.kind == Kind.MUSIC) {
-            key(chosen) { MusicLibrary(app, server, library, navigator) }
-            return@Column
-        }
-        if (library?.kind == Kind.PHOTOS) {
-            key(chosen) { PhotoLibrary(server.of(library.id), library, navigator) }
-            return@Column
-        }
-        if (library != null) Shelf(gap = 8.dp, vertical = 0.dp) {
-            items(SORTS.size) { i -> Chip(stringResource(SORTS[i].second), SORTS[i].first == sort, { sort = SORTS[i].first }) }
-            item { Chip(stringResource(R.string.unwatched_only), unwatched, { unwatched = !unwatched }) }
-        }
-        if (silent.isNotEmpty()) Text(stringResource(R.string.server_silent, silent.joinToString(", ")), Modifier.padding(horizontal = LocalMetrics.current.margin), Palette.secondary, style = Type.small)
-        if (library == null) FavoritesGrid(server, navigator)
-        else ListingGrid(server, "library:$chosen:$sort:$unwatched" + silent.joinToString("") { ":$it" }, navigator) { server.titles(library, sort, unwatched, it) }
-    }
-}
 
 @Composable
 internal fun FavoritesGrid(source: TitleSource, navigator: Navigator) {
     val favorites = rememberLoaded(source, FAVORITES) { source.favorites() }
     val titles = favorites.value
     when {
-        titles != null && titles.isEmpty() -> Message(stringResource(R.string.empty_library))
+        titles != null && titles.isEmpty() -> Message(stringResource(R.string.no_favorites))
         titles != null -> TitleGrid(titles, navigator)
         favorites.error != null -> Message(explain(favorites.error!!), action = stringResource(R.string.retry), onAction = favorites::retry)
         else -> Waiting()
@@ -159,26 +101,26 @@ internal fun FavoritesGrid(source: TitleSource, navigator: Navigator) {
 
 /** Titles read page after page as the grid scrolls, under what [header] puts above them. */
 @Composable
-internal fun ListingGrid(source: TitleSource, key: String, navigator: Navigator, header: (@Composable () -> Unit)? = null, load: suspend (start: Int) -> TitlePage) {
+internal fun ListingGrid(source: TitleSource, key: String, navigator: Navigator, header: (@Composable () -> Unit)? = null, place: ((Title) -> String)? = null, load: suspend (start: Int) -> TitlePage) {
     val grid = rememberSaveable(key, saver = LazyGridState.Saver) { LazyGridState() }
     val listing = rememberListing(source, key, { it.id }, { grid.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0 }) { load(it).let { page -> Slice(page.titles, page.total) } }
-    ListingFrame(listing) { TitleGrid(listing.items, navigator, grid, header) }
+    ListingFrame(listing) { TitleGrid(listing.items, navigator, grid, header, place = place) }
 }
 
 @Composable
-fun TitleGrid(titles: List<Title>, navigator: Navigator, state: LazyGridState = rememberLazyGridState(), header: (@Composable () -> Unit)? = null, takesFocus: Boolean = false) {
+fun TitleGrid(titles: List<Title>, navigator: Navigator, state: LazyGridState = rememberLazyGridState(), header: (@Composable () -> Unit)? = null, takesFocus: Boolean = false, /** The server to name on each poster. */ place: ((Title) -> String)? = null) {
     val m = LocalMetrics.current
     PageScroll { LazyVerticalGrid(
-        GridCells.Adaptive(if (m.isPhone) 104.dp else m.poster), Modifier.fillMaxSize(), state,
-        PaddingValues(m.margin, 6.dp, m.margin, 24.dp), verticalArrangement = Arrangement.spacedBy(m.gap), horizontalArrangement = Arrangement.spacedBy(m.gap),
+        GridCells.Adaptive(m.gridPoster), Modifier.fillMaxSize(), state,
+        PaddingValues(m.margin, 6.dp, m.margin, 24.dp), verticalArrangement = Arrangement.spacedBy(m.gridGap), horizontalArrangement = Arrangement.spacedBy(m.gridGap),
     ) {
         if (header != null) item("header", { GridItemSpan(maxLineSpan) }) { Box(Modifier.pastMargins(m.margin)) { header() } }
-        posters(titles, navigator, takesFocus)
+        posters(titles, navigator, takesFocus, place)
     } }
 }
 
-private fun LazyGridScope.posters(titles: List<Title>, navigator: Navigator, takesFocus: Boolean = false) = items(titles, key = { it.id }) { title ->
-    PosterCard(title, Modifier.fillMaxWidth(), LocalMetrics.current.poster, Modifier.remembersFocus("grid:${title.id}", first = title === titles[0] && takesFocus)) { navigator.open(Page.Detail(title.id)) }
+private fun LazyGridScope.posters(titles: List<Title>, navigator: Navigator, takesFocus: Boolean = false, place: ((Title) -> String)? = null) = items(titles, key = { it.id }) { title ->
+    PosterCard(title, Modifier.fillMaxWidth(), LocalMetrics.current.gridPoster, Modifier.remembersFocus("grid:${title.id}", first = title === titles[0] && takesFocus), place?.invoke(title)) { navigator.open(Page.Detail(title.id)) }
 }
 
 /** Gives a row its own margins back inside a grid that already has some. */
@@ -273,8 +215,8 @@ private fun FoundGrid(hits: SearchHits, error: Throwable?, server: String, panel
     val heading = @Composable { text: String -> Text(text, Modifier.padding(top = 6.dp), style = Type.section, maxLines = 1) }
     val (episodes, titles) = remember(hits) { hits.titles.partition { it.kind == Kind.EPISODE } }
     PageScroll { LazyVerticalGrid(
-        GridCells.Adaptive(if (m.isPhone) 104.dp else m.poster), Modifier.fillMaxSize(), rememberLazyGridState(),
-        PaddingValues(m.margin, 6.dp, m.margin, 24.dp), verticalArrangement = Arrangement.spacedBy(m.gap), horizontalArrangement = Arrangement.spacedBy(m.gap),
+        GridCells.Adaptive(m.gridPoster), Modifier.fillMaxSize(), rememberLazyGridState(),
+        PaddingValues(m.margin, 6.dp, m.margin, 24.dp), verticalArrangement = Arrangement.spacedBy(m.gridGap), horizontalArrangement = Arrangement.spacedBy(m.gridGap),
     ) {
         fun whole(key: String, content: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }) { content() }
         fun row(key: String, title: @Composable () -> String, of: List<Title>, wide: Boolean, onOpen: (Title) -> Unit) = whole(key) { Box(Modifier.pastMargins(m.margin)) { TitleRow(key, title(), of, wide, onOpen) } }

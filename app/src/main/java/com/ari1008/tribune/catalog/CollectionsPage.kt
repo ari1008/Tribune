@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.catalog
 
+import com.ari1008.tribune.ui.PageFrame
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -69,19 +70,18 @@ fun rememberCollections(app: TribuneApp): State<SmartCollections?> {
 }
 
 @Composable
-fun CollectionsPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
+fun CollectionsPage(app: TribuneApp, server: MediaServer, navigator: Navigator, embedded: Boolean = false) {
     val state by app.catalog.state.collectAsStateWithLifecycle()
     val found by rememberCollections(app)
     val sagas = rememberLoaded(server, "sagas") { server.sagas() }.value.orEmpty()
     LaunchedEffect(Unit) { app.catalog.refresh() }
     val shown = found
-    Column(Modifier.fillMaxSize().openedPage(), Arrangement.spacedBy(8.dp)) {
-        PageHeader(stringResource(R.string.collections), navigator::back)
+    PageFrame(stringResource(R.string.collections), navigator, embedded) {
         when {
             shown != null && (!shown.isEmpty || sagas.isNotEmpty()) -> PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
                 // The remote starts on the first card, whatever the libraries make.
                 var isFirst = true
-                fun first() = isFirst.also { isFirst = false }
+                fun first() = (isFirst && !embedded).also { isFirst = false }
                 item("progress") { CatalogProgress(state) }
                 fun shelf(id: String, title: Int, collections: List<SmartCollection>) { if (collections.isNotEmpty()) { val takes = first(); item(id) { CollectionShelf(id, stringResource(title), collections, navigator, takes) } } }
                 fun people(id: String, title: Int, people: List<PersonCollection>) { if (people.isNotEmpty()) item(id) { PeopleShelf(id, stringResource(title), people, navigator) } }
