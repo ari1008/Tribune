@@ -61,6 +61,8 @@ import com.ari1008.tribune.downloads.Download
 import com.ari1008.tribune.downloads.DownloadRules
 import com.ari1008.tribune.downloads.DownloadSettings
 import com.ari1008.tribune.downloads.DownloadState
+import com.ari1008.tribune.downloads.SmartShow
+import com.ari1008.tribune.downloads.show
 import com.ari1008.tribune.downloads.Trouble
 import kotlinx.coroutines.launch
 
@@ -90,6 +92,7 @@ fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator, em
     val every by app.downloads.all.collectAsStateWithLifecycle()
     val settings by app.downloads.settings.collectAsStateWithLifecycle()
     val shield by app.adults.shield.collectAsStateWithLifecycle()
+    val shows by app.downloads.shows.collectAsStateWithLifecycle()
     // The subscription may be read from the device after this page opens.
     val live by app.live.state.collectAsStateWithLifecycle()
     val owners = remember(live.source, server) { server.parts.mapTo(hashSetOf(app.films.owner)) { it.owner } }
@@ -105,13 +108,18 @@ fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator, em
             for (group in grouped(mine)) {
                 item(group.key) {
                     val season = group.season?.let { if (it == 0) stringResource(R.string.specials) else stringResource(R.string.season_number, it) }
-                    Text(listOfNotNull(group.name ?: stringResource(R.string.downloads_films), season).joinToString(" · "), Modifier.padding(top = 18.dp, bottom = 6.dp), style = Type.section)
+                    val copy = group.downloads.first().show
+                    val name = group.name ?: stringResource(R.string.downloads_films)
+                    Row(Modifier.fillMaxWidth().padding(top = 18.dp, bottom = 6.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
+                        Text(listOfNotNull(name, season).joinToString(" · "), Modifier.weight(1f), style = Type.section)
+                        if (copy != null) Chip(stringResource(R.string.smart_short), shows.any { it.holds(copy) }, { app.downloads.follow(copy, name, shows.none { it.holds(copy) }) })
+                    }
                 }
                 items(group.downloads, key = { it.id }) { download ->
                     Line(app, download, group.downloads, navigator, asking = removing == download.id, onAsk = { removing = if (it) download.id else null })
                 }
             }
-            item("settings") { Settings(app, settings) }
+            item("settings") { Settings(app, settings, shows.filter { s -> s.copies.any { it.owner in owners } && !s.isHidden(shield) }) }
             if (every.isNotEmpty()) item("room") {
                 Column(Modifier.padding(top = 22.dp).widthIn(max = 620.dp), Arrangement.spacedBy(10.dp)) {
                     Text(stringResource(R.string.downloads_room, size(if (peopleHere(app).isManager) every else mine)), style = Type.label)
@@ -123,7 +131,7 @@ fun DownloadsPage(app: TribuneApp, server: MediaServer, navigator: Navigator, em
                         Text(stringResource(R.string.downloads_remove_question))
                         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             ActionButton(stringResource(R.string.cancel), { removingAll = false })
-                            ActionButton(stringResource(R.string.remove), { removingAll = false; app.downloads.remove(mine.map { it.id }) }, main = true)
+                            ActionButton(stringResource(R.string.remove), { removingAll = false; app.downloads.removeAll(mine) }, main = true)
                         }
                     } else ActionButton(stringResource(R.string.downloads_remove_all), { removingAll = true }, icon = Icons.delete)
                 }
@@ -173,7 +181,7 @@ private fun Line(app: TribuneApp, download: Download, group: List<Download>, nav
 }
 
 @Composable
-private fun Settings(app: TribuneApp, settings: DownloadSettings) {
+private fun Settings(app: TribuneApp, settings: DownloadSettings, shows: List<SmartShow>) {
     Column(Modifier.padding(top = 30.dp), Arrangement.spacedBy(10.dp)) {
         Text(stringResource(R.string.downloads_quality), style = Type.section)
         Row(Modifier.fillMaxWidth()) {
@@ -184,6 +192,9 @@ private fun Settings(app: TribuneApp, settings: DownloadSettings) {
         Text(stringResource(R.string.downloads_quality_about), Modifier.widthIn(max = 620.dp), Palette.secondary, style = Type.small)
         Switch(stringResource(R.string.downloads_mobile), stringResource(R.string.downloads_mobile_about), settings.overMobile) { app.downloads.change(settings.copy(overMobile = it)) }
         Switch(stringResource(R.string.downloads_watched), stringResource(R.string.downloads_watched_about), settings.removesWatched) { app.downloads.change(settings.copy(removesWatched = it)) }
+        Text(stringResource(R.string.smart_downloads), Modifier.padding(top = 14.dp), style = Type.section)
+        Text(stringResource(R.string.smart_downloads_about), Modifier.widthIn(max = 620.dp), Palette.secondary, style = Type.small)
+        for (show in shows.sortedBy { it.name.lowercase() }) Switch(show.name, stringResource(R.string.smart_downloads_show), true) { app.downloads.follow(show.copies.first(), show.name, false) }
     }
 }
 

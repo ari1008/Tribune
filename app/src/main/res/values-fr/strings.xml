@@ -1036,4 +1036,8 @@
     <string name="problem_sent">Signalement envoyé</string>
     <string name="problem_sent_about">La personne qui gère %1$s peut maintenant le voir.</string>
     <string name="problem_failed">Envoi impossible.</string>
+    <string name="smart_downloads">Téléchargements intelligents</string>
+    <string name="smart_short">Intelligent</string>
+    <string name="smart_downloads_show">Remplace chaque épisode vu par le suivant</string>
+    <string name="smart_downloads_about">S’active série par série, dans Plus sur sa fiche ou à côté de ses téléchargements. Quand tu finis un épisode téléchargé, il est supprimé de cet appareil et le suivant se télécharge en Wi-Fi. Rien n’est supprimé sur le serveur.</string>
 </resources>

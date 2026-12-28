@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.player
 
+import com.ari1008.tribune.films.WatchRules
 import com.ari1008.tribune.data.MAX_BITRATE
 import android.content.Context
 import android.net.Uri
@@ -250,6 +251,7 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
     private fun stopReporting() {
         val ready = opening ?: return
         opening = null
+        title?.let { if (WatchRules.isFinished(positionMs, durationMs)) app.downloads.streamed(owner(it), it) }
         reports.stop(state(ready), ready.session.takeIf { ready.converted })
     }
 

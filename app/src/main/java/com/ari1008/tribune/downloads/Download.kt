@@ -47,6 +47,8 @@ enum class Trouble { NO_SPACE, NOT_ALLOWED, SIGNED_OUT, GONE, NOT_CONVERTED, REF
     val isAdult: Boolean = false,
     /** This device has no decoder for any of its sound tracks. */
     val isSilent: Boolean = false,
+    /** Fetched by the app itself ([SmartShow]): never over a network that is paid for, whatever the setting says. */
+    val freeNetworkOnly: Boolean = false,
 ) {
     val isPanel get() = title.id.startsWith(PanelId.SOURCE)
     val isOver get() = state == DownloadState.DONE || state == DownloadState.FAILED || state == DownloadState.PAUSED
@@ -73,7 +75,7 @@ enum class Trouble { NO_SPACE, NOT_ALLOWED, SIGNED_OUT, GONE, NOT_CONVERTED, REF
 /** Where someone stopped in a downloaded title, until the server has been told. */
 @Serializable data class Seen(val owner: String, val title: String, val positionMs: Long, val durationMs: Long, val isPlayed: Boolean, val at: Long)
 
-@Serializable data class DownloadsFile(val downloads: List<Download> = emptyList(), val seen: List<Seen> = emptyList())
+@Serializable data class DownloadsFile(val downloads: List<Download> = emptyList(), val seen: List<Seen> = emptyList(), val shows: List<SmartShow> = emptyList())
 
 /** The decisions that need no file, network or screen. */
 object DownloadRules {

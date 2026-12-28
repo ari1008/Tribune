@@ -61,6 +61,11 @@ data class DownloadSettings(val overMobile: Boolean = false, val quality: Int = 
 
 /** The transfer stopped for a reason only the person can settle. */
 private class Stopped(val trouble: Trouble) : Exception()
+/** What the network here may carry. */
+private enum class Reach {
+    NONE, PAID, FREE;
+    fun allows(download: Download) = this == FREE || this == PAID && !download.freeNetworkOnly
+}
 /** The panel said no: asked again later, not often. */
 private class Refused : Exception()
 
@@ -84,6 +89,9 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
     })
     val all: StateFlow<List<Download>> = _all.asStateFlow()
     private val seen = MutableStateFlow(first.seen)
+    private val _shows = MutableStateFlow(first.shows)
+    /** The series whose watched episodes give way to the next ones. Off until asked for. */
+    val shows: StateFlow<List<SmartShow>> = _shows.asStateFlow()
 
     /** A lane is at work: whatever keeps the app alive meanwhile watches this. */
     private val _isBusy = MutableStateFlow(false)
@@ -102,7 +110,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         scope.launch(Dispatchers.IO) {
             folder.list()?.toList()?.let { DownloadRules.orphans(it, first.downloads) }?.forEach { File(folder, it).delete() }
             // The bytes received are counted from the file itself: only what else changes is worth writing.
-            combine(all.map { list -> list.map { if (it.state == DownloadState.DONE) it else it.copy(received = 0, prepared = 0) } }.distinctUntilChanged(), seen) { d, s -> DownloadsFile(d, s) }
+            combine(all.map { list -> list.map { if (it.state == DownloadState.DONE) it else it.copy(received = 0, prepared = 0) } }.distinctUntilChanged(), seen, _shows, ::DownloadsFile)
                 .conflate().collect(::write)
         }
         runCatching {
@@ -111,10 +119,10 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
             })
         }
         scope.launch { app.line.isTaken.collect { if (it) giveUpTheLine() else { delay(LINE_REST_MS); wake() } } }
-        scope.launch { app.server.collect { if (it != null) { wake(); tell() } } }
+        scope.launch { app.server.collect { if (it != null) { wake(); lookForNext(); tell() } } }
         // The subscription is read from the device before its films can be asked for.
-        if (first.downloads.any { it.isPanel && !it.isOver }) app.home.live.open()
-        scope.launch { app.subscription.flatMapLatest { it.live.state }.map { it.source != null }.distinctUntilChanged().collect { if (it) wake() } }
+        if (first.downloads.any { it.isPanel && !it.isOver } || first.shows.any { s -> s.watched.isNotEmpty() && s.copies.any { it.id.startsWith(PanelId.SOURCE) } }) app.home.live.open()
+        scope.launch { app.subscription.flatMapLatest { it.live.state }.map { it.source != null }.distinctUntilChanged().collect { if (it) { wake(); lookForNext() } } }
     }
 
     private fun write(file: DownloadsFile) {
@@ -142,18 +150,18 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
     fun side(file: SideFile) = File(folder, file.file)
 
     /** [version] is the one picked on the page, when the server has several. */
-    fun add(titles: List<Title>, version: String? = null) {
-        scope.launch {
-            for (title in titles) {
-                val owner = owner(app.server.value, title.id) ?: continue
-                val known = find(owner, title.id)
-                if (known != null) { if (known.state == DownloadState.FAILED) resume(known.id); continue }
-                val panel = title.id.startsWith(PanelId.SOURCE)
-                val (folders, isAdult) = if (panel) app.films.place(title) else emptyList<String>() to false
-                _all.update { it + Download(UUID.randomUUID().toString(), owner, title, if (panel || title.song != null) 0 else _settings.value.quality, version?.ifEmpty { null }, folders = folders, isAdult = isAdult) }
-            }
-            wake()
+    fun add(titles: List<Title>, version: String? = null) { scope.launch { put(titles, version) } }
+
+    private suspend fun put(titles: List<Title>, version: String? = null, freeNetworkOnly: Boolean = false) {
+        for (title in titles) {
+            val owner = owner(app.server.value, title.id) ?: continue
+            val known = find(owner, title.id)
+            if (known != null) { if (known.state == DownloadState.FAILED) resume(known.id); continue }
+            val panel = title.id.startsWith(PanelId.SOURCE)
+            val (folders, isAdult) = if (panel) app.films.place(title) else emptyList<String>() to false
+            _all.update { it + Download(UUID.randomUUID().toString(), owner, title, if (panel || title.song != null) 0 else _settings.value.quality, version?.ifEmpty { null }, folders = folders, isAdult = isAdult, freeNetworkOnly = freeNetworkOnly) }
         }
+        wake()
     }
 
     fun pause(id: String) {
@@ -179,26 +187,33 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
     }
 
     /** With the subscription goes the lock's code: what it hid could never be reached again. */
-    fun removeAdults() = remove(adults().map { it.id })
+    fun removeAdults() {
+        remove(adults().map { it.id })
+        _shows.update { all -> all.filterNot { it.isHidden(app.adults.shield.value.copy(isOpen = false)) } }
+    }
     fun adults() = _all.value.filter { it.owner == app.home.films.owner && it.isHidden(app.adults.shield.value.copy(isOpen = false)) }
 
     private fun change(id: String, how: (Download) -> Download) = _all.update { list -> list.map { if (it.id == id) how(it) else it } }
 
     // The work
 
-    private fun allowsNetwork(): Boolean {
-        val now = network.getNetworkCapabilities(network.activeNetwork ?: return false) ?: return false
-        return now.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) && (_settings.value.overMobile || now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED))
+    private fun reach(): Reach {
+        val now = network.activeNetwork?.let(network::getNetworkCapabilities)?.takeIf { it.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) } ?: return Reach.NONE
+        return if (now.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) Reach.FREE else if (_settings.value.overMobile) Reach.PAID else Reach.NONE
     }
 
-    private var allowed = false
+    private var known = Reach.NONE
 
     /** Android says it for the slightest change of signal: only a change of right counts. */
     private fun networkChanged() {
-        val now = allowsNetwork()
-        if (now == allowed) return
-        allowed = now
-        if (now) {
+        val now = reach()
+        val before = known
+        if (now == before) return
+        known = now
+        // What the app fetches by itself stops where what was asked for goes on.
+        if (now == Reach.PAID) lanes.filter { lane -> _all.value.any { it.id == lane.current && it.freeNetworkOnly } }.forEach { it.job?.cancel() }
+        if (now == Reach.FREE) lookForNext()
+        if (now != Reach.NONE) {
             // What a panel refused still waits its time.
             _all.value.forEach { if (it.refusals == 0) notBefore.remove(it.id) }
             wake()
@@ -225,7 +240,7 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         }
         if (lanes.any { it.job?.isActive == true }) {
             _isBusy.value = true
-            if (allowsNetwork()) DownloadService.start(context)
+            if (reach().let { r -> (waiting(false) + waiting(true)).any(r::allows) }) DownloadService.start(context)
         }
     }
 
@@ -233,7 +248,14 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         if (lanes.any { it.job?.isActive == true }) return
         _isBusy.value = false
         // Told by the system once there is a network it may use, even if the app was closed meanwhile.
-        if (hasWork) WaitingJob.schedule(context, _settings.value.overMobile, soon = _all.value.any { it.state == DownloadState.NO_WIFI }) else WaitingJob.cancel(context)
+        val left = waiting(false) + waiting(true)
+        val now = System.currentTimeMillis()
+        val waits = listOfNotNull(
+            if (left.isEmpty()) null else if (left.any { it.state == DownloadState.NO_WIFI }) 0L else ASK_AGAIN_MS,
+            owed().minOfOrNull { show -> nextAsks[show.copies.first(::isHere)]?.let { (it - now).coerceAtLeast(ASK_AGAIN_MS) } ?: NEXT_ASK_MS },
+        )
+        if (waits.isEmpty()) WaitingJob.cancel(context)
+        else WaitingJob.schedule(context, _settings.value.overMobile && left.any { !it.freeNetworkOnly }, waits.min())
     }
 
     /** Stopped by the system. */
@@ -256,14 +278,17 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         while (true) {
             val mine = waiting(panel)
             if (mine.isEmpty()) return
-            if (!allowsNetwork()) return mine.forEach { d -> change(d.id) { it.copy(state = DownloadState.NO_WIFI) } }
+            val reach = reach()
+            mine.filterNot(reach::allows).forEach { d -> change(d.id) { it.copy(state = DownloadState.NO_WIFI) } }
+            val mayGo = mine.filter(reach::allows)
+            if (mayGo.isEmpty()) return
             if (panel && app.line.isTaken.value) return giveUpTheLine()
-            mine.filter { it.state == DownloadState.NO_WIFI || it.state == DownloadState.LINE_BUSY }.forEach { d -> change(d.id) { it.copy(state = DownloadState.WAITING) } }
+            mayGo.filter { it.state == DownloadState.NO_WIFI || it.state == DownloadState.LINE_BUSY }.forEach { d -> change(d.id) { it.copy(state = DownloadState.WAITING) } }
             val now = System.currentTimeMillis()
             val held = if (panel) lineRefusedUntil else 0
-            val next = if (now < held) null else mine.firstOrNull { (notBefore[it.id] ?: 0) <= now }
+            val next = if (now < held) null else mayGo.firstOrNull { (notBefore[it.id] ?: 0) <= now }
             if (next == null) {
-                withTimeoutOrNull(maxOf(held, mine.minOf { notBefore[it.id] ?: 0 }) - now) { lane.bell.receive() }
+                withTimeoutOrNull(maxOf(held, mayGo.minOf { notBefore[it.id] ?: 0 }) - now) { lane.bell.receive() }
                 continue
             }
             lane.current = next.id
@@ -531,9 +556,86 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         }
         change(download.id) { it.copy(title = it.title.copy(positionMs = if (isPlayed || !WatchRules.hasResumePoint(positionMs, durationMs)) 0 else positionMs, played = it.title.played || isPlayed, runtimeMs = durationMs.takeIf { d -> d > 0 } ?: it.title.runtimeMs)) }
         if (!isOver) return
-        if (isPlayed && _settings.value.removesWatched && download.title.kind == Kind.EPISODE) remove(listOf(download.id))
+        if (isPlayed && replace(download)) Unit
+        else if (isPlayed && _settings.value.removesWatched && download.title.kind == Kind.EPISODE) remove(listOf(download.id))
         scope.launch { tell() }
     }
+
+    /** An episode was watched to its end from its server, while its download was here or on its way. */
+    fun streamed(owner: String?, title: Title) { find(owner, title.id)?.let(::replace) }
+
+    // Smart downloads
+
+    fun show(copy: ShowCopy): SmartShow? = _shows.value.firstOrNull { it.holds(copy) }
+    private fun changeShow(copy: ShowCopy, how: (SmartShow) -> SmartShow) = _shows.update { all -> all.map { if (it.holds(copy)) how(it) else it } }
+
+    fun follow(copy: ShowCopy, name: String, isOn: Boolean) {
+        if (isOn == (show(copy) != null)) return
+        if (!isOn) return _shows.update { all -> all.filterNot { it.holds(copy) } }
+        _shows.update { it + SmartShow(name, listOf(copy)) }
+        scope.launch {
+            // An episode's place is its series'.
+            val episodes = runCatching { episodes(copy) }.getOrNull().orEmpty()
+            changeShow(copy) { it.learned(copiesIn(episodes)) }
+            if (copy.id.startsWith(PanelId.SOURCE)) episodes.firstOrNull()?.let { one -> runCatching { app.films(copy.owner)?.place(one) }.getOrNull() }
+                ?.let { (folders, isAdult) -> changeShow(copy) { it.copy(folders = folders, isAdult = isAdult) } }
+        }
+    }
+
+    /** Removing everything also forgets what was to come, or downloads would appear right after. */
+    fun removeAll(downloads: List<Download>) {
+        val shown = downloads.mapNotNullTo(HashSet()) { it.show }
+        _shows.update { all -> all.map { if (it.copies.any { c -> c in shown }) it.copy(watched = emptyList()) else it } }
+        remove(downloads.map { it.id })
+    }
+
+    /** False for a download no smart series holds. */
+    private fun replace(download: Download): Boolean {
+        val copy = download.show ?: return false
+        show(copy) ?: return false
+        changeShow(copy) { it.watched(download.title.place, copy) }
+        nextAsks.keys.removeAll(show(copy)?.copies.orEmpty().toSet())
+        remove(listOf(download.id))
+        lookForNext()
+        return true
+    }
+
+    /** When each series may next be asked for an episode to come, by the copy that is asked. */
+    private val nextAsks = HashMap<ShowCopy, Long>()
+    private val looking = Mutex()
+    private fun owed() = _shows.value.filter { it.watched.isNotEmpty() && it.copies.any(::isHere) }
+    private fun isHere(copy: ShowCopy) = if (copy.id.startsWith(PanelId.SOURCE)) app.films(copy.owner) != null else server(copy.owner) != null
+
+    /** Asks for each next episode that is due, on a network that costs nothing. */
+    fun lookForNext(): Job = scope.launch {
+        looking.withLock {
+            for (show in owed()) {
+                if (reach() != Reach.FREE) break
+                val copy = show.copies.first(::isHere)
+                val now = System.currentTimeMillis()
+                if ((nextAsks[copy] ?: 0) > now) continue
+                nextAsks[copy] = now + NEXT_ASK_MS
+                val episodes = try { episodes(copy) } catch (e: CancellationException) { throw e } catch (_: Exception) { continue }
+                changeShow(copy) { it.learned(copiesIn(episodes)) }
+                // Turned off while the server answered.
+                val asked = show(copy) ?: continue
+                val onDevice = _all.value.filter { d -> d.show?.let(asked::holds) == true }.mapNotNullTo(HashSet()) { it.title.place }
+                val next = asked.next(episodes, onDevice)
+                put(next, freeNetworkOnly = true)
+                changeShow(copy) { it.replaced(next.size) }
+                nextAsks[copy] = System.currentTimeMillis() + NOT_OUT_YET_MS
+            }
+        }
+        rest()
+    }
+
+    /** From every server here that has the series, when this one is among them. */
+    private suspend fun episodes(copy: ShowCopy): List<Title> {
+        if (copy.id.startsWith(PanelId.SOURCE)) return (app.films(copy.owner) ?: throw ServerError.Unreachable()).episodes(copy.id)
+        val here = app.server.value?.takeIf { all -> all.parts.any { it.owner == copy.owner } }
+        return (here ?: server(copy.owner) ?: throw ServerError.Unreachable()).episodes(copy.id)
+    }
+    private fun copiesIn(episodes: List<Title>) = episodes.mapNotNullTo(LinkedHashSet()) { one -> one.seriesId?.let { id -> owner(app.server.value, id)?.let { ShowCopy(it, id) } } }
 
     private val telling = Mutex()
 
@@ -567,5 +669,10 @@ class DownloadCenter(private val context: Context, private val app: TribuneApp, 
         const val CONVERSION_TRIES = 4
         /** A panel takes a moment to see that a stream is over. */
         const val LINE_REST_MS = 3_000L
+        const val ASK_AGAIN_MS = 15 * 60_000L
+        /** The least between two questions about a series, when the server fails while the app is open. */
+        const val NEXT_ASK_MS = 60_000L
+        /** A series with no next episode yet. */
+        const val NOT_OUT_YET_MS = 6 * 3_600_000L
     }
 }

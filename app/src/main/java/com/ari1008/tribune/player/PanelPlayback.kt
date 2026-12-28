@@ -136,6 +136,7 @@ class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFi
         val seen = title ?: return
         hasPlayed = false
         app.background.launch { runCatching { films.finished(seen) } }
+        app.downloads.streamed(films.owner, seen)
     }
 
     /** In the app's own scope: the screen may already be leaving. */
@@ -147,6 +148,7 @@ class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFi
         // Someone reading the credits is still watching: it is only seen once they leave.
         if (!isOver && WatchRules.isFinished(position, duration)) return
         app.background.launch { runCatching { films.progress(seen, position, duration) } }
+        if (WatchRules.isFinished(position, duration)) app.downloads.streamed(films.owner, seen)
     }
 
     override fun close() {

@@ -1033,4 +1033,8 @@
     <string name="problem_sent">Report Sent</string>
     <string name="problem_sent_about">Whoever runs %1$s can see it now.</string>
     <string name="problem_failed">Couldn’t Send.</string>
+    <string name="smart_downloads">Smart downloads</string>
+    <string name="smart_short">Smart</string>
+    <string name="smart_downloads_show">Replaces each watched episode with the next</string>
+    <string name="smart_downloads_about">Turned on for a series, from More on its page or next to its downloads. Once you finish a downloaded episode, it is deleted from this device and the next one is downloaded over Wi-Fi. Nothing is deleted on the server.</string>
 </resources>

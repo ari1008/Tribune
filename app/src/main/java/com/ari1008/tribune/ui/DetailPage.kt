@@ -18,6 +18,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import com.ari1008.tribune.data.Version
 import com.ari1008.tribune.downloads.DownloadRules
+import com.ari1008.tribune.downloads.ShowCopy
 import com.ari1008.tribune.home.isWhole
 import com.ari1008.tribune.live.SheetFrame
 import com.ari1008.tribune.live.SheetLine
@@ -303,6 +304,12 @@ private fun MoreSheet(app: TribuneApp, source: TitleSource, title: Title, target
         if (title.kind == Kind.SERIES && !LocalMetrics.current.isTv) for (count in listOf(3, 5, 10)) line(stringResource(R.string.download_next, count), Icons.download) {
             // Not this window's: it closes at once.
             app.background.launch(Dispatchers.Main) { runCatching { source.episodes(title.id, null) }.onSuccess { keep(DownloadRules.next(it, count), null) } }
+        }
+        if (title.kind == Kind.SERIES && !LocalMetrics.current.isTv) app.downloads.owner(app.server.collectAsStateWithLifecycle().value, title.id)?.let { ShowCopy(it, title.id) }?.let { copy ->
+            val shows by app.downloads.shows.collectAsStateWithLifecycle()
+            val isOn = shows.any { it.holds(copy) }
+            SheetLine(stringResource(R.string.smart_downloads), Icons.replay, isOn = isOn) { app.downloads.follow(copy, title.name, !isOn) }
+            Text(stringResource(R.string.smart_downloads_show), Modifier.padding(start = 44.dp, bottom = 8.dp), Palette.secondary, style = Type.small)
         }
     }
 }

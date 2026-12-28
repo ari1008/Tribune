@@ -44,7 +44,7 @@ class MainActivity : ComponentActivity() {
         (application as TribuneApp).run {
             people.came(SystemClock.elapsedRealtime(), isBusy = cast.isActive || music.isPlaying)
             catalog.refresh(); background.launch { alerts.refresh() }; background.launch { scores.cameForward() }
-            ready.cameForward()
+            ready.cameForward(); downloads.lookForNext()
         }
     }
 

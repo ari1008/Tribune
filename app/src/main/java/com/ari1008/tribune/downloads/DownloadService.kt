@@ -33,6 +33,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /** Keeps the app alive while files come in, with the notification Android asks for. The work itself is [DownloadCenter]'s. */
 class DownloadService : Service() {
@@ -91,7 +92,12 @@ class WaitingJob : JobService() {
     override fun onStartJob(params: JobParameters): Boolean {
         val app = application as TribuneApp
         app.downloads.wake()
-        watch = app.background.launch(Dispatchers.Main) { app.downloads.isBusy.first { !it }; jobFinished(params, false) }
+        watch = app.background.launch(Dispatchers.Main) {
+            // Started by this job, the app may not have its servers yet.
+            withTimeoutOrNull(10_000) { app.server.first { it != null } }
+            app.downloads.lookForNext().join()
+            app.downloads.isBusy.first { !it }; jobFinished(params, false)
+        }
         return true
     }
 
@@ -101,10 +107,10 @@ class WaitingJob : JobService() {
         private const val ID = 1
         private fun scheduler(context: Context) = context.getSystemService(JobScheduler::class.java)
 
-        fun schedule(context: Context, overMobile: Boolean, soon: Boolean) {
+        fun schedule(context: Context, overMobile: Boolean, waitMs: Long) {
             val job = JobInfo.Builder(ID, ComponentName(context, WaitingJob::class.java))
                 .setRequiredNetworkType(if (overMobile) JobInfo.NETWORK_TYPE_ANY else JobInfo.NETWORK_TYPE_UNMETERED)
-                .setMinimumLatency(if (soon) 0 else 15 * 60_000L).build()
+                .setMinimumLatency(waitMs).build()
             scheduler(context).schedule(job)
         }
 
