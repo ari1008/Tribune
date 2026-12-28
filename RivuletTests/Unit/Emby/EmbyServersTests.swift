@@ -74,6 +74,7 @@ final class EmbyServersTests: XCTestCase {
     // MARK: Order
 
     func test_thePreferredServerComesFirst() async throws {
+        guard PlexAuthManager.shared.selectedServerToken == nil else { throw XCTSkip("a Plex sign-in exists on this simulator") }
         try await signInBoth()
         XCTAssertEqual(MediaProviderRegistry.shared.joinedServers, ["emby:big", "emby:small"])
         EmbySession.preferredServer = "emby:small"
