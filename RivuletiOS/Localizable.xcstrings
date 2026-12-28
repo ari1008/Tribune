@@ -66,6 +66,16 @@
         }
       }
     },
+    "%@ Is About to Record" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ va être enregistré"
+          }
+        }
+      }
+    },
     "%@ is already playing on another device, and that is all it allows. Starting %@ may stop it there." : {
       "localizations" : {
         "fr" : {
@@ -5182,6 +5192,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Annoncé, sans date pour l’instant."
+          }
+        }
+      }
+    },
+    "Another device is using the subscription, which gives one stream at a time: recording can cut it there. Without an answer, the match is recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un autre appareil utilise l’abonnement, qui ne donne qu’un flux à la fois : l’enregistrement peut le couper. Sans réponse, le match est enregistré."
           }
         }
       }
@@ -13354,6 +13374,26 @@
         }
       }
     },
+    "Don’t Record" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas enregistrer"
+          }
+        }
+      }
+    },
+    "Don’t Record This Match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne pas enregistrer ce match"
+          }
+        }
+      }
+    },
     "Download" : {
       "localizations" : {
         "de" : {
@@ -19472,6 +19512,16 @@
         }
       }
     },
+    "iPhone and iPad don’t let a closed app record: open Rivulet before kick-off and keep it on screen. A notification reminds you. A channel that keeps its programs is different: the match is downloaded once it’s over, even when Rivulet is closed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’iPhone et l’iPad ne laissent pas une app fermée enregistrer : ouvrez Rivulet avant le coup d’envoi et gardez-le à l’écran. Une notification vous le rappelle. Pour une chaîne qui garde ses programmes, c’est différent : le match est téléchargé une fois terminé, même quand Rivulet est fermé."
+          }
+        }
+      }
+    },
     "IPTV Movies & Shows" : {
       "localizations" : {
         "fr" : {
@@ -19740,6 +19790,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gardez Rivulet ouvert pendant l’enregistrement. iPadOS peut suspendre une app en arrière-plan, ce qui coupe l’enregistrement. Regarder une autre chaîne en même temps peut utiliser une deuxième connexion de votre abonnement."
+          }
+        }
+      }
+    },
+    "Keep Watching" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer à regarder"
           }
         }
       }
@@ -23248,6 +23308,16 @@
         }
       }
     },
+    "No match in the next seven days." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun match dans les sept prochains jours."
+          }
+        }
+      }
+    },
     "No matches found for this team." : {
       "localizations" : {
         "fr" : {
@@ -23838,6 +23908,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此裝置的可用空間不足"
+          }
+        }
+      }
+    },
+    "Not in your guide yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore dans votre guide"
           }
         }
       }
@@ -25528,6 +25608,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sort aujourd’hui."
+          }
+        }
+      }
+    },
+    "Overlaps %@: the subscription can’t record both" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En même temps que %@ : l’abonnement ne peut pas enregistrer les deux"
           }
         }
       }
@@ -29066,6 +29156,16 @@
         }
       }
     },
+    "Record All Matches" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer tous les matchs"
+          }
+        }
+      }
+    },
     "Record Episode" : {
       "localizations" : {
         "de" : {
@@ -29222,6 +29322,36 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "錄影整部影集"
+          }
+        }
+      }
+    },
+    "Record the Match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer le match"
+          }
+        }
+      }
+    },
+    "Record This Match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer ce match"
+          }
+        }
+      }
+    },
+    "Record This One Instead" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enregistrer plutôt celui-ci"
           }
         }
       }
@@ -38991,6 +39121,16 @@
         }
       }
     },
+    "The subscription gives one stream at a time: recording closes what you are watching. Without an answer, the match is recorded." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’abonnement ne donne qu’un flux à la fois : l’enregistrement ferme ce que vous regardez. Sans réponse, le match est enregistré."
+          }
+        }
+      }
+    },
     "The teams, favorites, lists and tracking accounts of %@ will be removed." : {
       "localizations" : {
         "fr" : {
@@ -39341,6 +39481,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ce code empêche aussi un enfant de quitter son profil."
+          }
+        }
+      }
+    },
+    "This device is recording %@, and the subscription gives one stream at a time. Watching %@ may stop it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil enregistre %1$@, et l’abonnement ne donne qu’un flux à la fois. Regarder %2$@ peut arrêter l’enregistrement."
           }
         }
       }
@@ -41662,6 +41812,16 @@
         }
       }
     },
+    "Two Matches at the Same Time" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deux matchs en même temps"
+          }
+        }
+      }
+    },
     "Unable to reach Plex. Check your network connection." : {
       "localizations" : {
         "de" : {
@@ -43467,6 +43627,16 @@
         }
       }
     },
+    "When a subscription gives one stream at a time, nothing else of it can play while a match records." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quand un abonnement ne donne qu’un flux à la fois, rien d’autre ne peut être lu dessus pendant l’enregistrement d’un match."
+          }
+        }
+      }
+    },
     "When off, downloads wait for Wi-Fi on cellular, a personal hotspot or Low Data Mode." : {
       "localizations" : {
         "de" : {
@@ -43647,6 +43817,36 @@
         }
       }
     },
+    "Will be downloaded from %@ once it’s over" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sera téléchargé depuis %@ une fois terminé"
+          }
+        }
+      }
+    },
+    "Will be recorded on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sera enregistré sur %@"
+          }
+        }
+      }
+    },
+    "Will be recorded on %@, if the app is open" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sera enregistré sur %@, si l’app est ouverte"
+          }
+        }
+      }
+    },
     "With no country chosen, all of them are read. A folder of no known country is read until you turn it off." : {
       "localizations" : {
         "fr" : {
@@ -43693,6 +43893,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Sans code, toute personne qui a cet appareil peut ouvrir ce profil."
+          }
+        }
+      }
+    },
+    "Won’t be recorded" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne sera pas enregistré"
           }
         }
       }
@@ -44871,6 +45081,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "伺服器列出了本季的劇集，但沒有對應的檔案。"
+          }
+        }
+      }
+    },
+    "Your server records the matches, even when Rivulet is closed. New matches are looked for when you open Rivulet, and from time to time in the background." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre serveur enregistre les matchs, même quand Rivulet est fermé. Les nouveaux matchs sont cherchés quand vous ouvrez Rivulet, et de temps en temps en arrière-plan."
           }
         }
       }

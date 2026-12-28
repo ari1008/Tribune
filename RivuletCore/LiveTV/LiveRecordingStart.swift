@@ -138,6 +138,24 @@ final class LiveStartQuestion: Identifiable {
         no = String(localized: "Cancel")
     }
 
+    /// Yes watches `channel` even if that stops what this device records.
+    init(riskingRecordingHere title: String, watching channel: UnifiedChannel) {
+        self.title = String(localized: "Recording in Progress")
+        message = String(localized: "This device is recording \(title), and the subscription gives one stream at a time. Watching \(channel.plainName) may stop it.")
+        yes = String(localized: "Watch Anyway")
+        no = String(localized: "Cancel")
+    }
+
+    /// A match is about to record and needs the stream in use. Yes gives it the stream.
+    init(starting match: String, isWatchedHere: Bool) {
+        title = String(localized: "\(match) Is About to Record")
+        message = isWatchedHere
+            ? String(localized: "The subscription gives one stream at a time: recording closes what you are watching. Without an answer, the match is recorded.")
+            : String(localized: "Another device is using the subscription, which gives one stream at a time: recording can cut it there. Without an answer, the match is recorded.")
+        yes = String(localized: "Record the Match")
+        no = isWatchedHere ? String(localized: "Keep Watching") : String(localized: "Don’t Record")
+    }
+
     /// The source refused. Yes tries again.
     init(refusedBy line: BusyLine) {
         title = line.title

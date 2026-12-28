@@ -1946,13 +1946,7 @@ final class LiveTVAetherPlayerViewController: UIViewController {
     private func ask(_ question: LiveStartQuestion) async -> Bool {
         isAskingForStart = true
         defer { isAskingForStart = false }
-        let alert = UIAlertController(title: question.title, message: question.message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: question.yes, style: .default) { _ in question.answer(true) })
-        alert.addAction(UIAlertAction(title: question.no, style: .cancel) { _ in question.answer(false) })
-        let answer = await question.ask { present(alert, animated: true) }
-        // Cancelled while asking (Back, background): the alert is still up.
-        if alert.presentingViewController != nil, !alert.isBeingDismissed { alert.dismiss(animated: false) }
-        return answer
+        return await answer(to: question)
     }
 
     /// The programme on screen right now (behind live, that is an earlier one).

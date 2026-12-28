@@ -929,6 +929,9 @@ class LiveTVDataStore: ObservableObject {
         playingHere[sourceID, default: 0] > 0 || stoppedHere[sourceID].map { date.timeIntervalSince($0) < 45 } ?? false
     }
 
+    /// The same, without the moment a source needs to notice the end.
+    func isPlayingNow(_ sourceID: String) -> Bool { playingHere[sourceID, default: 0] > 0 }
+
     private func stoppedPlaying(_ sourceID: String) {
         playingHere[sourceID, default: 1] -= 1
         stoppedHere[sourceID] = Date()
