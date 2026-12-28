@@ -776,7 +776,8 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
         }
 
         components.queryItems = [
-            URLQueryItem(name: "count", value: "\(limit)")
+            URLQueryItem(name: "count", value: "\(limit)"),
+            URLQueryItem(name: "includeGuids", value: "1")
         ]
 
         guard let url = components.url else {
@@ -1026,7 +1027,8 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
             throw PlexAPIError.invalidURL
         }
 
-        var queryItems = [URLQueryItem(name: "X-Plex-Container-Size", value: "\(limit)")]
+        var queryItems = [URLQueryItem(name: "X-Plex-Container-Size", value: "\(limit)"),
+                          URLQueryItem(name: "includeGuids", value: "1")]
         if let start {
             queryItems.insert(URLQueryItem(name: "X-Plex-Container-Start", value: "\(start)"), at: 0)
         }
@@ -1054,7 +1056,8 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
         }
 
         components.queryItems = [
-            URLQueryItem(name: "count", value: "\(count)")
+            URLQueryItem(name: "count", value: "\(count)"),
+            URLQueryItem(name: "includeGuids", value: "1")
         ]
 
         guard let url = components.url else {
@@ -1083,7 +1086,8 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
         components.queryItems = [
             URLQueryItem(name: "contentDirectoryID", value: sectionIDs.joined(separator: ",")),
             URLQueryItem(name: "count", value: "\(count)"),
-            URLQueryItem(name: "excludeContinueWatching", value: "1")
+            URLQueryItem(name: "excludeContinueWatching", value: "1"),
+            URLQueryItem(name: "includeGuids", value: "1")
         ]
         guard let url = components.url else { throw PlexAPIError.invalidURL }
         let container: PlexMediaContainerWrapper = try await request(
@@ -1114,7 +1118,8 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
         }
 
         components.queryItems = [
-            URLQueryItem(name: "count", value: "\(count)")
+            URLQueryItem(name: "count", value: "\(count)"),
+            URLQueryItem(name: "includeGuids", value: "1")
         ]
 
         guard let url = components.url else {
@@ -1150,6 +1155,9 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
             URLQueryItem(name: "X-Plex-Container-Start", value: "\(start)"),
             URLQueryItem(name: "X-Plex-Container-Size", value: "\(count)")
         ]
+        if !queryItems.contains(where: { $0.name == "includeGuids" }) {
+            queryItems.append(URLQueryItem(name: "includeGuids", value: "1"))
+        }
 
         // The /hubs/items endpoint requires an identifier parameter to specify which hub
         // Without it, Plex returns 404. See: https://plexapi.dev/api-reference/hubs/get-a-hubs-items
@@ -2451,7 +2459,8 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
         components.queryItems = [
             URLQueryItem(name: "query", value: query),
             URLQueryItem(name: "X-Plex-Container-Start", value: "\(start)"),
-            URLQueryItem(name: "X-Plex-Container-Size", value: "\(size)")
+            URLQueryItem(name: "X-Plex-Container-Size", value: "\(size)"),
+            URLQueryItem(name: "includeGuids", value: "1")
         ]
 
         guard let url = components.url else {

@@ -565,7 +565,7 @@ final class PlexNetworkManagerURLTests: XCTestCase {
             count: 24
         )
         XCTAssertEqual(url?.path, "/library/sections/1/all")
-        XCTAssertEqual(hubQuery(url), [URLQueryItem(name: "sort", value: "addedAt:desc"), pageStart, pageSize])
+        XCTAssertEqual(hubQuery(url), [URLQueryItem(name: "sort", value: "addedAt:desc"), pageStart, pageSize, URLQueryItem(name: "includeGuids", value: "1")])
     }
 
     /// movie.genre.1.80. The '>' goes out percent-encoded; PMS answers
@@ -583,11 +583,12 @@ final class PlexNetworkManagerURLTests: XCTestCase {
             URLQueryItem(name: "genre", value: "80"),
             URLQueryItem(name: "audienceRating>", value: "7.0"),
             pageStart,
-            pageSize
+            pageSize,
+            URLQueryItem(name: "includeGuids", value: "1")
         ])
     }
 
-    func testHubItemsURLCollectionChildrenGainsOnlyPaging() {
+    func testHubItemsURLCollectionChildrenGainsOnlyPagingAndIDs() {
         let url = PlexNetworkManager.hubItemsURL(
             serverURL: testServerURL,
             hubKey: "/library/collections/9144/children",
@@ -598,7 +599,8 @@ final class PlexNetworkManagerURLTests: XCTestCase {
         XCTAssertEqual(url?.path, "/library/collections/9144/children")
         XCTAssertEqual(hubQuery(url), [
             URLQueryItem(name: "X-Plex-Container-Start", value: "0"),
-            URLQueryItem(name: "X-Plex-Container-Size", value: "24")
+            URLQueryItem(name: "X-Plex-Container-Size", value: "24"),
+            URLQueryItem(name: "includeGuids", value: "1")
         ])
     }
 
@@ -611,7 +613,7 @@ final class PlexNetworkManagerURLTests: XCTestCase {
             count: 24
         )
         XCTAssertEqual(url?.path, "/hubs/items")
-        XCTAssertEqual(hubQuery(url), [pageStart, pageSize, URLQueryItem(name: "identifier", value: "home.movies.recent")])
+        XCTAssertEqual(hubQuery(url), [pageStart, pageSize, URLQueryItem(name: "includeGuids", value: "1"), URLQueryItem(name: "identifier", value: "home.movies.recent")])
     }
 
     /// Plex answers 404 without the identifier; getHubItems returns an empty

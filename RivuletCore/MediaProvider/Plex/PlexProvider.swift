@@ -233,13 +233,30 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
         try await plexCall {
             let results = try await networkManager.search(
                 serverURL: serverURL, authToken: authToken, query: query, start: 0, size: 80)
-            return results
+            let items = results
                 .filter { ["movie", "show", "season", "episode"].contains($0.type ?? "") }
                 .filter { meta in
                     guard let sections else { return true }
                     return meta.librarySectionID.map { sections.contains(String($0)) } ?? false
                 }
                 .map { PlexMediaMapper.item($0, providerID: id, serverURL: serverURL, authToken: authToken) }
+            return await identified(items)
+        }
+    }
+
+    /// `items` with the ids that tell them apart on the other servers, when there are any.
+    private func identified(_ items: [MediaItem]) async -> [MediaItem] {
+        await PlexSharedIDs.shared.identified(items, serverURL: serverURL, authToken: authToken, network: networkManager)
+    }
+
+    /// The Recently Added rows are the ones joined across servers.
+    private func identified(_ hubs: [MediaHub]) async -> [MediaHub] {
+        let added = await identified(hubs.filter { JoinedTitles.isRecentlyAdded(rowID: $0.id) }.flatMap(\.items))
+        let byRef = Dictionary(added.map { ($0.ref, $0) }, uniquingKeysWith: { first, _ in first })
+        return hubs.map { hub in
+            guard JoinedTitles.isRecentlyAdded(rowID: hub.id) else { return hub }
+            return MediaHub(id: hub.id, providerID: hub.providerID, title: hub.title, style: hub.style,
+                            items: hub.items.map { byRef[$0.ref] ?? $0 }, pagingKey: hub.pagingKey, isPromoted: hub.isPromoted)
         }
     }
 
@@ -457,11 +474,15 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
 
     func promotedHubs(in libraries: [MediaLibrary]) async throws -> [String: [MediaHub]] {
         try await plexCall {
-            try await networkManager.getPromotedHubs(
+            let promoted = try await networkManager.getPromotedHubs(
                 serverURL: serverURL, authToken: authToken, sectionIDs: libraries.map(\.id)
             ).mapValues { hubs in
                 hubs.map { PlexMediaMapper.hub($0, providerID: id, serverURL: serverURL, authToken: authToken) }
             }
+            // One request for every library's rows.
+            let rows = promoted.flatMap { library, hubs in hubs.map { (library, $0) } }
+            let filled = await identified(rows.map(\.1))
+            return zip(rows, filled).reduce(into: promoted.mapValues { _ in [] }) { $0[$1.0.0, default: []].append($1.1) }
         }
     }
 
@@ -470,7 +491,7 @@ final class PlexProvider: MediaProvider, @unchecked Sendable {
         guard let hub = try await hubs(in: library).first(where: { $0.id.lowercased().contains("recentlyadded") }),
               !hub.items.isEmpty else { return nil }
         return MediaHub(id: "\(library.id).recentlyAdded", providerID: id, title: hub.title, style: hub.style,
-                        items: hub.items, pagingKey: hub.pagingKey, isPromoted: hub.isPromoted)
+                        items: await identified(hub.items), pagingKey: hub.pagingKey, isPromoted: hub.isPromoted)
     }
 
     // MARK: - Titles by external id

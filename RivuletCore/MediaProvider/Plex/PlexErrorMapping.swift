@@ -33,7 +33,14 @@ extension MediaProviderError {
             case NSURLErrorNotConnectedToInternet,
                  NSURLErrorCannotConnectToHost,
                  NSURLErrorTimedOut,
-                 NSURLErrorNetworkConnectionLost:
+                 NSURLErrorNetworkConnectionLost,
+                 // Off, gone from the network, or something other than it answering at its address.
+                 NSURLErrorCannotFindHost,
+                 NSURLErrorDNSLookupFailed,
+                 NSURLErrorSecureConnectionFailed,
+                 NSURLErrorBadServerResponse,
+                 NSURLErrorDataNotAllowed,
+                 NSURLErrorInternationalRoamingOff:
                 return .unreachable
             case NSURLErrorUserAuthenticationRequired:
                 return .unauthorized

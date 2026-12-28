@@ -35,8 +35,9 @@ nonisolated enum PlexHubSearch {
             }
             return await group.reduce(into: [Int: SearchShelf]()) { $0[$1.0] = $1.1 }
         }
+        let titles = SearchRank.ranked(parsed.titles.map(map), query: query)
         let hits = SearchHits(
-            titles: SearchRank.ranked(parsed.titles.map(map), query: query),
+            titles: await PlexSharedIDs.shared.identified(titles, serverURL: serverURL, authToken: token, network: network),
             people: parsed.people.map { personTag in
                 person(personTag, serverURL: serverURL, token: token, providerID: providerID)
             },
@@ -49,7 +50,8 @@ nonisolated enum PlexHubSearch {
         guard var components = URLComponents(string: "\(serverURL)/hubs/search") else { throw PlexAPIError.invalidURL }
         components.queryItems = [URLQueryItem(name: "query", value: query),
                                  URLQueryItem(name: "limit", value: String(hubLimit)),
-                                 URLQueryItem(name: "includeCollections", value: "1")]
+                                 URLQueryItem(name: "includeCollections", value: "1"),
+                                 URLQueryItem(name: "includeGuids", value: "1")]
         guard let url = components.url else { throw PlexAPIError.invalidURL }
         let container: Container = try await network.request(url, headers: network.plexHeaders(authToken: token))
         return container.MediaContainer.Hub ?? []
@@ -243,7 +245,8 @@ nonisolated enum PlexHubSearch {
             return container.MediaContainer.Metadata ?? []
         }
         let page = [URLQueryItem(name: "X-Plex-Container-Start", value: "0"),
-                    URLQueryItem(name: "X-Plex-Container-Size", value: String(SearchHits.shelfItemLimit))]
+                    URLQueryItem(name: "X-Plex-Container-Size", value: String(SearchHits.shelfItemLimit)),
+                    URLQueryItem(name: "includeGuids", value: "1")]
         if let key = source.collectionKey {
             return await get("/library/collections/\(key)/children", page)
         }

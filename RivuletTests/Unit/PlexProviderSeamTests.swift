@@ -121,7 +121,7 @@ final class PlexProviderSeamTests: XCTestCase {
                                                                hubIdentifier: nil, start: 24, count: 24))
         XCTAssertEqual(url.path, "/hubs/items")
         XCTAssertEqual(queryDict(url), ["identifier": "home.movies.recent",
-                                        "X-Plex-Container-Start": "24", "X-Plex-Container-Size": "24"])
+                                        "X-Plex-Container-Start": "24", "X-Plex-Container-Size": "24", "includeGuids": "1"])
     }
 
     func test_hubPage_asksTheKeyAndReportsTheNextPage() async throws {
@@ -185,7 +185,7 @@ final class PlexProviderSeamTests: XCTestCase {
         MediaProviderRegistry.plexIncludesCollections = false
         defer { MediaProviderRegistry.plexIncludesCollections = true }
         registry.populate(plexServerURL: "http://plex.test", plexToken: "t", plexMachineID: "m", plexName: "P")
-        XCTAssertEqual((registry.plexProvider as? PlexProvider)?.includesCollections, false)
+        XCTAssertEqual((registry.plexProvider?.alone as? PlexProvider)?.includesCollections, false)
     }
 
     func test_mappedEpisodeAndSeason_carryTheShowsPlexGuid() {

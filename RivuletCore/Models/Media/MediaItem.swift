@@ -59,7 +59,7 @@ nonisolated struct MediaItem: Identifiable, Hashable, Sendable, Codable {
     /// List-level genre names; nil when the list did not carry them.
     let genres: [String]?
     /// External ids keyed lowercase ("tmdb", "imdb", "tvdb", Plex's own as "plex"); nil when the list had none.
-    let externalIDs: [String: String]?
+    var externalIDs: [String: String]?
     /// The library the item sits in, when the list said (Plex `librarySectionID`, Jellyfin and Emby title matches).
     var libraryID: String?
     /// When it joined its library; nil when the list did not say.
