@@ -123,10 +123,12 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
     // On a wide screen the picture goes up behind the bar, which leaves with it.
     val bar = LocalBarFade.current
     LaunchedEffect(list) { snapshotFlow { if (list.firstVisibleItemIndex > 0) 1f else (list.firstVisibleItemScrollOffset / 300f).coerceIn(0f, 1f) }.collect { bar?.floatValue = it } }
+    // Back shows the bar again from any row: the page goes up with it.
+    LaunchedEffect(list) { if (m.isTv && bar != null) snapshotFlow { bar.floatValue }.collect { if (it == 0f && list.canScrollBackward) list.animateScrollToItem(0) } }
     DisposableEffect(Unit) { onDispose { bar?.floatValue = 0f } }
 
     val rows = remember(home.rows, layout) { layout.shown(HomeRows.of(home.rows.map { it.library.id })) }
-    PageScroll { LazyColumn(Modifier.fillMaxSize(), list, contentPadding = PaddingValues(bottom = 28.dp)) {
+    PageScroll { LazyColumn(Modifier.fillMaxSize().shadeClock(), list, contentPadding = PaddingValues(bottom = 28.dp)) {
         if (m.isPhone) item("greeting") { MainHeader(app, navigator, greeting(app, server), Modifier.statusBarsPadding().padding(top = 12.dp, bottom = 14.dp)) }
         if (heroes.isNotEmpty()) item("featured") { Carousel(app, server, heroes, navigator) } else if (!m.isPhone) item("top") { Box(Modifier.underBar().height(12.dp)) }
         // Without a word, its films would seem to be gone.

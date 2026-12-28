@@ -126,7 +126,7 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
     val main = @Composable { MainButtons(app, title, target, isEmpty, episodes, version, navigator) }
 
     Box(Modifier.fillMaxSize()) {
-        PageScroll { LazyColumn(Modifier.fillMaxSize(), list, PaddingValues(bottom = 32.dp)) {
+        PageScroll { LazyColumn(Modifier.fillMaxSize().shadeClock(), list, PaddingValues(bottom = 32.dp)) {
             item("top") { Top(detail, version, main) }
             title.overview?.let { text -> item("overview") { Overview(text) } }
             item("actions") { QuickActions(app, source, title, target, navigator) }

@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.live
 
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.draw.alpha
@@ -85,7 +86,6 @@ import com.ari1008.tribune.ui.Palette
 import com.ari1008.tribune.ui.RoundButton
 import com.ari1008.tribune.ui.Shelf
 import com.ari1008.tribune.ui.Type
-import com.ari1008.tribune.ui.remembersFocus
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 
@@ -117,6 +117,10 @@ object GuidePeriods {
  */
 @Composable
 fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channel>, onReplay: (ReplayId) -> Unit, onWatch: (Channel) -> Unit, lead: LazyListScope.() -> Unit = {}) {
+    // The guide opens on what is on, not on its buttons.
+    val grid = remember { FocusRequester() }
+    val onTv = LocalMetrics.current.isTv
+    LaunchedEffect(Unit) { if (onTv) { withFrameNanos { }; runCatching { grid.requestFocus() } } }
     val m = LocalMetrics.current
     val density = LocalDensity.current
     val now by rememberNow()
@@ -203,7 +207,7 @@ fun Guide(app: TribuneApp, live: LiveTv, state: LiveState, channels: List<Channe
                     }
                     true
                 }
-                .remembersFocus("guide").focusable(m.isTv),
+                .focusRequester(grid).focusable(m.isTv),
         ) {
             BoxWithConstraints(Modifier.fillMaxWidth().padding(start = names).height(26.dp).clipToBounds()) {
                 val wide = constraints.maxWidth

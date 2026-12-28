@@ -113,7 +113,7 @@ fun RecordSheet(app: TribuneApp, channel: Channel, programme: Programme?, onClos
     LaunchedEffect(Unit) { runCatching { button.requestFocus() } }
     // Asked only once Dispatcharr is chosen, and nothing is made there before the button is pressed.
     val series by produceState(emptyList<Boolean>(), onServer) { value = if (onServer && programme != null) runCatching { app.dispatcharr.series(channel, programme) }.getOrDefault(emptyList()) else emptyList() }
-    val plan = RecordingPlan("new", ChannelRef(channel), programme?.title ?: channel.name, start, minutes, days, early, late, who = subscriptionHere(app).who)
+    val plan = RecordingPlan("new", ChannelRef(channel), programme?.title ?: channel.title, start, minutes, days, early, late, who = subscriptionHere(app).who)
     val window = plan.window(opened)
     val oneStream = live.source?.connections == 1
     val clash = oneStream && window != null && (RecordingRules.overlap(plan.core(window), app.recordings.windowsBeside(null)) || subscriptionHere(app).isHome && server.recordings.any { !it.isOver && it.start < window.end && it.end > window.start })
@@ -143,8 +143,8 @@ fun RecordSheet(app: TribuneApp, channel: Channel, programme: Programme?, onClos
         Column(
             Modifier.padding(16.dp).widthIn(max = 540.dp).background(Palette.surface, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(12.dp),
         ) {
-            Text(programme?.title ?: channel.name, style = Type.page, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            if (window != null) Text(listOfNotNull(dayName(plan.core(window).start), "${hour(plan.core(window).start)} – ${hour(plan.core(window).end)}", channel.name.takeIf { programme != null }).joinToString(" · "), color = Palette.secondary, style = Type.label)
+            Text(programme?.title ?: channel.title, style = Type.page, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            if (window != null) Text(listOfNotNull(dayName(plan.core(window).start), "${hour(plan.core(window).start)} – ${hour(plan.core(window).end)}", channel.title.takeIf { programme != null }).joinToString(" · "), color = Palette.secondary, style = Type.label)
             else Text(stringResource(R.string.record_over), color = Palette.progress, style = Type.label)
 
             if (hasServer) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {

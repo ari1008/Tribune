@@ -281,7 +281,7 @@ internal enum class PlayerSheet { SPEED, QUALITY, DETAILS }
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
 @Composable
-private fun speedName(speed: Float): String = String.format(LocalConfiguration.current.locales[0], if (speed * 10 % 5 == 0f) "%.1f×" else "%.2f×", speed)
+private fun speedName(speed: Float): String = String.format(LocalConfiguration.current.locales[0], if (speed % 1 == 0f) "%.0f×" else if (speed * 10 % 5 == 0f) "%.1f×" else "%.2f×", speed)
 internal fun qualityOf(kbps: Int): String = if (kbps < 1000) "$kbps kb/s" else "${kbps / 1000} Mb/s"
 
 @Composable

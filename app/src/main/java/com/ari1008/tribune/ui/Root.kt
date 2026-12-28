@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -327,13 +328,25 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     val metrics = LocalMetrics.current
     // With a remote, Back goes up one step at a time: from the page to its tab, then to Home, then out of the app.
     val bar = remember { FocusRequester() }
+    val under = remember { FocusRequester() }
     var isInBar by remember { mutableStateOf(false) }
     val activity = LocalActivity.current
+    var isInPage by remember { mutableStateOf(false) }
+    val inside = Modifier.focusRequester(under).onFocusChanged { isInPage = it.hasFocus }.focusGroup()
+    // A page that names no first item, or not at once, gives the remote the first one it has.
+    if (metrics.isTv) LaunchedEffect(page) {
+        repeat(10) {
+            delay(300)
+            if (isInPage || isInBar || runCatching { under.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
+        }
+    }
+    val fade = remember { mutableFloatStateOf(0f) }
     BackHandler(metrics.isTv && tab != null && !isInBar) {
+        // Faded out, it would refuse the remote.
+        fade.floatValue = 0f
         // A finger or a mouse leaves nothing to focus.
         if (!runCatching { bar.requestFocus() }.getOrDefault(false)) if (navigator.pages.size > 1) navigator.back() else activity?.moveTaskToBack(true)
     }
-    val fade = remember { mutableFloatStateOf(0f) }
     val content = @Composable {
         saved.SaveableStateProvider("${navigator.pages.size}:$page") {
             // Null until something was focused here: the page then says what comes first.
@@ -411,10 +424,10 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
             BottomBar(tab, access, navigator)
         }
         // A page opened from another has the whole screen, and Back to leave it.
-        tab == null -> Column { Box(Modifier.weight(1f)) { content() }; bars() }
+        tab == null -> Column { Box(Modifier.weight(1f).then(inside)) { content() }; bars() }
         else -> Box {
-            Column { Box(Modifier.weight(1f)) { content() }; bars() }
-            TopBar(app, tab, access, navigator, Modifier.statusBarsPadding().padding(top = if (metrics.isTv) 20.dp else 12.dp).graphicsLayer { alpha = 1 - fade.floatValue }.focusProperties { canFocus = isInBar || fade.floatValue < 1f }.onFocusChanged { isInBar = it.hasFocus }, bar)
+            Column { Box(Modifier.weight(1f).then(inside)) { content() }; bars() }
+            TopBar(app, tab, access, navigator, under, Modifier.statusBarsPadding().padding(top = if (metrics.isTv) 20.dp else 12.dp).graphicsLayer { alpha = 1 - fade.floatValue }.onFocusChanged { isInBar = it.hasFocus }, bar) { fade.floatValue >= 1f }
         }
     }
 }
@@ -437,15 +450,17 @@ private fun BottomBar(tab: Tab?, access: Access, navigator: Navigator) {
 
 /** The tabs in the middle on a television and at the start on a tablet, the account at the end. */
 @Composable
-private fun TopBar(app: TribuneApp, tab: Tab?, access: Access, navigator: Navigator, modifier: Modifier, current: FocusRequester = remember { FocusRequester() }) {
+private fun TopBar(app: TribuneApp, tab: Tab?, access: Access, navigator: Navigator, page: FocusRequester, modifier: Modifier, current: FocusRequester = remember { FocusRequester() }, isGone: () -> Boolean = { false }) {
     val m = LocalMetrics.current
     // Coming up from a page, the remote lands on that page's tab and not on the nearest one.
-    val enter = if (tab == null) Modifier else Modifier.focusProperties { onEnter = { current.requestFocus() } }.focusGroup()
+    val enter = if (tab == null) Modifier else Modifier.focusProperties { onEnter = { if (isGone()) cancelFocusChange() else current.requestFocus() } }.focusGroup()
+    // The page goes up behind the bar, and is not below it for the remote.
+    val leaves = Modifier.focusProperties { down = page }
     Box(modifier.fillMaxWidth().then(enter).padding(horizontal = m.margin)) {
         Row(Modifier.align(if (m.isTv) Alignment.Center else Alignment.CenterStart).background(Palette.surface.copy(alpha = 0.92f), CircleShape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
             Tab.entries.filter(access::shows).forEach { item ->
                 val here = item == tab
-                Pressable({ if (!here || navigator.top != item.page) navigator.tab(item.page) }, (if (here) Modifier.focusRequester(current) else Modifier).semantics { selected = here }, CircleShape, grows = false, outlined = false, label = stringResource(item.label)) { focused ->
+                Pressable({ if (!here || navigator.top != item.page) navigator.tab(item.page) }, (if (here) Modifier.focusRequester(current) else Modifier).then(leaves).semantics { selected = here }, CircleShape, grows = false, outlined = false, label = stringResource(item.label)) { focused ->
                     // On a TV white is where the remote is, as for the chips.
                     val white = if (m.isTv) focused else here
                     val ink = if (white) Palette.onWhite else Palette.text
@@ -456,7 +471,7 @@ private fun TopBar(app: TribuneApp, tab: Tab?, access: Access, navigator: Naviga
                 }
             }
         }
-        AccountButton(app, navigator, Modifier.align(Alignment.CenterEnd), m.chip + 2.dp)
+        AccountButton(app, navigator, Modifier.align(Alignment.CenterEnd).then(leaves), m.chip + 2.dp)
     }
 }
 

@@ -3,6 +3,9 @@
 
 package com.ari1008.tribune.ui
 
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -197,6 +200,14 @@ fun ProgressLine(progress: Float, modifier: Modifier = Modifier) {
 fun Modifier.shadeBottom(color: Color = Palette.background, from: Float = 0.35f) = drawWithContent {
     drawContent()
     drawRect(Brush.verticalGradient(from to Color.Transparent, 1f to color))
+}
+
+/** What scrolls under the clock of a phone darkens, so that the clock can be read. */
+@Composable
+fun Modifier.shadeClock(): Modifier {
+    if (!LocalMetrics.current.isPhone) return this
+    val end = WindowInsets.statusBars.getTop(LocalDensity.current) * 1.3f
+    return drawWithContent { drawContent(); drawRect(Brush.verticalGradient(0f to Palette.background.copy(alpha = 0.9f), 1f to Color.Transparent, endY = end), size = Size(size.width, end)) }
 }
 
 /** Behind the bar and the clock. */

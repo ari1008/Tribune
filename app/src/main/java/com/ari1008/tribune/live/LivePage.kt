@@ -3,6 +3,8 @@
 
 package com.ari1008.tribune.live
 
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.FocusRequester
 import com.ari1008.tribune.ui.MainHeader
 import com.ari1008.tribune.recording.RecordSheet
 import androidx.compose.ui.text.font.FontWeight
@@ -504,7 +506,7 @@ private fun Folders(app: TribuneApp, state: LiveState, navigator: Navigator, loc
                     }
                 } else {
                     item("recordings") { FolderLine(stringResource(R.string.recordings), null) { navigator.open(Page.Recordings) } }
-                    item("every") { FolderLine(stringResource(R.string.live_every), state.channels.size) { onPick(EVERY_CHANNEL) } }
+                    item("every") { FolderLine(stringResource(R.string.live_every), state.channels.size, takesFocus = true) { onPick(EVERY_CHANNEL) } }
                     items(state.choices.lists, key = { "l:${it.id}" }) { list -> FolderLine(list.name, list.channels.size, { onHold(LIST_MARK + list.id) }) { onPick(LIST_MARK + list.id) } }
                     val countries = state.lineup?.countries.orEmpty()
                     if (countries.any { it.code != null }) {
@@ -521,11 +523,15 @@ private fun Folders(app: TribuneApp, state: LiveState, navigator: Navigator, loc
 }
 
 @Composable
-private fun FolderLine(name: String, count: Int?, onLong: (() -> Unit)? = null, onClick: () -> Unit) {
-    Pressable(onClick, Modifier.fillMaxWidth(), grows = false, onLongClick = onLong) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 13.dp), Arrangement.spacedBy(12.dp)) {
-            Text(name, Modifier.weight(1f), style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            if (count != null) Text("$count", color = Palette.secondary, style = Type.small)
+private fun FolderLine(name: String, count: Int?, onLong: (() -> Unit)? = null, takesFocus: Boolean = false, onClick: () -> Unit) {
+    val isTv = LocalMetrics.current.isTv
+    val spot = remember { FocusRequester() }
+    if (takesFocus && isTv) LaunchedEffect(Unit) { runCatching { spot.requestFocus() } }
+    Pressable(onClick, Modifier.fillMaxWidth().focusRequester(spot), grows = false, outlined = false, onLongClick = onLong) { focused ->
+        val white = focused && isTv
+        Row(Modifier.fillMaxWidth().background(if (white) Color.White else Color.Transparent).padding(horizontal = 8.dp, vertical = 13.dp), Arrangement.spacedBy(12.dp)) {
+            Text(name, Modifier.weight(1f), if (white) Palette.onWhite else Palette.text, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            if (count != null) Text("$count", color = if (white) Palette.onWhite else Palette.secondary, style = Type.small)
         }
     }
 }

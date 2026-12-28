@@ -56,7 +56,6 @@
     <string name="pause">Pause</string>
     <string name="next_episode">Next Episode</string>
     <string name="skip_intro">Skip Intro</string>
-    <string name="audio_subtitles">Audio and Subtitles</string>
     <string name="audio">Audio</string>
     <string name="subtitles">Subtitles</string>
     <string name="subtitles_off">Off</string>
@@ -75,7 +74,6 @@
     <string name="error_connect_unreachable">Couldn\'t reach that server. Check that it\'s on and allows remote connections.</string>
     <string name="error_connect_not_linked">That server didn\'t accept your Emby Connect account.</string>
     <string name="error_other">Something went wrong.</string>
-    <string name="live_badge">LIVE</string>
     <string name="live_guide">Guide</string>
     <string name="live_as_list">Channels</string>
     <string name="live_find">Find…</string>
@@ -86,7 +84,6 @@
     <string name="live_then">%1$s: %2$s</string>
     <string name="live_now">Now</string>
     <string name="live_tonight">Tonight</string>
-    <string name="live_tomorrow">Tomorrow Evening</string>
     <string name="live_no_programme">No programme information</string>
     <string name="live_watch_channel">Watch Channel</string>
     <string name="live_channels">Channels</string>
@@ -987,4 +984,7 @@
     <string name="hero_added">Recently Added</string>
     <string name="collections_platforms">Streaming Services</string>
     <string name="sort_released">Release Date</string>
+    <string name="live_badge">Live</string>
+    <string name="live_tomorrow">Tomorrow</string>
+    <string name="audio_subtitles">Audio and Subtitles</string>
 </resources>

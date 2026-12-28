@@ -175,8 +175,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
     ) {
         AndroidView({ PlayerView(it).apply { useController = false; player = playback.player; setShutterBackgroundColor(android.graphics.Color.BLACK); isFocusable = false } }, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().focusRequester(picture).onFocusChanged { onPicture = it.isFocused }.focusable(tv).pointerInput(Unit) { detectTapGestures { controls = !controls } })
-        if (playback.failed) Message(stringResource(R.string.live_failed), Modifier.background(Palette.background.copy(alpha = 0.7f)), stringResource(R.string.retry), playback::retry)
-        else if (playback.isWaiting) CircularProgressIndicator(Modifier.align(Alignment.Center).size(56.dp), Palette.progress, trackColor = Color.Transparent)
+        if (!playback.failed && playback.isWaiting) CircularProgressIndicator(Modifier.align(Alignment.Center).size(56.dp), Palette.progress, trackColor = Color.Transparent)
         val word = playback.switched?.let { stringResource(R.string.live_switched, it.title) } ?: if (playback.isSilent) stringResource(R.string.live_silent) else null
         if (word != null && !small.isOpen) Text(
             word, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 24.dp).background(Color(0xCC000000), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), style = Type.small,
@@ -207,7 +206,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
                     Column(Modifier.align(Alignment.BottomStart), Arrangement.spacedBy(12.dp)) {
                         Row(Modifier.fillMaxWidth().padding(horizontal = m.margin), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                             if (tv) what(Modifier.weight(1f))
-                            buttons()
+                            if (!playback.failed) buttons()
                         }
                         Row(Modifier.padding(horizontal = m.margin), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                             if (on != null) {
@@ -222,6 +221,8 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
                 }
             }
         }
+        // Over the buttons below, which leave it the middle.
+        if (playback.failed && !picking && !small.isOpen) Message(stringResource(R.string.live_failed), Modifier.padding(bottom = 60.dp), stringResource(R.string.retry), playback::retry)
         if (qualities) SheetFrame(stringResource(R.string.live_quality), picked.title, { qualities = false }) { first ->
             copies.forEachIndexed { i, copy ->
                 val isHere = copy.id == channel.id
