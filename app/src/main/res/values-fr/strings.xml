@@ -1103,8 +1103,8 @@
     <string name="stutter_do_home">Vérifie que le serveur est allumé et que cet appareil est sur le même réseau.</string>
     <string name="stutter_do_away">Vérifie que le serveur est allumé et relié à Internet.</string>
     <string name="stutter_do_relay">Active l’accès à distance dans les réglages du serveur, ou choisis une qualité plus basse.</string>
-    <string name="stutter_do_original">Choisis la qualité Original, qui ne demande aucune conversion, ou une qualité plus basse.</string>
-    <string name="stutter_do_hardware">Choisis la qualité Original, qui ne demande aucune conversion, ou une qualité plus basse. L’accélération matérielle du serveur aide aussi.</string>
+    <string name="stutter_do_original">Choisis la qualité « D’origine », qui ne demande aucune conversion, ou une qualité plus basse.</string>
+    <string name="stutter_do_hardware">Choisis la qualité « D’origine », qui ne demande aucune conversion, ou une qualité plus basse. L’accélération matérielle du serveur aide aussi.</string>
     <string name="stutter_do_wifi">Passe en Wi-Fi, ou choisis une qualité plus basse.</string>
     <string name="stutter_do_closer">Rapproche-toi de la box, branche un câble réseau, ou choisis une qualité plus basse.</string>
     <string name="stutter_do_cables">Vérifie les câbles réseau et la box, ou choisis une qualité plus basse.</string>
@@ -1132,6 +1132,6 @@
     <string name="stutter_ahead">En avance sur l’image</string>
     <string name="stutter_conversion">Conversion vidéo</string>
     <string name="stutter_working">En cours</string>
-    <string name="stutter_mbps">%1$s Mbit/s</string>
+    <string name="stutter_mbps">%1$s Mb/s</string>
     <string name="stutter_run">Lancer le test</string>
 </resources>

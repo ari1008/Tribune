@@ -1129,6 +1129,6 @@
     <string name="stutter_ahead">Ahead of the picture</string>
     <string name="stutter_conversion">Video conversion</string>
     <string name="stutter_working">In progress</string>
-    <string name="stutter_mbps">%1$s Mbps</string>
+    <string name="stutter_mbps">%1$s Mb/s</string>
     <string name="stutter_run">Run the test</string>
 </resources>
