@@ -720,6 +720,8 @@ final class MediaDetailChromeView: UIView {
     /// removed when a change leaves fewer.
     private func refreshVersionsButton() {
         versionOptions = versionSubject.map { VersionPicker.options(for: $0.detail, copies: otherCopies) } ?? []
+        // The row names the other servers that have it.
+        if let item { rebuildQualityRow(item: item, detail: detail) }
         if versionOptions.isEmpty {
             versionsButton?.removeFromSuperview()
             versionsButton = nil
@@ -1083,7 +1085,10 @@ final class MediaDetailChromeView: UIView {
         }
         // With more than one server signed in, which copy this is matters.
         if let server = Self.serverName(for: item) {
-            qualityRow.addArrangedSubview(Self.makeCaptionLabel(server, alpha: Self.qualityRowAlpha))
+            let summary = SourceSummary(server: server, options: versionOptions, copies: otherCopies)
+            let others = summary.flatMap { $0.otherServers.isEmpty ? nil : $0.alternatives }
+            qualityRow.addArrangedSubview(Self.makeCaptionLabel([server, others].compactMap(\.self).joined(separator: " · "),
+                                                                alpha: Self.qualityRowAlpha))
         }
     }
 
