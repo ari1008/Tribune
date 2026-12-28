@@ -47683,46 +47683,6 @@
         }
       }
     },
-    "The top row of the Apple TV Home Screen. Posters shows a row of posters. Full Screen fills it with artwork from what you are watching." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die oberste Reihe auf dem Home-Bildschirm des Apple TV. „Poster“ zeigt eine Reihe von Postern. „Vollbild“ füllt sie mit Bildern von dem, was du gerade ansiehst."
-          }
-        },
-        "el" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Η επάνω σειρά στην αρχική οθόνη του Apple TV. «Αφίσες» δείχνει μια σειρά αφισών. «Πλήρης οθόνη» γεμίζει την περιοχή με εικόνες από όσα βλέπεις."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rangée du haut de l’écran d’accueil de l’Apple TV. Affiches : une rangée d’affiches. Plein écran : visuels de ce que vous regardez."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Верхняя полка главного экрана Apple TV. «Постеры» — отображение ряда постеров. «На весь экран» — полноэкранный фон из текущего контента."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple TV 主屏幕的最上方一行。“海报”显示一排海报，“全屏”则用你正在观看内容的插图铺满。"
-          }
-        },
-        "zh-Hant" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Apple TV 主畫面的最上方一列。「海報」顯示一排海報，「全螢幕」則用你正在觀看內容的插圖鋪滿。"
-          }
-        }
-      }
-    },
     "The username your provider gave you." : {
       "localizations" : {
         "de" : {
@@ -53677,6 +53637,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "片尾開始時的處理方式。「手動」顯示「略過片尾」，「自動」直接跳到播放結束畫面，「關閉」則不顯示該按鈕。"
+          }
+        }
+      }
+    },
+    "What the Home Screen shows above the apps. Full Screen presents your titles, new ones and suggestions. Posters shows a row of posters." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Was der Home-Bildschirm über den Apps zeigt. Vollbild zeigt deine Titel, neue Titel und Vorschläge. Poster zeigt eine Reihe von Postern."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Τι δείχνει η οθόνη Αφετηρίας πάνω από τις εφαρμογές. Πλήρης οθόνη: οι τίτλοι σας, νέοι τίτλοι και προτάσεις. Αφίσες: μια σειρά από αφίσες."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que l'écran d'accueil montre au-dessus des apps. Plein écran présente vos titres, les nouveautés et des suggestions. Affiches montre une rangée d'affiches."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Что главный экран показывает над приложениями. На весь экран: начатое, новинки и рекомендации. Постеры: ряд постеров."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主屏幕在 App 上方显示的内容。“全屏幕”展示你的内容、新增内容和推荐。“海报”显示一排海报。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "主畫面在 App 上方顯示的內容。「全螢幕」展示你的內容、新增內容和推薦。「海報」顯示一排海報。"
           }
         }
       }

@@ -5,9 +5,9 @@
 //  TopShelfComposer.swift
 //  Rivulet
 //
-//  Builds Apple TV+-style Top Shelf images in-app: resolves each item's
-//  clearLogo, downloads backdrop + logo, composites them, and writes the
-//  result to the App Group container. The extension only reads the files.
+//  Builds the full screen slides' images in-app: downloads backdrop and logo,
+//  composites them, and writes the result to the App Group container. The
+//  extension only reads the files.
 //  Never throws; any per-item failure falls back to the plain backdrop.
 //
 
@@ -15,15 +15,14 @@ import UIKit
 
 enum TopShelfComposer {
 
-    /// Returns items with `logoImageURL` / `compositeFileName` populated where a
-    /// composite was produced. Prunes composite files to the current set.
+    /// `items` with `compositeFileName` set where a composite was produced. Prunes composite files to the current set.
     @MainActor
-    static func composite(items: [TopShelfItem], serverURL: String?, token: String?) async -> [TopShelfItem] {
+    static func composite(items: [TopShelfItem]) async -> [TopShelfItem] {
         // One run at a time, in call order: a prune never sees another run's files.
         let previous = inFlight
         let task = Task { @MainActor in
             _ = await previous?.value
-            return await run(items: items, serverURL: serverURL, token: token)
+            return await run(items: items)
         }
         inFlight = task
         return await task.value
@@ -32,104 +31,52 @@ enum TopShelfComposer {
     @MainActor private static var inFlight: Task<[TopShelfItem], Never>?
 
     @MainActor
-    private static func run(items: [TopShelfItem], serverURL: String?, token: String?) async -> [TopShelfItem] {
-        var result: [TopShelfItem] = []
-        var keptFiles: Set<String> = []
-
-        for item in items {
-            var logoURLString = item.logoImageURL
-            var compositeFileName: String? = nil
-
-            // 1. Resolve clearLogo URL (via full/grandparent metadata, cached).
-            //    fullMetadata() handles episode → grandparent (show) resolution.
-            //    Plex items carry the server URL; other servers' items arrive with their logo.
-            if let serverURL, let token, item.serverIdentifier == serverURL,
-               let full = await fullMetadata(for: item.ratingKey, serverURL: serverURL, token: token) {
-                logoURLString = TopShelfLogoResolver.logoURLString(from: full, serverURL: serverURL, token: token)
-            }
-
-            // 2. Compose only when we have both a backdrop and a logo, and only
-            //    when this item's file is not already there. On the artwork queue,
-            //    never the cooperative pool: the compositor analyses the backdrop.
-            let backdropURLString = item.wideImageURL.isEmpty ? item.imageURL : item.wideImageURL
-            if !logoURLString.isEmpty {
-                let fileName = TopShelfImageCompositor.fileName(
-                    ratingKey: item.ratingKey, backdropURL: backdropURLString, logoURL: logoURLString)
-                // The App Group container lookup and the file write block, so they stay off the main actor.
-                let exists = await ContinueWatchingCardCompositor.offPool {
-                    guard let url = TopShelfCache.shared.compositeFileURL(fileName: fileName) else { return false }
-                    return FileManager.default.fileExists(atPath: url.path)
-                }
-                if exists {
-                    compositeFileName = fileName
-                } else if let backdropURL = URL(string: backdropURLString),
-                          let logoURL = URL(string: logoURLString),
-                          let backdrop = await ImageCacheManager.shared.image(for: backdropURL, quality: .full),
-                          let logo = await ImageCacheManager.shared.image(for: logoURL, quality: .full),
-                          await ContinueWatchingCardCompositor.offPool({
-                              guard let data = TopShelfImageCompositor.compose(backdrop: backdrop, logo: logo)
-                                  .jpegData(compressionQuality: 0.9) else { return false }
-                              return TopShelfCache.shared.writeComposite(data, fileName: fileName)
-                          }) {
-                    compositeFileName = fileName
-                }
-                if let compositeFileName { keptFiles.insert(compositeFileName) }
-            }
-
-            result.append(TopShelfItem(
-                ratingKey: item.ratingKey,
-                title: item.title,
-                subtitle: item.subtitle,
-                seasonNumber: item.seasonNumber,
-                episodeNumber: item.episodeNumber,
-                imageURL: item.imageURL,
-                wideImageURL: item.wideImageURL,
-                logoImageURL: logoURLString,
-                compositeFileName: compositeFileName,
-                progress: item.progress,
-                type: item.type,
-                lastWatched: item.lastWatched,
-                serverIdentifier: item.serverIdentifier
-            ))
-        }
-
-        // 3. Prune any composite files not in the current set.
-        let kept = keptFiles
+    private static func run(items: [TopShelfItem]) async -> [TopShelfItem] {
+        var result = items
+        for index in items.indices { result[index].compositeFileName = await compositeFile(for: items[index]) }
+        let kept = Set(result.compactMap(\.compositeFileName))
         await ContinueWatchingCardCompositor.offPool { TopShelfCache.shared.pruneComposites(keeping: kept) }
         return result
     }
 
-    // MARK: - Helpers
-
-    /// Full metadata carrying the clearLogo. `TopShelfItem` doesn't carry
-    /// `grandparentRatingKey`, so for episodes we fetch the item's own metadata
-    /// first (which carries the grandparent key), then resolve the grandparent
-    /// (show) metadata where the show logo lives.
-    private static func fullMetadata(for ratingKey: String, serverURL: String, token: String) async -> PlexMetadata? {
-        if let cached = PlexDataStore.shared.getCachedLogoMetadata(for: ratingKey) {
-            // For episodes, the show logo lives on the grandparent — resolve that.
-            if cached.type == "episode", let gp = cached.grandparentRatingKey {
-                return await fetchAndCache(gp, serverURL: serverURL, token: token) ?? cached
+    /// The image's file name, once it is there: the backdrop with the logo, or with the title when there is none. Drawn once.
+    @MainActor
+    private static func compositeFile(for item: TopShelfItem) async -> String? {
+        let backdropURL = item.wideImageURL.isEmpty ? item.imageURL : item.wideImageURL
+        if let logoURL = URL(string: item.logoImageURL) {
+            let name = fileName(for: item, backdropURL: backdropURL, mark: item.logoImageURL)
+            if await exists(name) { return name }
+            if let logo = await ImageCacheManager.shared.image(for: logoURL, quality: .full) {
+                return await write(name, backdropURL: backdropURL) { logo }
             }
-            return cached
         }
-        guard let fetched = await fetchAndCache(ratingKey, serverURL: serverURL, token: token) else { return nil }
-        if fetched.type == "episode", let gp = fetched.grandparentRatingKey {
-            return await fetchAndCache(gp, serverURL: serverURL, token: token) ?? fetched
-        }
-        return fetched
+        let title = item.subtitle ?? item.title
+        let name = fileName(for: item, backdropURL: backdropURL, mark: "title:\(title)")
+        if await exists(name) { return name }
+        return await write(name, backdropURL: backdropURL) { TopShelfImageCompositor.titleImage(title) }
     }
 
-    private static func fetchAndCache(_ ratingKey: String, serverURL: String, token: String) async -> PlexMetadata? {
-        if let cached = PlexDataStore.shared.getCachedLogoMetadata(for: ratingKey) { return cached }
-        do {
-            // Plain metadata: `clearLogoPath` is all this path reads. See
-            // `logoMetadataCache`.
-            let m = try await PlexNetworkManager.shared.getMetadata(serverURL: serverURL, authToken: token, ratingKey: ratingKey)
-            PlexDataStore.shared.cacheLogoMetadata(m, for: ratingKey)
-            return m
-        } catch {
-            return nil
+    private static func fileName(for item: TopShelfItem, backdropURL: String, mark: String) -> String {
+        TopShelfImageCompositor.fileName(ratingKey: item.ratingKey, backdropURL: backdropURL, logoURL: mark)
+    }
+
+    /// The App Group container lookup and the file write block, so they stay off the main actor.
+    private static func exists(_ fileName: String) async -> Bool {
+        await ContinueWatchingCardCompositor.offPool {
+            TopShelfCache.shared.compositeFileURL(fileName: fileName).map { FileManager.default.fileExists(atPath: $0.path) } ?? false
         }
+    }
+
+    /// On the artwork queue, never the cooperative pool: the compositor analyses the backdrop.
+    @MainActor
+    private static func write(_ fileName: String, backdropURL: String, mark: @escaping @Sendable () -> UIImage) async -> String? {
+        guard let url = URL(string: backdropURL),
+              let backdrop = await ImageCacheManager.shared.image(for: url, quality: .full) else { return nil }
+        let isWritten = await ContinueWatchingCardCompositor.offPool {
+            guard let data = TopShelfImageCompositor.compose(backdrop: backdrop, logo: mark())
+                .jpegData(compressionQuality: 0.9) else { return false }
+            return TopShelfCache.shared.writeComposite(data, fileName: fileName)
+        }
+        return isWritten ? fileName : nil
     }
 }

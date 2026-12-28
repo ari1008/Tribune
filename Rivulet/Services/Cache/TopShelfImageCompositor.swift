@@ -65,6 +65,21 @@ nonisolated enum TopShelfImageCompositor {
         }
     }
 
+    /// Stands in for a logo: the system writes no title over the picture. Two lines at most.
+    static func titleImage(_ title: String) -> UIImage {
+        let style = NSMutableParagraphStyle()
+        style.alignment = .center
+        let text = NSAttributedString(string: title, attributes: [
+            .font: UIFont.systemFont(ofSize: 110, weight: .bold), .foregroundColor: UIColor.white, .paragraphStyle: style])
+        let limit = CGSize(width: 1000, height: 270)
+        let options: NSStringDrawingOptions = [.usesLineFragmentOrigin, .truncatesLastVisibleLine]
+        let box = text.boundingRect(with: limit, options: options, context: nil)
+        let size = CGSize(width: max(1, ceil(box.width)), height: max(1, min(limit.height, ceil(box.height))))
+        return UIGraphicsImageRenderer(size: size).image { _ in
+            text.draw(with: CGRect(origin: .zero, size: size), options: options, context: nil)
+        }
+    }
+
     /// Draws `image` into `rect`, aspect-filling (cropping to fill, no letterboxing).
     /// The clip is scoped to a saved graphics state so it can't affect later draws.
     private static func drawAspectFill(_ image: UIImage, in rect: CGRect, cgContext: CGContext) {
@@ -107,7 +122,7 @@ private typealias Artwork = ContinueWatchingCardCompositor
 
 nonisolated extension TopShelfImageCompositor {
 
-    /// The system's own title and buttons sit on the image from here down, as a share of its height.
+    /// The system's own text and buttons sit on the image from here down, as a share of its height.
     static let systemOverlayTop: CGFloat = 0.55
     /// What leaving top centre costs, per candidate: the logo moves only off a clearly worse spot.
     static let moveCosts = [0, 0.25, 0.25, 0.35]

@@ -890,6 +890,18 @@ xcrun simctl openurl <udid> "rivulet://detail?ratingKey=<key>"
 xcrun simctl openurl <udid> "rivulet://play?ratingKey=<key>"
 ```
 
+**What the shelf shows** (`TopShelfFeed`) is full screen slides by default, or the poster row (Settings, `topShelfFullScreen`).
+
+- `TopShelfSlides` picks at most 8 titles: three under way, then new ones and suggestions in turn, one slide per film or
+  show across servers. Suggestions are the libraries' trending titles, else a few drawn once a day (`TopShelfSuggestions`).
+- A title's details are asked for once a day and kept in the slide itself, so a poll asks for nothing.
+- The Home Screen is outside every lock. A Plex profile that locks again clears the shelf; a person with a code keeps
+  what they are watching off it, and sees new titles and suggestions only.
+- tvOS draws neither `title` nor `contextTitle` over a slide (measured on 27.3), so the picture carries the logo, or the
+  title when there is none (`TopShelfImageCompositor.titleImage`), and the summary opens with why the title is there.
+- The extension only reads: a new field goes in both copies of `TopShelfItem`, optional, or older saved items are lost.
+- No preview video: a trailer here is a YouTube link, and an IPTV stream would take the subscription's only one.
+
 ### Artwork analysis (Continue Watching, Top Shelf)
 
 Two surfaces read the artwork before drawing over it, and they share one
