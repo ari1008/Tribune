@@ -88,11 +88,11 @@ final class SeerrSession {
     var isShareable: Bool { account?.service == .seerr }
 
     var isSignedIn: Bool { account != nil }
-    /// Whether the Requests page shows: signed in, or invited to. Not for a child: it lists films of every kind.
+    /// Whether the Requests page shows: signed in, or invited to. It lists films of every kind.
     var isOffered: Bool {
         // Read first, so a view asking follows the account.
         let isSignedIn = isSignedIn
-        return ViewerStore.shared.childAge == nil && (isSignedIn || viewer != nil && homeServer != nil)
+        return RequestLinks.isForWhoIsHere && (isSignedIn || viewer != nil && homeServer != nil)
     }
 
     /// The signed-in server, nil when signed out.

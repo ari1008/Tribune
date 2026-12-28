@@ -1395,7 +1395,7 @@ enum SettingsContent {
             libraries: SidebarLibrary.current(includeHidden: true),
             liveTVSources: LiveTVDataStore.shared.sources,
             combineLiveTV: SettingsStore.bool("combineLiveTVSources", default: true),
-            showDiscover: PlexAuthManager.shared.hasCredentials, showWatchlist: PlexAuthManager.shared.hasCredentials,
+            showDiscover: DiscoverOffer.isOffered(plexSignedIn: PlexAuthManager.shared.hasCredentials), showWatchlist: PlexAuthManager.shared.hasCredentials,
             showFavorites: PersonalHomeRows.offersFavorites,
             showWatchTogether: PlexAuthManager.shared.hasCredentials || ServerDataStore.shared.isSignedIn,
             playlistServers: PlaylistServer.current(PlaylistAvailability.shared.providerIDs),

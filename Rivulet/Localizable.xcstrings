@@ -8343,6 +8343,16 @@
         }
       }
     },
+    "Can't reach %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre %@"
+          }
+        }
+      }
+    },
     "Can't Reach Your Server" : {
       "localizations" : {
         "de" : {
@@ -22702,6 +22712,16 @@
         }
       }
     },
+    "It may have what's missing here. You can make a request once it answers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il a peut-être ce qui manque ici. Vous pourrez faire une demande quand il répondra."
+          }
+        }
+      }
+    },
     "It starts now: what is playing from this subscription will be cut, or has to be stopped." : {
       "localizations" : {
         "fr" : {
@@ -36577,6 +36597,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lien pour les demandes"
+          }
+        }
+      }
+    },
+    "Request More Seasons" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander d’autres saisons"
           }
         }
       }
@@ -53410,6 +53440,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "立即觀看"
+          }
+        }
+      }
+    },
+    "Watch on %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Regarder sur %@"
           }
         }
       }

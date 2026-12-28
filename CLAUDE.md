@@ -159,6 +159,7 @@ Standing exceptions:
 - IPTV films and series are on iPhone and iPad only so far: tvOS and the Mac app have no page for them (`IPTVLibraries.start()` is never called there). They cannot be cast, and what was watched stays on the device.
 - The page of a joined library and its settings are not on the Mac app yet: it lists each server's libraries. The choices
   sync, so they are there once those pages exist.
+- Requests are not in the Mac app: neither the page, nor the button on a title's page.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
 - Holding the picture for 2x, swiping across it to change channel and renaming a channel are iOS only. The new
@@ -425,7 +426,7 @@ sidebar.
 - **A child's profile** (`Viewer.childAge`): `MediaProviderRegistry` hands out each server inside a `ChildSafeProvider`,
   which keeps the titles whose rating suits (`AgeRating`, unrated ones hidden). Get providers from the registry's
   functions, never from `providers`; a server's Live TV reads `signedInSecondaryProviders`. No IPTV films, music,
-  requests or settings, and `AdultLock` never opens. A local child never sees Plex (`seen`); with several Emby servers, a child sees only those the first person
+  requests, Discover (`DiscoverOffer`, nor for a Plex Home profile with limits) or settings, and `AdultLock` never opens. A local child never sees Plex (`seen`); with several Emby servers, a child sees only those the first person
   gave them a user on, and a title one server rates too old stays out of all (`RefusedTitles`). Leaving takes a code (`codeHolder`), so the first person needs one.
 - **Whose Live TV** (`LiveTVDataStore.applyProfileRestrictions`): the home's sources are for people with
   `Viewer.watchesLiveTV`; a source added by anyone but the first person is theirs alone (`sourceOwners`, saved and synced
@@ -438,6 +439,12 @@ sidebar.
   person's syncs. Pages ask `isOffered` (the home has a Seerr), not `isSignedIn`.
 - **A server whose owner takes requests elsewhere has a link** (`RequestLinks`: Discord or a web page, one per Emby
   server, never hard-coded). Pages that lead to requests ask `RequestLinks.isRequestingOffered`.
+- **A title's own page asks for what is missing** (`TitleRequest`): a catalog title no server has, or a show's seasons.
+  What is missing is the seasons the request server still takes, less those the page shows: that server knows only the
+  media server it is tied to. A link takes no season, so it is offered for a whole title only.
+  Title pages and the Requests pages both go by `SeerrTitle.Look`: what a server has is not asked for, and one that is off
+  may have it, so the page names it (`unanswered`) and offers nothing until it answers. Requests are for whoever
+  `RequestLinks.isForWhoIsHere` says: no child, no managed Plex profile.
 - **Apple TV users: one Rivulet, a profile each** (`AppleTVUsers`, `HouseholdDefaults`).
   The app runs as each Apple TV user (`runs-as-current-user-with-user-independent-keychain`),
   which splits UserDefaults and the Keychain per user. `HouseholdDefaults` mirrors the

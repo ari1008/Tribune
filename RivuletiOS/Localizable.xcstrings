@@ -6918,6 +6918,16 @@
         }
       }
     },
+    "Can't reach %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de joindre %@"
+          }
+        }
+      }
+    },
     "Can't Record" : {
       "localizations" : {
         "de" : {
@@ -19438,6 +19448,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Films et séries IPTV"
+          }
+        }
+      }
+    },
+    "It may have what's missing here. You can make a request once it answers." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il a peut-être ce qui manque ici. Vous pourrez faire une demande quand il répondra."
           }
         }
       }

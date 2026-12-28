@@ -91,6 +91,24 @@ nonisolated struct SeerrMediaInfo: Decodable, Hashable, Sendable {
         let requested = (requests ?? []).filter(\.isActive).flatMap { $0.seasons ?? [] }
         return Set((known + requested).map(\.seasonNumber))
     }
+
+    /// How far the seasons that are not in `here` are on their way, nil when none was asked for. A season still waiting for
+    /// an answer speaks for the others.
+    func progress(ofSeasonsBeyond here: Set<Int>) -> SeerrAvailability? {
+        let own = (seasons ?? []).compactMap { season -> (Int, SeerrAvailability)? in
+            switch season.status.flatMap(SeerrMediaStatus.init) {
+            case .pending: (season.seasonNumber, .waitingForApproval)
+            case .processing: (season.seasonNumber, .processing)
+            default: nil
+            }
+        }
+        let asked = (requests ?? []).filter(\.isActive).flatMap { request in
+            let step: SeerrAvailability = request.status == SeerrRequestStatus.pending.rawValue ? .waitingForApproval : .processing
+            return (request.seasons ?? []).map { ($0.seasonNumber, step) }
+        }
+        let steps = (own + asked).filter { !here.contains($0.0) }.map(\.1)
+        return steps.contains(.waitingForApproval) ? .waitingForApproval : steps.first
+    }
 }
 
 /// A movie or show from Seerr's search, its Discover lists or its title page.

@@ -60,7 +60,7 @@ struct IOSSecondTabState {
     let isWaiting: Bool
     /// The Watchlist picked, with Plex signed in.
     let isWatchlist: Bool
-    /// There is a page to show. TMDB's rows are offered with Plex signed in, as on tvOS.
+    /// There is a page to show.
     let isOffered: Bool
     let title: String
     let icon: String
@@ -81,7 +81,7 @@ struct IOSSecondTabState {
         isMusic = library.map(musicLibraries.contains) ?? false
         isWaiting = wantsLibrary && library == nil && !browse.hasEveryLibrary(music)
         isWatchlist = picked == IOSSecondTab.watchlist && isPlexSignedIn
-        isOffered = library != nil || isWaiting || isPlexSignedIn
+        isOffered = library != nil || isWaiting || isWatchlist || DiscoverOffer.isOffered(plexSignedIn: isPlexSignedIn)
         if let library {
             (title, icon) = (name(library), IOSSecondTab.icon(library, isMusic: isMusic))
         } else {

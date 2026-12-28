@@ -133,15 +133,10 @@ struct MacRootView: View {
             for key in Array(forwardPaths.keys) { forwardPaths[key] = forwardPaths[key]?.filter { !removed.contains($0.providerID) } }
             if let id = selection?.providerID, removed.contains(id) { selection = .home }
         }
-        // Signing out of Plex takes the Discover and Watchlist rows and their pages away: Home takes their place.
-        .onChange(of: plex.showsDiscover) { _, shows in
-            guard !shows else { return }
-            for row in [MacSidebarItem.discover, .watchlist] {
-                paths[row] = nil
-                forwardPaths[row] = nil
-            }
-            if selection == .discover || selection == .watchlist { selection = .home }
-        }
+        // Signing out of Plex takes the Discover and Watchlist rows and their pages away, a child's profile Discover
+        // alone: Home takes their place.
+        .onChange(of: plex.showsDiscover) { _, shows in if !shows { leave(.discover) } }
+        .onChange(of: plex.isSignedIn) { _, signedIn in if !signedIn { leave(.watchlist) } }
         .onChange(of: showFavorites) { _, shown in
             if !shown, selection == .favorites { selection = .home }
         }
@@ -171,6 +166,13 @@ struct MacRootView: View {
     }
 
     private var current: MacSidebarItem { selection ?? .home }
+
+    /// Drops a row that is no longer in the sidebar, with its pages.
+    private func leave(_ row: MacSidebarItem) {
+        paths[row] = nil
+        forwardPaths[row] = nil
+        if selection == row { selection = .home }
+    }
 
     // MARK: Sidebar
 

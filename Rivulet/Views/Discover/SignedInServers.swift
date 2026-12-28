@@ -11,13 +11,6 @@ enum SignedInServers {
             + ServerDataStore.shared.sources.compactMap { registry.provider(for: $0.providerID) }
     }
 
-    /// The servers that have `title`, each on its own.
-    static func names(having title: SeerrTitle) async -> [(id: String, name: String)] {
-        let servers = providers.map(\.alone)
-        let copies = await title.copies(on: servers, isShown: isShown)
-        return servers.filter { server in copies.contains { $0.ref.providerID == server.id } }.map { ($0.id, $0.displayName) }
-    }
-
     /// Whether the title's library is shown in the sidebar.
     static func isShown(_ item: MediaItem) -> Bool {
         guard let library = item.libraryID else { return true }

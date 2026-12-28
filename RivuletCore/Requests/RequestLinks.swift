@@ -36,15 +36,19 @@ final class RequestLinks {
 
     func link(for server: String) -> URL? { links[server].flatMap(URL.init) }
 
-    /// The signed-in servers with a link, for whoever may ask for films: not a child.
+    /// The signed-in servers with a link, for whoever may ask for films.
     var places: [Place] {
         // Read first, so a view asking follows the links.
         let links = links
-        guard ViewerStore.shared.childAge == nil else { return [] }
+        guard Self.isForWhoIsHere else { return [] }
         return EmbySession.accounts.compactMap { server in
             links[server.providerID].flatMap(URL.init).map { Place(id: server.providerID, serverName: server.serverName, url: $0) }
         }
     }
+
+    /// Requests are neither for a child nor for a managed Plex profile: it sees Plex alone, so what another server has would
+    /// look missing.
+    static var isForWhoIsHere: Bool { ViewerStore.shared.childAge == nil && !PlexUserProfileManager.shared.isRestrictedProfile }
 
     /// Whether there is somewhere to ask for a title: a request server, or a server's own link.
     static var isRequestingOffered: Bool {

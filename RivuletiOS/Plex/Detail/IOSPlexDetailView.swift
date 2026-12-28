@@ -9,6 +9,7 @@ struct IOSPlexDetailView: View {
     let item: MediaItem
     @EnvironmentObject private var browse: BrowseStore
     @StateObject private var sources = IOSTitleSources()
+    @State private var request = TitleRequest()
 
     @State private var detail: MediaItemDetail?
     @State private var seasons: [MediaItem] = []
@@ -81,10 +82,23 @@ struct IOSPlexDetailView: View {
         .task(id: [detail?.item.ref, playTarget?.ref]) {
             await sources.load(detail, playTarget: playTarget, libraries: browse.libraries)
         }
+        // Asked again when a request is made or taken back, here or on the Requests page.
+        .task(id: requestKey) { await request.load(requestKey.subject, on: browse.allProviders) }
         .task(id: detail?.item.ref) {
             scores = []
             if let detail { scores = await RatingsClient.shared.ratings(for: detail) }
         }
+    }
+
+    private struct RequestKey: Equatable {
+        let subject: TitleRequest.Subject?
+        let revision: Int
+        let servers: [String]
+    }
+
+    private var requestKey: RequestKey {
+        RequestKey(subject: detail.flatMap { TitleRequest.Subject($0.item, externalIDs: $0.externalIDs, seasons: seasons) },
+                   revision: SeerrSession.shared.revision, servers: browse.providerOrder)
     }
 
     /// "2024 · 2 seasons · Mystery · 12 · 4K"
@@ -106,7 +120,12 @@ struct IOSPlexDetailView: View {
             Label(error, systemImage: "exclamationmark.triangle").font(.footnote).foregroundStyle(AppTheme.secondaryText)
         }
         IOSDetailMainActions(item: shown, playTarget: playTarget, season: currentSeason, isLoading: detail == nil && error == nil,
-                             nothingToPlay: isSeries && playTarget == nil && listing?.episodes.isEmpty == true && episodesSeasonKey == seasonKey)
+                             nothingToPlay: isSeries && playTarget == nil && listing?.episodes.isEmpty == true && episodesSeasonKey == seasonKey,
+                             request: request)
+        if request.canRequest, !shown.isMetadataOnly {
+            IOSTitleRequestButton(request: request).buttonStyle(.appRaised).frame(maxWidth: 620)
+        }
+        IOSTitleRequestStatus(request: request)
         if let episode = playTarget.flatMap({
             EpisodePicker.episodeDescription(for: $0, overview: nil, on: shown.kind)
         }) {
