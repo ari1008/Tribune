@@ -45,7 +45,13 @@ class SeerrError(val reason: Reason) : ServiceError.Explained(reason.text) {
 enum class Availability { NOT_REQUESTED, WAITING, PROCESSING, PARTIAL, AVAILABLE, DECLINED, FAILED, BLOCKED }
 
 /** A film or series by its TMDB number, which is how Seerr names it. */
-@Serializable data class TitleKey(val isFilm: Boolean, val tmdb: Int) { val path get() = "${if (isFilm) "movie" else "tv"}/$tmdb" }
+@Serializable data class TitleKey(val isFilm: Boolean, val tmdb: Int) {
+    val path get() = "${if (isFilm) "movie" else "tv"}/$tmdb"
+    companion object {
+        /** From "movie-7". */
+        fun read(text: String): TitleKey? = text.substringAfter('-', "").toIntOrNull()?.let { number -> when (text.substringBefore('-')) { "movie" -> TitleKey(true, number); "tv" -> TitleKey(false, number); else -> null } }
+    }
+}
 
 /** Seerr's `MediaStatus`, and one season's. */
 @Serializable class SeasonState(val seasonNumber: Int = 0, val status: Int? = null)
@@ -53,7 +59,19 @@ enum class Availability { NOT_REQUESTED, WAITING, PROCESSING, PARTIAL, AVAILABLE
     /** Seerr refuses a second request while one is waiting, approved or failed. */
     val isActive get() = is4k != true && (status == 1 || status == 2 || status == 4)
 }
-@Serializable class MediaInfo(val status: Int? = null, val seasons: List<SeasonState>? = null, val requests: List<StandingRequest>? = null) {
+/** A problem reported before. */
+@Serializable class SeerrIssue(val issueType: Int? = null, val status: Int? = null) { val isOpen get() = status == 1 }
+@Serializable class MediaInfo(
+    val status: Int? = null, val seasons: List<SeasonState>? = null, val requests: List<StandingRequest>? = null,
+    /** Seerr's own number for the title, which a report names. As what follows, only a title page has it. */
+    val id: Int? = null, val issues: List<SeerrIssue>? = null,
+    private val jellyfinMediaId: String? = null, private val jellyfinMediaId4k: String? = null, private val ratingKey: String? = null, private val ratingKey4k: String? = null,
+) {
+    /** Whether [item] is the copy Seerr knows, on the media server it is tied to. Jellyfin writes its ids with or without dashes. */
+    fun holds(item: String): Boolean {
+        fun plain(id: String) = id.replace("-", "").lowercase()
+        return listOfNotNull(jellyfinMediaId, jellyfinMediaId4k, ratingKey, ratingKey4k).any { plain(it) == plain(item) }
+    }
     /** A title removed from the library reads as never requested, unless it was asked for again. */
     val availability get() = when (status) {
         2 -> Availability.WAITING; 3 -> Availability.PROCESSING; 4 -> Availability.PARTIAL; 5 -> Availability.AVAILABLE; 6 -> Availability.BLOCKED
@@ -80,9 +98,12 @@ data class SeerrTitle(
     val canRequest get() = isTaken && if (key.isFilm) availability == Availability.NOT_REQUESTED else availability != Availability.BLOCKED && requestable.isNotEmpty()
 }
 
+/** Seerr's own mark on a title taken off the library. */
+private const val DELETED = 7
+
 /** One request. It names its title by number only. */
 @Serializable
-class SeerrRequest(val id: Long, val status: Int = 0, private val type: String = "movie", private val media: Media = Media(), private val seasons: List<SeasonState>? = null, val requestedBy: SeerrUser? = null) {
+class SeerrRequest(val id: Long, val status: Int = 0, private val type: String = "movie", private val media: Media = Media(), private val seasons: List<SeasonState>? = null, val requestedBy: SeerrUser? = null, val is4k: Boolean? = null) {
     @Serializable class Media(val tmdbId: Int = 0, val status: Int? = null)
     val key get() = TitleKey(type != "tv", media.tmdbId)
     val seasonNumbers: List<Int> get() = seasons.orEmpty().map { it.seasonNumber }.sorted()
@@ -91,6 +112,13 @@ class SeerrRequest(val id: Long, val status: Int = 0, private val type: String =
         1 -> Availability.WAITING; 3 -> Availability.DECLINED; 4 -> Availability.FAILED; 5 -> Availability.AVAILABLE
         else -> when (media.status) { 5 -> Availability.AVAILABLE; 4 -> Availability.PARTIAL; else -> Availability.PROCESSING }
     }
+    /**
+     * What was asked for can be watched. A request also ends when its title is deleted, and the title's own state speaks of
+     * the ordinary copy, not of a 4K one.
+     */
+    val isReady get() = media.status != DELETED && if (is4k == true) status == 5 else availability == Availability.AVAILABLE
+    /** It may still arrive. */
+    val isWaiting get() = !isReady && status != 3 && status != 5 && media.status != DELETED
     /** Only an unanswered request can be taken back by the person who made it. */
     val canCancel get() = status == 1
 }
@@ -98,6 +126,8 @@ class SeerrRequest(val id: Long, val status: Int = 0, private val type: String =
 @Serializable class SeerrUser(val id: Int, val displayName: String? = null, private val permissions: Int = 0) {
     /** Seerr's own bits: administrator, or allowed to manage requests. */
     val canManageRequests get() = permissions and (2 or 16) != 0
+    /** Administrator, or allowed to manage problems or to report one. */
+    val canReportProblems get() = permissions and (2 or (1 shl 20) or (1 shl 22)) != 0
 }
 
 /** The sign-in every call carries: Seerr's session cookie, or the server's key, which acts as its owner. On a Silo, what opens the next session. */
@@ -152,8 +182,8 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
     }
 
     /** Newest first, and one person's: an administrator would otherwise see everyone's. */
-    suspend fun requests(user: Int): List<SeerrRequest> =
-        get<Requests>("request", "take" to "40", "skip" to "0", "sort" to "added", "filter" to "all", "requestedBy" to "$user").results
+    suspend fun requests(user: Int, most: Int = 40): List<SeerrRequest> =
+        get<Requests>("request", "take" to "$most", "skip" to "0", "sort" to "added", "filter" to "all", "requestedBy" to "$user").results
 
     /** Each request with its title, which Seerr only sends by number. One whose title can't be read is left out. */
     override suspend fun requested(user: Int): List<Requested> = coroutineScope {
@@ -161,6 +191,8 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
         val titles = requests.map { it.key }.distinct().map { key -> async { key to try { title(key) } catch (_: ServiceError) { null } } }.awaitAll().toMap()
         requests.mapNotNull { request -> titles[request.key]?.let { Requested(request, it) } }
     }
+
+    override suspend fun latest(user: Int) = requests(user, 100)
 
     /** Everyone's that wait for an answer, the oldest first. */
     suspend fun pending(): List<SeerrRequest> = get<Requests>("request", "take" to "40", "skip" to "0", "sort" to "added", "filter" to "pending").results.reversed()
@@ -178,6 +210,12 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
         }
     }
     override suspend fun cancel(request: Long) { val answer = raw("DELETE", "request/$request"); if (answer.status != 204) throw failure(answer) }
+
+    /** Tells whoever runs the server that something is wrong. [season] and [episode] are 0 for the whole title. */
+    suspend fun report(type: Int, words: String, media: Int, season: Int, episode: Int) {
+        val answer = raw("POST", "issue", body = ServiceJson.encodeToString(Report(type, words, media, season, episode)))
+        if (answer.status != 201) throw failure(answer)
+    }
 
     private suspend fun page(path: String, vararg query: Pair<String, String>): List<SeerrTitle> =
         // People and collections, which a search also returns, are left out, and so is an entry that can't be read.
@@ -208,6 +246,7 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
     @Serializable private class Page(val results: List<JsonElement> = emptyList())
     @Serializable private class Requests(val results: List<SeerrRequest> = emptyList())
     @Serializable private class Wanted(val mediaType: String, val mediaId: Int, val seasons: List<Int>? = null)
+    @Serializable private class Report(val issueType: Int, val message: String, val mediaId: Int, val problemSeason: Int, val problemEpisode: Int)
     @Serializable private class Scores(val rt: Score? = null, val imdb: Score? = null)
     @Serializable private class Score(val criticsScore: Double? = null, val audienceScore: Double? = null)
     @Serializable private class Genre(val name: String = "")

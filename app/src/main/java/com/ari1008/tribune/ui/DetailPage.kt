@@ -72,6 +72,9 @@ import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleCopy
 import com.ari1008.tribune.data.TitleDetail
 import com.ari1008.tribune.data.TitleSource
+import com.ari1008.tribune.requests.rememberProblemTarget
+import com.ari1008.tribune.requests.ProblemSheet
+import com.ari1008.tribune.requests.Problem
 import com.ari1008.tribune.services.Rating
 import com.ari1008.tribune.tracking.RatingSheet
 import com.ari1008.tribune.tracking.Tracked
@@ -262,6 +265,9 @@ private fun QuickActions(app: TribuneApp, source: TitleSource, title: Title, tar
     val wished by app.myList.titles.collectAsStateWithLifecycle()
     val isWished = remember(wished, title) { app.myList.has(title) }
     var isOpen by remember { mutableStateOf(false) }
+    val problem = rememberProblemTarget(app, source as? MediaServer, title)
+    var isReporting by remember { mutableStateOf(false) }
+    var told by remember(title.id) { mutableStateOf(emptySet<Problem>()) }
     FlowRow(Modifier.padding(horizontal = m.margin - 8.dp).padding(top = 10.dp), Arrangement.spacedBy(4.dp)) {
         if (wished != null && title.isWhole && !title.ids.isEmpty) QuickAction(stringResource(R.string.my_list), if (isWished) Icons.check else Icons.plus, Modifier.remembersFocus("list"), isWished) { scope.launch { runCatching { app.myList.set(title, !isWished) } } }
         QuickAction(stringResource(R.string.mark_watched), if (played) Icons.checkFilled else Icons.checkCircle, Modifier.remembersFocus("played"), played) {
@@ -276,8 +282,10 @@ private fun QuickActions(app: TribuneApp, source: TitleSource, title: Title, tar
         if (title.kind == Kind.SERIES) QuickAction(stringResource(R.string.shuffle), Icons.shuffle, Modifier.remembersFocus("shuffle")) {
             scope.launch { runCatching { source.episodes(title.id, null) }.onSuccess { all -> app.shuffle.start(all)?.let { navigator.open(Page.Play(it.id, atMs = 0, isMixed = true)) } } }
         }
+        if (problem != null) QuickAction(stringResource(R.string.problem_button), Icons.warning, Modifier.remembersFocus("problem")) { isReporting = true }
         if (hasMore(m, title, target)) QuickAction(stringResource(R.string.more), Icons.more, Modifier.remembersFocus("more")) { isOpen = true }
     }
+    if (isReporting) problem?.let { ProblemSheet(app, it.copy(reported = it.reported + told), { sent -> if (it.seasons.isEmpty() && it.episode == null) told = told + sent }) { isReporting = false } }
     if (isOpen) MoreSheet(app, source, title, target, navigator) { isOpen = false }
 }
 

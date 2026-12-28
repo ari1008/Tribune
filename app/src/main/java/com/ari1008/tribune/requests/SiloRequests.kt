@@ -75,6 +75,7 @@ class SiloRequests(
     /** Silo answers with the account's own, whoever [user] is. */
     override suspend fun requested(user: Int): List<Requested> = get<Mine>("requests/mine", "limit" to "50").items.mapNotNull { it.requested }
 
+    override suspend fun latest(user: Int) = requested(user).map { it.request }
     override suspend fun request(key: TitleKey, seasons: List<Int>) {
         // Silo wants the title's name along with its number.
         val title = title(key)

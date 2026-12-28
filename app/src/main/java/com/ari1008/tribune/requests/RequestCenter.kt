@@ -159,9 +159,10 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
         fun isOneDevice(name: String, saved: String) = name.startsWith(SAVED) && runCatching { ServiceJson.decodeFromString<SeerrAccount>(saved) }.getOrNull()?.credential?.isSilo == true
 
         /** The copy the person's servers already have, by its number and never by its name. Asked of the server's own titles: Seerr can say Available for another server. */
-        fun copy(title: SeerrTitle, entries: List<CatalogEntry>): Title? {
-            val kind = if (title.key.isFilm) Kind.MOVIE else Kind.SERIES
-            return entries.firstOrNull { it.title.kind == kind && it.ids.tmdb == title.key.tmdb }?.title
+        fun copy(title: SeerrTitle, entries: List<CatalogEntry>): Title? = copy(title.key, entries)
+        fun copy(key: TitleKey, entries: List<CatalogEntry>): Title? {
+            val kind = if (key.isFilm) Kind.MOVIE else Kind.SERIES
+            return entries.firstOrNull { it.title.kind == kind && it.ids.tmdb == key.tmdb }?.title
         }
     }
 }

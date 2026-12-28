@@ -43,6 +43,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import kotlinx.coroutines.delay
+import com.ari1008.tribune.requests.ReadyNotice
+import com.ari1008.tribune.requests.RequestCenter
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -288,7 +294,13 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
 
     // A notification was pressed.
     val asked by app.asked.collectAsStateWithLifecycle()
-    LaunchedEffect(asked) { asked?.let { app.asked.value = null; navigator.open(it) } }
+    LaunchedEffect(asked) {
+        val page = asked ?: return@LaunchedEffect
+        // What someone asked for opens where it can be watched, once the server is known to have it.
+        val copy = if (page is Page.Wanted) withTimeoutOrNull(1_500) { app.catalog.state.map { RequestCenter.copy(page.key, app.catalog.entries) }.filterNotNull().first() } else null
+        navigator.open(if (copy != null) Page.Detail(copy.id) else page)
+        app.asked.value = null
+    }
 
     val page = navigator.top.takeIf { access.allows(it) && !(it is Page.Play && app.downloads.isNotForChild(it.id)) } ?: Page.Home
     // The remote control takes the place of the player.
@@ -435,6 +447,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
         tab == null -> Column { Box(Modifier.weight(1f).then(inside)) { content() }; bars() }
         else -> Box {
             Column { Box(Modifier.weight(1f).then(inside)) { content() }; bars() }
+            if (metrics.isTv) ReadyNotice(app, Modifier.align(Alignment.TopEnd))
             TopBar(app, tab, access, navigator, under, Modifier.statusBarsPadding().padding(top = if (metrics.isTv) 20.dp else 12.dp).graphicsLayer { alpha = 1 - fade.floatValue }.onFocusChanged { isInBar = it.hasFocus }, bar) { fade.floatValue >= 1f }
         }
     }

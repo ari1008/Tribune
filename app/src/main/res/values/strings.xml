@@ -1010,4 +1010,27 @@
     <string name="line_full_many">Your subscription allows %1$d streams at a time, and all are in use. Stop one of them, then try again. If you have just closed a channel, wait a few seconds.</string>
     <string name="line_full_here">A recording on this device is using your subscription. Wait for it to end or stop it, then try again.</string>
     <string name="line_full_server">Dispatcharr is recording %1$s with your subscription until %2$s. Wait for it to end or stop it, then try again.</string>
+    <string name="ready_film">Your Movie Is Ready</string>
+    <string name="ready_series">Your Show Is Ready</string>
+    <string name="ready_many">%1$d Requests Are Ready</string>
+    <string name="ready_season">%1$s, season %2$d</string>
+    <string name="ready_channel">Requests that are ready</string>
+    <string name="ready_switch">Tell Me When It’s Ready</string>
+    <string name="ready_about">When a movie or show you asked for can be watched. Your device looks from time to time, so it can come a few hours late, or when you open Tribune.</string>
+    <string name="ready_about_tv">Shows a message when a movie or show you asked for can be watched. It comes while Tribune is open.</string>
+    <string name="problem_button">Problem?</string>
+    <string name="problem_what">What’s Wrong?</string>
+    <string name="problem_picture">Picture</string>
+    <string name="problem_sound">Sound</string>
+    <string name="problem_subtitles">Subtitles</string>
+    <string name="problem_other">Something Else</string>
+    <string name="problem_known">Already reported, and not fixed yet.</string>
+    <string name="problem_all_seasons">All Seasons</string>
+    <string name="problem_episode">S%1$d, E%2$d</string>
+    <string name="problem_details">Add Details (Optional)</string>
+    <string name="problem_about">Sent to %1$s under your name. It is about the copy on %2$s.</string>
+    <string name="problem_send">Send</string>
+    <string name="problem_sent">Report Sent</string>
+    <string name="problem_sent_about">Whoever runs %1$s can see it now.</string>
+    <string name="problem_failed">Couldn’t Send.</string>
 </resources>

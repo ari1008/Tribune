@@ -76,6 +76,7 @@
             </intent-filter>
         </receiver>
         <service android:name=".alerts.AlertJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
+        <service android:name=".requests.ReadyJob" android:exported="true" android:permission="android.permission.BIND_JOB_SERVICE" />
         <service android:name=".cast.CastService" android:exported="false" android:foregroundServiceType="mediaPlayback">
             <intent-filter><action android:name="androidx.media3.session.MediaSessionService" /></intent-filter>
         </service>

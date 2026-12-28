@@ -15,6 +15,8 @@ interface RequestServer {
     suspend fun title(key: TitleKey): SeerrTitle
     /** What this person asked for, newest first. */
     suspend fun requested(user: Int): List<Requested>
+    /** The same without their titles, and further back. */
+    suspend fun latest(user: Int): List<SeerrRequest>
     /** Asks for a film, or for these seasons of a series. */
     suspend fun request(key: TitleKey, seasons: List<Int> = emptyList())
     suspend fun cancel(request: Long)

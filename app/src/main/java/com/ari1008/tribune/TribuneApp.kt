@@ -78,6 +78,7 @@ import com.ari1008.tribune.people.PeopleStore
 import com.ari1008.tribune.people.Viewer
 import com.ari1008.tribune.recording.RecordingCenter
 import com.ari1008.tribune.recording.ServerRecorder
+import com.ari1008.tribune.requests.ReadyNews
 import com.ari1008.tribune.requests.RequestCenter
 import com.ari1008.tribune.requests.RequestLinks
 import com.ari1008.tribune.services.Ratings
@@ -129,13 +130,13 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val people: PeopleStore by lazy {
         PeopleStore(getSharedPreferences("people", Context.MODE_PRIVATE), { LockCode(vault, "code_$it") }, ::personChanged) { who ->
             sport.forget(who); homeStore.forget(who); home.live.forget(who); home.films.forget(who); hub(who).forget(); hubs.remove(who)
-            requests(who).signOut(); centers.remove(who)
+            requests(who).signOut(); centers.remove(who); ready.forget(who)
             recordings.removeAll(who); subscriptions.remove(who)?.discard()
             accounts.keepOwn(who, emptyList())
         }
     }
     private fun personChanged() {
-        adults.shut(); folderLock.shut(); music.stop()
+        adults.shut(); folderLock.shut(); music.stop(); ready.leave()
         _subscription.value = theirs()
         sport.reload(); homeStore.reload(); subscriptions.values.forEach { it.live.reload(); it.films.reload() }; tracking.retryPending()
         gather()
@@ -264,6 +265,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val sportsHub get() = subscription.value.hub
     val releases by lazy { PublicReleaseSource(sportsHttp) { resources.configuration.locales[0].language } }
     val alerts by lazy { AlertCenter(this) }
+    /** What the person here asked for, once it can be watched. */
+    val ready by lazy { ReadyNews(this) }
     /** A score in a notification must be of now, or say that it is not. */
     val scores by lazy { LiveScores(this, SportsDirectory(SportsHttp(sportHttp, reusesOldAnswers = false))) }
 

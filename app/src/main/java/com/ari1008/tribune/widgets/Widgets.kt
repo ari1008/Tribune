@@ -22,6 +22,7 @@ import androidx.core.net.toUri
 import com.ari1008.tribune.MainActivity
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.requests.TitleKey
 import com.ari1008.tribune.alerts.openMatch
 import com.ari1008.tribune.sport.EventState
 import com.ari1008.tribune.sport.SportEvent
@@ -58,11 +59,13 @@ class TeamsWidget : AppWidgetProvider() {
 object TribuneLink {
     fun title(context: Context, id: String) = intent(context, "title", id)
     fun play(context: Context, id: String) = intent(context, "play", id)
+    /** A title of Seerr's or Silo's, or every request. */
+    fun wanted(context: Context, key: TitleKey?) = intent(context, "wanted", key?.path?.replace('/', '-') ?: "all")
     private fun intent(context: Context, what: String, id: String): Intent = Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).setData("tribune://$what".toUri().buildUpon().appendPath(id).build())
     fun page(intent: Intent): Page? {
         val link = intent.data?.takeIf { it.scheme == "tribune" } ?: return null
         val id = link.lastPathSegment ?: return null
-        return when (link.host) { "title" -> Page.Detail(id); "play" -> Page.Play(id); else -> null }
+        return when (link.host) { "title" -> Page.Detail(id); "play" -> Page.Play(id); "wanted" -> TitleKey.read(id)?.let(Page::Wanted) ?: Page.Requests(); else -> null }
     }
 }
 

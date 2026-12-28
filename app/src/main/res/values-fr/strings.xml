@@ -1013,4 +1013,27 @@
     <string name="line_full_many">Ton abonnement permet %1$d lectures à la fois, et toutes sont utilisées. Arrête-en une, puis réessaie. Si tu viens de fermer une chaîne, attends quelques secondes.</string>
     <string name="line_full_here">Un enregistrement sur cet appareil utilise ton abonnement. Attends la fin ou arrête-le, puis réessaie.</string>
     <string name="line_full_server">Dispatcharr enregistre %1$s avec ton abonnement jusqu’à %2$s. Attends la fin ou arrête l’enregistrement, puis réessaie.</string>
+    <string name="ready_film">Ton film est prêt</string>
+    <string name="ready_series">Ta série est prête</string>
+    <string name="ready_many">%1$d demandes sont prêtes</string>
+    <string name="ready_season">%1$s, saison %2$d</string>
+    <string name="ready_channel">Demandes prêtes</string>
+    <string name="ready_switch">Me prévenir quand c’est prêt</string>
+    <string name="ready_about">Quand un film ou une série que tu as demandé peut être regardé. Ton appareil vérifie de temps en temps : le message peut arriver avec quelques heures de retard, ou à l’ouverture de Tribune.</string>
+    <string name="ready_about_tv">Affiche un message quand un film ou une série que tu as demandé peut être regardé. Il arrive pendant que Tribune est ouvert.</string>
+    <string name="problem_button">Un souci ?</string>
+    <string name="problem_what">Qu’est-ce qui ne va pas ?</string>
+    <string name="problem_picture">Image</string>
+    <string name="problem_sound">Son</string>
+    <string name="problem_subtitles">Sous-titres</string>
+    <string name="problem_other">Autre chose</string>
+    <string name="problem_known">Déjà signalé, pas encore réglé.</string>
+    <string name="problem_all_seasons">Toutes les saisons</string>
+    <string name="problem_episode">S%1$d, E%2$d</string>
+    <string name="problem_details">Ajouter des précisions (facultatif)</string>
+    <string name="problem_about">Envoyé à %1$s à ton nom. Cela concerne la copie de %2$s.</string>
+    <string name="problem_send">Envoyer</string>
+    <string name="problem_sent">Signalement envoyé</string>
+    <string name="problem_sent_about">La personne qui gère %1$s peut maintenant le voir.</string>
+    <string name="problem_failed">Envoi impossible.</string>
 </resources>

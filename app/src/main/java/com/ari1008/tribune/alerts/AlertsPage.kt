@@ -32,6 +32,7 @@ import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.live.dayName
 import com.ari1008.tribune.recording.rememberNotificationAsk
+import com.ari1008.tribune.requests.ReadySwitch
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.LocalMetrics
 import com.ari1008.tribune.ui.Navigator
@@ -66,6 +67,7 @@ fun AlertsPage(app: TribuneApp, navigator: Navigator) {
             Switch(stringResource(R.string.alerts_matches), stringResource(R.string.alerts_matches_about), state.matches, onChange = app.alerts::wantMatches)
             Switch(stringResource(R.string.alerts_scores), stringResource(R.string.alerts_scores_about), forTeams, onChange = app.scores::wantTeams)
             Switch(stringResource(R.string.alerts_releases), stringResource(R.string.alerts_releases_about), state.releases, onChange = app.alerts::wantReleases)
+            ReadySwitch(app)
             if (state.isPlanning && state.coming.isEmpty()) Text(stringResource(R.string.alerts_looking), color = Palette.secondary)
             if (state.coming.isNotEmpty()) {
                 Text(stringResource(R.string.alerts_next), Modifier.padding(top = 10.dp), style = Type.section)

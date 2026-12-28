@@ -97,6 +97,7 @@ import com.ari1008.tribune.ui.shadeBottom
 import com.ari1008.tribune.ui.shadeStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import com.ari1008.tribune.recording.rememberNotificationAsk
 
 /** Null for a title nobody asked for: its card needs no mark. */
 private val Availability.look: Pair<Int, ImageVector>? get() = when (this) {
@@ -241,6 +242,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
         busy = true; error = null
         scope.launch { try { work() } catch (e: ServiceError) { error = e } finally { busy = false } }
     }
+    val mayNotify = rememberNotificationAsk()
     val waiting = feed.requested.filter { it.request.key == title.key && it.request.canCancel }
     // The button just pressed gives way to another one, which has to take the remote.
     val actions = remember { FocusRequester() }
@@ -265,7 +267,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
             val wide = if (m.isPhone) Modifier.fillMaxWidth() else Modifier
             if (copy != null) ActionButton(stringResource(R.string.request_watch, server.label(server.of(copy.id))), { navigator.open(Page.Detail(copy.id)) }, wide.remembersFocus("watch", first = true), Icons.play, main = true)
             if (title.canRequest) ActionButton(stringResource(if (busy) R.string.request_sending else if (title.key.isFilm) R.string.request_film else R.string.request_seasons), {
-                if (title.key.isFilm) ask { center.request(title.key) } else choosing = true
+                if (title.key.isFilm) ask { center.request(title.key); if (!m.isTv) mayNotify(); app.background.launch { app.ready.refresh() } } else choosing = true
             }, wide.remembersFocus("request", first = copy == null), Icons.plus, main = copy == null, enabled = !busy)
             for (place in places) AskButton(place, RequestLinks.message(title), wide, first = copy == null && !title.canRequest && waiting.isEmpty() && place === places[0])
             for (one in waiting) ActionButton(
@@ -288,7 +290,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
         } }
         if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.background.copy(alpha = 0.6f))
     }
-    if (choosing) SeasonSheet(title, onClose = { choosing = false }) { seasons -> choosing = false; ask { center.request(title.key, seasons) } }
+    if (choosing) SeasonSheet(title, onClose = { choosing = false }) { seasons -> choosing = false; ask { center.request(title.key, seasons); if (!m.isTv) mayNotify(); app.background.launch { app.ready.refresh() } } }
 }
 
 /** Without a Seerr, there is still where the servers' owners take requests. [wanted] is what was looked for. */
@@ -344,6 +346,7 @@ fun SeerrAccountPage(app: TribuneApp, navigator: Navigator) {
         account?.let { signedIn ->
             Text(stringResource(R.string.seerr_connected, signedIn.serverName, signedIn.userName), style = Type.label)
             ActionButton(stringResource(R.string.online_disconnect), center::signOut)
+            ReadySwitch(app)
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (one in RequestCenter.Method.entries) Chip(
