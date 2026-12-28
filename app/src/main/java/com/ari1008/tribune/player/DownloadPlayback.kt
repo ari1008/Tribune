@@ -16,6 +16,7 @@ import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.downloads.Download
+import com.ari1008.tribune.stutter.StutterFacts
 import com.ari1008.tribune.subtitles.MovieHash
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -29,6 +30,7 @@ class DownloadPlayback(context: Context, app: TribuneApp, private val owner: Str
     private var lastKept = 0L
     /** Nothing was seen yet: a file that never opened must not lose where it was left. */
     private var hasPlayed = false
+    override fun subject() = subject(StutterFacts.Origin.DEVICE)
 
     override fun open(title: Title, versionId: String?, atMs: Long?) {
         close()

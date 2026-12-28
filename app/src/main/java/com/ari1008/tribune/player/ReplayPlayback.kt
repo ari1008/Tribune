@@ -27,6 +27,7 @@ import com.ari1008.tribune.recording.lineFull
 import com.ari1008.tribune.live.LiveTv
 import com.ari1008.tribune.live.Replay
 import com.ari1008.tribune.live.ReplayId
+import com.ari1008.tribune.stutter.StutterFacts
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -51,6 +52,8 @@ class ReplayPlayback(context: Context, app: TribuneApp) : FilePlayback(context, 
     private var asHls = false
     /** An HLS archive is a whole film for the player, which then jumps by itself. */
     private var isWhole = false
+    override val bytes = ByteCount()
+    override fun subject() = subject(StutterFacts.Origin.SUBSCRIPTION)
 
     suspend fun title(id: String): Title? {
         val asked = ReplayId.read(id) ?: return null
@@ -75,7 +78,7 @@ class ReplayPlayback(context: Context, app: TribuneApp) : FilePlayback(context, 
             val (address, from) = playing.opened(offset, System.currentTimeMillis()) ?: run { error = ServerError.NotFound(); isWaiting = false; return@launch }
             isWhole = asHls || address.substringBefore('?').endsWith(".m3u8", true)
             app.line.take(this@ReplayPlayback)
-            val files = OkHttpDataSource.Factory { app.http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).setDefaultRequestProperties(playing.channel.headers)
+            val files = OkHttpDataSource.Factory { app.http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).setDefaultRequestProperties(playing.channel.headers).setTransferListener(bytes)
             val source = if (isWhole) files else DataSource.Factory { OneReading(files.createDataSource()) }
             val item = MediaItem.Builder().setUri(address).setMediaMetadata(MediaMetadata.Builder().setTitle(playing.title).setArtist(playing.channel.title).build())
             if (isWhole) item.setMimeType(MimeTypes.APPLICATION_M3U8)
@@ -90,7 +93,7 @@ class ReplayPlayback(context: Context, app: TribuneApp) : FilePlayback(context, 
         // What is still on can be seen up to a minute ago.
         val target = ms.coerceIn(0, (minOf(playing.stop, now) - playing.start - 60_000).coerceAtLeast(0))
         if (isWhole && target >= startsAt && player.duration != C.TIME_UNSET && target - startsAt < player.duration) { player.seekTo(target - startsAt); positionMs = target; return }
-        drops = 0
+        drops = 0; stalls.expect()
         // Several presses in a row are one jump.
         start(playing.reopening(target, positionMs, now) ?: return, wait = 600)
     }
@@ -143,6 +146,7 @@ class ReplayPlayback(context: Context, app: TribuneApp) : FilePlayback(context, 
 
     /** Gives the subscription's stream back, and opens again where it was. */
     override fun leave() {
+        stalls.expect()
         opening?.cancel()
         player.stop()
         app.line.release(this)

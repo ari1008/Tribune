@@ -5,6 +5,7 @@ package com.ari1008.tribune.player
 
 import com.ari1008.tribune.live.SheetFrame
 import com.ari1008.tribune.live.SheetLine
+import com.ari1008.tribune.stutter.StutterSheet
 import com.ari1008.tribune.ui.facts
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.foundation.horizontalScroll
@@ -204,7 +205,7 @@ fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: (
             // A panel converts nothing, and few of its files are what a Chromecast reads.
             Controls(playback, app.sleep, playButton, onClose, onTracks = { choosing = true }, small.open, onCast = { picking = true }.takeIf { !tv && playback !is PanelPlayback && playback !is RecordingPlayback && playback !is ReplayPlayback && !page.id.startsWith(PanelId.SOURCE) }) { sheet = it }
         }
-        if (!small.isOpen) sheet?.let { PlayerSheets(playback, app.sleep, it) { sheet = null } }
+        if (!small.isOpen) sheet?.let { open -> if (open == PlayerSheet.STUTTER) StutterSheet(app, playback::subject) { sheet = null } else PlayerSheets(playback, app.sleep, open, { sheet = PlayerSheet.STUTTER }) { sheet = null } }
         if (playback.skip != null && !controls && !small.isOpen) SkipButton(playback, Modifier.align(Alignment.BottomEnd).safeDrawingPadding().padding(32.dp))
         if (choosing && !small.isOpen) TrackPanel(app, playback) { choosing = false }
         if (picking && !small.isOpen) DevicePicker(app, onClose = { picking = false }) { device ->
@@ -246,7 +247,7 @@ private fun Controls(playback: TitlePlayback, sleep: SleepTimer, playButton: Foc
                 }
                 Row(Modifier.align(Alignment.TopEnd), Arrangement.spacedBy(10.dp)) {
                     if (onCast != null) RoundButton(Icons.cast, stringResource(R.string.cast_pick), onCast, tint = glass)
-                    if (title?.overview != null) RoundButton(Icons.info, stringResource(R.string.details), { onSheet(PlayerSheet.DETAILS) }, tint = glass)
+                    if (title != null) RoundButton(Icons.info, stringResource(R.string.details), { onSheet(PlayerSheet.DETAILS) }, tint = glass)
                 }
                 Row(Modifier.align(Alignment.Center), Arrangement.spacedBy(36.dp), Alignment.CenterVertically) {
                     RoundButton(Icons.back10, stringResource(R.string.seek_back), { playback.seekTo(playback.positionMs - STEP_MS) }, size = 56.dp, tint = glass)
@@ -275,7 +276,7 @@ private fun Controls(playback: TitlePlayback, sleep: SleepTimer, playButton: Foc
                     ActionButton(if (playback.speed == 1f) stringResource(R.string.speed) else speedName(playback.speed), { onSheet(PlayerSheet.SPEED) }, icon = Icons.speed)
                     if (playback.qualities.isNotEmpty() || playback.limitKbps != null) ActionButton(playback.limitKbps?.let { qualityOf(it) } ?: stringResource(R.string.live_quality), { onSheet(PlayerSheet.QUALITY) }, icon = Icons.quality)
                     ActionButton(stringResource(R.string.audio_subtitles), onTracks, icon = Icons.subtitles)
-                    if (m.isTv && title?.overview != null) ActionButton(stringResource(R.string.details), { onSheet(PlayerSheet.DETAILS) }, icon = Icons.info)
+                    if (m.isTv && title != null) ActionButton(stringResource(R.string.details), { onSheet(PlayerSheet.DETAILS) }, icon = Icons.info)
                     if (playback.next != null) ActionButton(stringResource(R.string.next_episode), playback::playNext, icon = Icons.next)
                     ActionButton(sleep.summary(SleepTimer.Playing.of(title)) ?: stringResource(R.string.sleep_timer), { onSheet(PlayerSheet.SLEEP) }, icon = sleep.icon)
                 }
@@ -284,7 +285,7 @@ private fun Controls(playback: TitlePlayback, sleep: SleepTimer, playButton: Foc
     }
 }
 
-internal enum class PlayerSheet { SPEED, QUALITY, DETAILS, SLEEP }
+internal enum class PlayerSheet { SPEED, QUALITY, DETAILS, SLEEP, STUTTER }
 private val SPEEDS = listOf(0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f)
 
 @Composable
@@ -292,7 +293,7 @@ private fun speedName(speed: Float): String = String.format(LocalConfiguration.c
 internal fun qualityOf(kbps: Int): String = if (kbps < 1000) "$kbps kb/s" else "${kbps / 1000} Mb/s"
 
 @Composable
-private fun PlayerSheets(playback: TitlePlayback, sleep: SleepTimer, open: PlayerSheet, onClose: () -> Unit) = when (open) {
+private fun PlayerSheets(playback: TitlePlayback, sleep: SleepTimer, open: PlayerSheet, onStutter: () -> Unit, onClose: () -> Unit) = when (open) {
     PlayerSheet.SPEED -> SheetFrame(stringResource(R.string.speed), null, onClose) { first ->
         for (one in SPEEDS) SheetLine(if (one == 1f) stringResource(R.string.speed_normal) else speedName(one), null, if (one == playback.speed) Modifier.focusRequester(first) else Modifier, one == playback.speed) { onClose(); playback.play(one) }
     }
@@ -301,9 +302,12 @@ private fun PlayerSheets(playback: TitlePlayback, sleep: SleepTimer, open: Playe
     }
     PlayerSheet.SLEEP -> SleepSheet(sleep, SleepTimer.Playing.of(playback.title), onClose)
     PlayerSheet.DETAILS -> SheetFrame(playback.title?.headline.orEmpty(), playback.title?.let { t -> listOfNotNull(if (t.kind == Kind.EPISODE) episodeCode(t) else null, facts(t).ifEmpty { null }).joinToString(" · ") }, onClose) { first ->
-        Text(playback.title?.overview.orEmpty(), Modifier.padding(horizontal = 8.dp, vertical = 8.dp), style = Type.detail)
-        SheetLine(stringResource(R.string.close), Icons.close, Modifier.focusRequester(first), onClick = onClose)
+        SheetLine(stringResource(R.string.stutter), Icons.info, Modifier.focusRequester(first), onClick = onStutter)
+        playback.title?.overview?.let { Text(it, Modifier.padding(horizontal = 8.dp, vertical = 8.dp), style = Type.detail) }
+        SheetLine(stringResource(R.string.close), Icons.close, onClick = onClose)
     }
+    // Shown by the page, which knows the servers.
+    PlayerSheet.STUTTER -> Unit
 }
 
 /** Where the film is, dragged with a finger or moved with the remote's left and right. */

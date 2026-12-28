@@ -36,6 +36,7 @@ class PlexServer(
     override val downloads = PlexDownloads(this)
     override val music by lazy { PlexMusic(this) }
     override val photos by lazy { PlexPhotos(this) }
+    override val tested by lazy { PlexTested(this, http) }
     override val remembered = LruCache<String, Any>(60)
     private val _changes = MutableStateFlow(0)
     override val changes: StateFlow<Int> = _changes.asStateFlow()

@@ -27,6 +27,7 @@ import com.ari1008.tribune.films.WatchRules
 import com.ari1008.tribune.live.LiveError
 import com.ari1008.tribune.recording.lineFull
 import com.ari1008.tribune.live.LiveTv
+import com.ari1008.tribune.stutter.StutterFacts
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -67,14 +68,15 @@ private object OnceWaited : DefaultLoadErrorHandlingPolicy() {
 
 /** Plays a film or an episode of the subscription: the file as it is, since a panel converts nothing. Where it was left stays on this device. */
 @OptIn(UnstableApi::class)
-class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFilms) : FilePlayback(
+class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFilms, override val bytes: ByteCount = ByteCount()) : FilePlayback(
     context, app,
-    OkHttpDataSource.Factory { app.http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).let { files -> DefaultMediaSourceFactory(DataSource.Factory { PatientSource(files.createDataSource()) }).setLoadErrorHandlingPolicy(OnceWaited) },
+    OkHttpDataSource.Factory { app.http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).setTransferListener(bytes).let { files -> DefaultMediaSourceFactory(DataSource.Factory { PatientSource(files.createDataSource()) }).setLoadErrorHandlingPolicy(OnceWaited) },
 ) {
     private var loading: Job? = null
     private var lastKept = 0L
     /** Nothing was seen yet: a title that never opened must not lose where it was left. */
     private var hasPlayed = false
+    override fun subject() = subject(StutterFacts.Origin.SUBSCRIPTION)
 
     override fun open(title: Title, versionId: String?, atMs: Long?) {
         close()
@@ -162,6 +164,7 @@ class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFi
 
     /** Gives the subscription's stream back: the same one may be wanted on another device. */
     override fun leave() {
+        stalls.expect()
         player.pause()
         player.stop()
         app.line.release(this)

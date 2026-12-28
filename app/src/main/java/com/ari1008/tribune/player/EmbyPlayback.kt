@@ -38,6 +38,8 @@ import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.SkipRange
 import com.ari1008.tribune.data.TICKS_PER_MS
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.stutter.StutterFacts
+import com.ari1008.tribune.stutter.StutterSubject
 import com.ari1008.tribune.subtitles.MovieHash
 import com.ari1008.tribune.subtitles.of
 import kotlinx.coroutines.CancellationException
@@ -57,8 +59,8 @@ private data class Opening(val url: String, val source: EmbySource, val session:
  * asks the server to convert when it cannot, or when reading it turned out to fail.
  */
 @OptIn(UnstableApi::class)
-class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServer, private val server: MediaServer) :
-    TitlePlayback(context, app, DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory { app.http.newCall(it) }))) {
+class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServer, private val server: MediaServer, override val bytes: ByteCount = ByteCount()) :
+    TitlePlayback(context, app, DefaultMediaSourceFactory(DefaultDataSource.Factory(context, OkHttpDataSource.Factory { app.http.newCall(it) }.setTransferListener(bytes)))) {
     private val profile = deviceProfile(context)
     private var sounds: List<EmbyStream> = emptyList()
     private var texts: List<EmbyStream> = emptyList()
@@ -83,6 +85,12 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
     override fun playNext() {
         val following = next ?: return
         if (all.of(following.id).owner == server.owner) super.playNext() else { close(); handOver = following }
+    }
+
+    override fun subject(): StutterSubject {
+        val ready = opening
+        val rate = ready?.source?.mediaStreams?.firstOrNull { it.type == "Video" }?.realFrameRate
+        return subject(StutterFacts.Origin.SERVER, server.tested, limitKbps ?: ready?.source?.bitrate?.let { (it / 1000).toInt() }, ready?.takeIf { it.converted }?.session?.let { StutterSubject.Conversion(it, rate) })
     }
 
     override val versionId get() = opening?.source?.id ?: sourceId
@@ -161,6 +169,7 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
             .build()
         player.trackSelectionParameters = player.trackSelectionParameters.buildUpon().clearOverrides()
             .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, subtitleIndex == null).build()
+        stalls.expect()
         player.setMediaItem(item, startMs)
         player.playWhenReady = play
         player.prepare()

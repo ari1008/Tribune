@@ -29,6 +29,11 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.session.MediaSession
+import com.ari1008.tribune.player.StallListener
+import com.ari1008.tribune.player.droppedSoFar
+import com.ari1008.tribune.stutter.StallLog
+import com.ari1008.tribune.stutter.StutterFacts
+import com.ari1008.tribune.stutter.StutterSubject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -93,16 +98,21 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     private var findsPictures = false
     private var hasPicture = false
     @Volatile private var received = 0L
+    /** The same, never put back to zero. */
+    @Volatile private var arrived = 0L
+    private val stalls = StallLog()
+    fun subject() = StutterSubject(StutterFacts.Origin.SUBSCRIPTION, isLive = true, pauses = { stalls.pauses }) { StutterSubject.Look(isWaiting, arrived, player.droppedSoFar()) }
     private var again: Job? = null
     private var watch: Job? = null
     private val counter = object : TransferListener {
         override fun onTransferInitializing(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
         override fun onTransferStart(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
-        override fun onBytesTransferred(source: DataSource, spec: DataSpec, isNetwork: Boolean, bytes: Int) { received += bytes }
+        override fun onBytesTransferred(source: DataSource, spec: DataSpec, isNetwork: Boolean, bytes: Int) { received += bytes; arrived += bytes }
         override fun onTransferEnd(source: DataSource, spec: DataSpec, isNetwork: Boolean) = Unit
     }
 
     init {
+        player.addListener(StallListener(player, stalls))
         player.addListener(this)
         val pictures = PictureWatch()
         scope.launch { while (true) { delay(1_000); if (pictures.isFrozen(player.picturesSoFar(), System.currentTimeMillis())) start() else look() } }
@@ -112,7 +122,7 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     fun play(channel: Channel, copy: Channel = channel) {
         if (picked?.id == channel.id && this.channel?.id == copy.id && !failed && player.playbackState != Player.STATE_IDLE) return
         picked = channel
-        failover.reset(); switched = null
+        failover.reset(); switched = null; stalls.begin()
         turn(copy)
     }
 
@@ -123,7 +133,7 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
         start()
     }
 
-    fun retry() { tries = 0; cuts = 0; failover.reset(); health = StreamWatch(); start() }
+    fun retry() { tries = 0; cuts = 0; failover.reset(); health = StreamWatch(); stalls.expect(); start() }
 
     /** Leaves a stream that still runs, but not well enough to watch. */
     private fun look() {

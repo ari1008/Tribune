@@ -21,7 +21,11 @@ import androidx.media3.session.MediaSession
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.SkipRange
+import com.ari1008.tribune.data.TestedServer
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.stutter.StallLog
+import com.ari1008.tribune.stutter.StutterFacts
+import com.ari1008.tribune.stutter.StutterSubject
 import com.ari1008.tribune.subtitles.SubtitleFile
 import com.ari1008.tribune.subtitles.SubtitleQuery
 import com.ari1008.tribune.subtitles.SubtitleSearch
@@ -86,7 +90,17 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     /** Where in the title the player's own zero is: a replay is opened again at each jump. */
     protected var startsAt = 0L
 
+    // Why it stutters
+
+    protected val stalls = StallLog()
+    protected open val bytes: ByteCount? get() = null
+    /** What plays, for the test. */
+    abstract fun subject(): StutterSubject?
+    protected fun subject(origin: StutterFacts.Origin, server: TestedServer? = null, neededKbps: Int? = null, conversion: StutterSubject.Conversion? = null) =
+        StutterSubject(origin, false, server, neededKbps, conversion, { stalls.pauses }) { StutterSubject.Look(isWaiting, bytes?.total, player.droppedSoFar()) }
+
     init {
+        player.addListener(StallListener(player, stalls))
         player.addListener(this)
         scope.launch {
             while (true) {
@@ -155,7 +169,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
 
     protected fun begin(title: Title) {
         scrobbler.stop(positionMs, durationMs)
-        beside.clear(); shift.ms = 0
+        beside.clear(); shift.ms = 0; stalls.begin()
         this.title = title
         val key = owner(title)?.let { "$it|${title.id}" }.also { key = it }
         // Nobody makes subtitles for a recording.

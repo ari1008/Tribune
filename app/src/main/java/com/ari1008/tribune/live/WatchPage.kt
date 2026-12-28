@@ -84,6 +84,7 @@ import com.ari1008.tribune.recording.lineFull
 import com.ari1008.tribune.recording.RecordSheet
 import com.ari1008.tribune.recording.RecordingDot
 import com.ari1008.tribune.recording.rememberLineRisk
+import com.ari1008.tribune.stutter.StutterSheet
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.Form
 import com.ari1008.tribune.ui.Icons
@@ -129,6 +130,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
     var qualities by remember { mutableStateOf(false) }
     var more by remember { mutableStateOf(false) }
     var sleeps by remember { mutableStateOf(false) }
+    var stutters by remember { mutableStateOf(false) }
     val recordings by app.recordings.all.collectAsStateWithLifecycle()
     val own = recordings.firstOrNull { it.isRunning && it.channel.id == channel.id }?.id
     val risk = rememberLineRisk(app, channel.id)
@@ -152,7 +154,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
     LaunchedEffect(picked.id, playback.isPlaying) { if (playback.isPlaying) { delay(5_000); live.watched(picked) } }
     fun step(by: Int) { place = (place + by).mod(channels.size) }
 
-    LaunchedEffect(controls, uses, playback.isPlaying, picking, recording, qualities, more, sleeps) { if (controls && playback.isPlaying && !picking && !qualities && !more && !sleeps && recording == null) { delay(if (handling) 8000 else 4000); controls = false } }
+    LaunchedEffect(controls, uses, playback.isPlaying, picking, recording, qualities, more, sleeps, stutters) { if (controls && playback.isPlaying && !picking && !qualities && !more && !sleeps && !stutters && recording == null) { delay(if (handling) 8000 else 4000); controls = false } }
     BackHandler(tv && controls && playback.isPlaying) { controls = false }
     if (risk != null) { LineQuestion(app, risk, onClose); return }
     playback.full?.let { if (!small.isOpen) { LineFullPage(it, playback::retry, onClose); return } }
@@ -206,6 +208,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
                         RoundButton(if (starred) Icons.star else Icons.starOutline, stringResource(if (starred) R.string.live_in_mine else R.string.live_add_mine), { live.toggleFavorite(channel) }, size = m.button, tint = Palette.raised)
                         if (copies.size > 1 && own == null) RoundButton(Icons.quality, stringResource(R.string.live_quality), { qualities = true }, size = m.button, tint = Palette.raised)
                         if (state.allowsMultiview) RoundButton(Icons.tiles, stringResource(R.string.multiview), { onOpen(Page.Multiview(listOf(picked.id))) }, size = m.button, tint = Palette.raised)
+                        if (tv) RoundButton(Icons.info, stringResource(R.string.stutter), { stutters = true }, size = m.button, tint = Palette.raised)
                         if (tv) RoundButton(app.sleep.icon, stringResource(R.string.sleep_timer), { sleeps = true }, size = m.button, tint = Palette.raised)
                         else RoundButton(Icons.more, stringResource(R.string.player_more), { more = true }, size = m.button, tint = Palette.raised)
                     }
@@ -241,12 +244,14 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
                 SheetLine(copy.copyLabel(), null, if (isHere || i == 0 && copies.none { it.id == channel.id }) Modifier.focusRequester(first) else Modifier, isOn = isHere) { qualities = false; if (!isHere) { playback.stop(); playback.play(picked, copy) } }
             }
         }
+        if (stutters) StutterSheet(app, playback::subject) { stutters = false }
         if (more || sleeps) {
             val at = System.currentTimeMillis()
             val playing = rememberProgrammes(live, channel, state.guide).firstOrNull { it.isOn(at) }?.let { SleepTimer.Playing.Programme(it.stop) } ?: SleepTimer.Playing.Channel
             if (sleeps) SleepSheet(app.sleep, playing) { sleeps = false }
             else SheetFrame(stringResource(R.string.player_more), null, { more = false }) { first ->
-                SheetLine(stringResource(R.string.sleep_timer), app.sleep.icon, Modifier.focusRequester(first), about = app.sleep.summary(playing)) { more = false; sleeps = true }
+                SheetLine(stringResource(R.string.stutter), Icons.info, Modifier.focusRequester(first)) { more = false; stutters = true }
+                SheetLine(stringResource(R.string.sleep_timer), app.sleep.icon, about = app.sleep.summary(playing)) { more = false; sleeps = true }
             }
         }
         recording?.let { (channel, programme) -> RecordSheet(app, channel, programme, onClose = { recording = null }) }

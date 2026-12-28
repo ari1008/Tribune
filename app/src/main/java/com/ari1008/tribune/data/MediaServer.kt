@@ -16,6 +16,8 @@ interface MediaServer : TitleSource, CatalogSource {
     val downloads: ServerDownloads
     val music: MusicSource
     val photos: PhotoSource
+    /** What the "Why is it stuttering?" test may ask of it. */
+    val tested: TestedServer? get() = null
     fun changed()
 
     /** The servers behind it: itself alone, unless it stands for several. */

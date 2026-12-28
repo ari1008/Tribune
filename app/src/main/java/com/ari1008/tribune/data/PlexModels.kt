@@ -35,7 +35,10 @@ object PlexYes : KSerializer<Boolean> {
     @SerialName("DownloadQueueItem") val queued: List<PlexQueued> = emptyList(),
     @SerialName("Hub") val hubs: List<PlexHub> = emptyList(),
     @SerialName("Directory") val folders: List<PlexFolder> = emptyList(),
+    @SerialName("TranscodeSession") val conversions: List<PlexConversion> = emptyList(),
 )
+/** What the server converts now. */
+@Serializable data class PlexConversion(val key: String? = null, val speed: Double? = null, @Serializable(PlexYes::class) val throttled: Boolean = false, @Serializable(PlexYes::class) @SerialName("transcodeHwRequested") val isHardware: Boolean = false)
 @Serializable data class PlexQueue(val id: Long)
 /** A title the server makes smaller for a download. */
 @Serializable data class PlexQueued(val id: Long, val key: String? = null, val status: String = "", @SerialName("TranscodeSession") val work: PlexWork? = null)

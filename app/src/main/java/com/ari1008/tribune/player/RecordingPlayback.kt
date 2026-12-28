@@ -25,6 +25,7 @@ import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.films.WatchRules
 import com.ari1008.tribune.recording.DispatcharrError
+import com.ari1008.tribune.stutter.StutterFacts
 import java.io.File
 import java.io.InterruptedIOException
 import java.io.RandomAccessFile
@@ -48,6 +49,8 @@ class RecordingPlayback(context: Context, app: TribuneApp) : FilePlayback(contex
 )) {
     private val places = context.getSharedPreferences("recorded", Context.MODE_PRIVATE)
     private var lastKept = 0L
+    /** A Dispatcharr's own disk has nothing to measure it by. */
+    override fun subject() = if (RecordedId.hereId(title?.id.orEmpty()) != null) subject(StutterFacts.Origin.DEVICE) else null
 
     /** What its page opens on, or null once the recording is gone. */
     fun title(id: String): Title? {
