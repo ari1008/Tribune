@@ -30,6 +30,11 @@ final class LiveChannelLineCell: UICollectionViewCell {
         }
     }
 
+    /// The line the programme beside the list belongs to, while focus is elsewhere.
+    var isChosen = false {
+        didSet { if isChosen != oldValue { applyFocus(isFocused) } }
+    }
+
     private let ring = ChannelRingView(size: 76)
     private let nameLabel = UILabel()
     private let programLabel = UILabel()
@@ -41,14 +46,16 @@ final class LiveChannelLineCell: UICollectionViewCell {
         contentView.layer.cornerCurve = .continuous
         nameLabel.font = .systemFont(ofSize: 22, weight: .medium)
         programLabel.font = .systemFont(ofSize: 28, weight: .bold)
-        endLabel.font = .monospacedDigitSystemFont(ofSize: 24, weight: .medium)
+        endLabel.font = .monospacedDigitSystemFont(ofSize: 22, weight: .medium)
         endLabel.setContentHuggingPriority(.required, for: .horizontal)
         endLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
 
-        let texts = UIStackView(arrangedSubviews: [nameLabel, programLabel])
+        let top = UIStackView(arrangedSubviews: [nameLabel, endLabel])
+        top.spacing = 16
+        let texts = UIStackView(arrangedSubviews: [top, programLabel])
         texts.axis = .vertical
         texts.spacing = 2
-        let line = UIStackView(arrangedSubviews: [ring, texts, endLabel])
+        let line = UIStackView(arrangedSubviews: [ring, texts])
         line.alignment = .center
         line.spacing = 20
         line.translatesAutoresizingMaskIntoConstraints = false
@@ -69,7 +76,7 @@ final class LiveChannelLineCell: UICollectionViewCell {
         ring.show(station, progress: program?.progress(at: now))
         nameLabel.text = station.listName
         programLabel.text = program?.displayTitle ?? String(localized: "No Guide")
-        endLabel.text = program?.endTime.formatted(date: .omitted, time: .shortened)
+        endLabel.text = program?.untilText
         accessibilityLabel = [station.listName, programLabel.text, program?.untilText].compactMap(\.self).joined(separator: ", ")
     }
 
@@ -81,7 +88,8 @@ final class LiveChannelLineCell: UICollectionViewCell {
 
     private func applyFocus(_ focused: Bool) {
         let isWhite = focused || isOpen
-        contentView.backgroundColor = isWhite ? AppColors.prominent : style == .card ? AppColors.raisedSurface.withAlphaComponent(0.85) : .clear
+        contentView.backgroundColor = isWhite ? AppColors.prominent
+            : style == .card ? AppColors.raisedSurface.withAlphaComponent(0.85) : isChosen ? AppColors.raisedSurface : .clear
         programLabel.textColor = isWhite ? AppColors.onProminent : AppColors.text
         let secondary = isWhite ? AppColors.onProminent.withAlphaComponent(0.65) : AppColors.secondaryText
         nameLabel.textColor = secondary

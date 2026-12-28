@@ -17,6 +17,7 @@ final class LiveChannelListView: UIView {
     private(set) var list = LiveChannelList()
     /// The line focus was on last, to come back to.
     private var last: (station: Station, scope: LiveTVScope)?
+    private var holdsFocus = false
     private let store = LiveTVDataStore.shared
     private let layout = UICollectionViewFlowLayout()
     private let grid: UICollectionView
@@ -70,6 +71,7 @@ final class LiveChannelListView: UIView {
         guard let station = list[indexPath] else { return }
         let now = Date()
         cell.configure(station, program: store.program(on: station, at: now), now: now)
+        cell.isChosen = !holdsFocus && last.map { list.indexPath(of: $0.station, in: $0.scope) == indexPath } == true
     }
 
     // MARK: Focus
@@ -133,6 +135,14 @@ extension LiveChannelListView: UICollectionViewDataSource, UICollectionViewDeleg
 
     func collectionView(_ collectionView: UICollectionView, didUpdateFocusIn context: UICollectionViewFocusUpdateContext,
                         with coordinator: UIFocusAnimationCoordinator) {
+        let heldFocus = holdsFocus
+        holdsFocus = context.nextFocusedIndexPath != nil
+        if holdsFocus != heldFocus {
+            for case let cell as LiveChannelLineCell in collectionView.visibleCells { cell.isChosen = false }
+            if !holdsFocus, let left = context.previouslyFocusedIndexPath {
+                (collectionView.cellForItem(at: left) as? LiveChannelLineCell)?.isChosen = true
+            }
+        }
         guard let indexPath = context.nextFocusedIndexPath, let station = list[indexPath] else { return }
         last = (station, list.sections[indexPath.section].scope)
         onFocus?(station)
