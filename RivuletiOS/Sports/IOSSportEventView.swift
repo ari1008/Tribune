@@ -11,6 +11,7 @@ struct IOSSportEventView: View {
     @ObservedObject private var liveTV = LiveTVDataStore.shared
     @EnvironmentObject private var playback: IOSPlaybackController
     @State private var recordingDraft: IOSRecordingDraft?
+    @State private var openTeam: SportTeam?
 
     init(event: SportEvent) { _page = StateObject(wrappedValue: SportEventPage(event: event)) }
 
@@ -37,6 +38,7 @@ struct IOSSportEventView: View {
         .navigationBarTitleDisplayMode(.inline)
         .toolbar { lockScreenButton }
         .deviceRecordingSheet($recordingDraft)
+        .navigationDestination(item: $openTeam) { IOSSportTeamView(team: $0) }
         .animation(.default, value: hidesScore)
         .task(id: liveTV.isLoadingEPG) { await page.findChannels() }
         .task { await page.follow() }
@@ -89,17 +91,15 @@ struct IOSSportEventView: View {
         .background(IOSClubGradient(event: event), in: .rect(cornerRadius: 24))
     }
 
+    /// Buttons, not links: links sharing a list row all open at once.
     private func side(_ side: SportEvent.Side) -> some View {
-        NavigationLink(value: IOSSportRoute.team(side.team)) {
+        Button { openTeam = side.team } label: {
             VStack(spacing: 8) {
                 IOSTeamLogo(team: side.team, size: 72)
                 Text(side.team.name).font(.subheadline.weight(.semibold)).multilineTextAlignment(.center)
             }
-            .foregroundStyle(.white)
         }
-        // Plain links sharing a list row all open at once.
-        .buttonStyle(.borderless)
-        .navigationLinkIndicatorVisibility(.hidden)
+        .buttonStyle(.plain)
         .disabled(event.competition?.sport == .tennis)
         // Room for the longest words, like "Timberwolves".
         .frame(minWidth: 100, maxWidth: .infinity)
