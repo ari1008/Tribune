@@ -4,7 +4,7 @@
 import UIKit
 
 /// Asking for a title from its own page: reads where it stands, and gives the action row the one button that fits. A catalog
-/// title gets a pill (Request, where the request stands, or the server that has it), a show that lacks seasons a round button.
+/// title gets a pill (Request, where the request stands, or the server that has it), a show that lacks seasons an icon over its word.
 @MainActor
 final class DetailRequestButton {
     private let request = TitleRequest()
@@ -49,7 +49,7 @@ final class DetailRequestButton {
         // The button on screen may hold focus: it changes its words, never its place.
         if let button {
             button.label?.text = face.title
-            if let icon = button.icon { icon.image = UIImage(systemName: face.symbol) } else { button.view.setIcon(face.symbol) }
+            if let icon = button.icon { icon.image = UIImage(systemName: face.symbol) } else { button.view.setAction(word, systemImage: face.symbol) }
             button.view.accessibilityLabel = face.title
             return
         }
@@ -57,15 +57,20 @@ final class DetailRequestButton {
         if item.isMetadataOnly {
             let pill = FocusableActionButton.pill(title: face.title, systemImage: face.symbol)
             view = pill.button
+            // My List is the page's white button already.
+            view.isProminent = false
             button = (view, pill.title, pill.icon)
         } else {
-            view = FocusableActionButton.circle(systemImage: face.symbol)
+            view = FocusableActionButton.action(word, systemImage: face.symbol)
             button = (view, nil, nil)
         }
         view.accessibilityLabel = face.title
         view.onPrimaryAction = { [weak self] in self?.press() }
         show(view)
     }
+
+    /// The one word a show's button has room for; its full name is read aloud, and its menu says the rest.
+    private var word: String { request.status.label == nil ? String(localized: "Seasons") : String(localized: "Requested") }
 
     /// What the button says, nil when there is nothing to ask for.
     private var face: (title: String, symbol: String)? {

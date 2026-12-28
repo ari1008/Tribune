@@ -12,6 +12,8 @@ nonisolated protocol RequestServer: Sendable {
     func search(_ text: String) async throws -> [SeerrTitle]
     /// The title page: a show's seasons are only known here.
     func title(_ id: SeerrTitle.ID) async throws -> SeerrTitle
+    /// The person's own requests, newest first, without their titles: enough to see what has arrived.
+    func requests(by user: Int) async throws -> [SeerrRequest]
     /// The person's own requests with their titles, newest first.
     func requested(by user: Int) async throws -> [RequestedTitle]
     /// Asks for a movie, or for the given seasons of a show.

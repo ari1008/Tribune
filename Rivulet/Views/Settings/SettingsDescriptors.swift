@@ -523,6 +523,10 @@ enum SettingsDescriptorStore {
             icon: "server.rack",
             description: "The server your requests go to."
         ),
+        ReadyRequests.enabledKey: SettingDescriptor(
+            icon: "bell.badge",
+            description: "Shows a message when a movie or show you asked for can be watched. It comes while Rivulet is open."
+        ),
         "seerrURL": SettingDescriptor(
             icon: "globe",
             description: "Your Seerr server's address with its port, like http://192.168.1.100:5055, or the address you open Silo at in a browser."

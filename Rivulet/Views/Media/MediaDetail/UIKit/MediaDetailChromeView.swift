@@ -337,6 +337,7 @@ final class MediaDetailChromeView: UIView {
             actionAndCastRow.isUserInteractionEnabled = true
             isUserInteractionEnabled = true
             offerRequest()
+            offerReport()
         }
     }
 
@@ -363,6 +364,7 @@ final class MediaDetailChromeView: UIView {
             logoAspectConstraint = nil
         }
         requestButton = nil
+        problemButton = nil
         titleLogoImageView.image = nil
         titleFallbackLabel.text = nil
         titleLogoImageView.isHidden = false
@@ -637,6 +639,7 @@ final class MediaDetailChromeView: UIView {
         }
         refreshVersionsButton()
         offerRequest()
+        offerReport()
     }
 
     private func renderDescription(item: MediaItem, detail: MediaItemDetail) {
@@ -756,6 +759,7 @@ final class MediaDetailChromeView: UIView {
     private func rebuildActionButtons(item: MediaItem) {
         actionButtonsStack.arrangedSubviews.forEach { $0.removeFromSuperview() }
         requestButton = nil
+        problemButton = nil
 
         // Metadata-only items have no provider, so Play and Watched would no-op.
         if item.isMetadataOnly {
@@ -846,6 +850,17 @@ final class MediaDetailChromeView: UIView {
             // Beside the pill, or after a show's own buttons. Nothing already there moves out from under the focus.
             let stack = actionButtonsStack
             stack.insertArrangedSubview(button, at: detail.item.isMetadataOnly ? min(1, stack.arrangedSubviews.count) : stack.arrangedSubviews.count)
+        })
+    }
+
+    /// Tells whoever runs Seerr that something is wrong with the copy they look after.
+    private var problemButton: DetailProblemButton?
+
+    private func offerReport() {
+        guard mode == .expandedDetail, problemButton == nil, let detail, detail.item.ref == item?.ref else { return }
+        problemButton = DetailProblemButton(detail, host: { [weak self] in self?.hostViewController }, show: { [weak self] in
+            // Last: nothing moves out from under the focus.
+            self?.actionButtonsStack.addArrangedSubview($0)
         })
     }
 

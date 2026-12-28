@@ -159,7 +159,10 @@ Standing exceptions:
 - IPTV films and series are on iPhone and iPad only so far: tvOS and the Mac app have no page for them (`IPTVLibraries.start()` is never called there). They cannot be cast, and what was watched stays on the device.
 - The page of a joined library and its settings are not on the Mac app yet: it lists each server's libraries. The choices
   sync, so they are there once those pages exist.
-- Requests are not in the Mac app: neither the page, nor the button on a title's page.
+- Requests are not in the Mac app: neither the page, nor the buttons on a title's page (Request, Problem?), nor "Your Movie Is Ready".
+- "Your Movie Is Ready" is a notification on iPhone and iPad, and a message inside the app on Apple TV: tvOS shows no
+  notifications, so nothing comes there while the app is closed.
+- Reporting a problem with a title needs a Seerr: Silo takes no reports.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
 - Holding the picture for 2x, swiping across it to change channel and renaming a channel are iOS only. The new
@@ -445,6 +448,13 @@ sidebar.
   Title pages and the Requests pages both go by `SeerrTitle.Look`: what a server has is not asked for, and one that is off
   may have it, so the page names it (`unanswered`) and offers nothing until it answers. Requests are for whoever
   `RequestLinks.isForWhoIsHere` says: no child, no managed Plex profile.
+- **Requests that have arrived** (`ReadyRequests`): no server sends this to the app, so it looks, for whoever is here and at
+  their own requests only. The first look at an account tells nothing; an arrival is marked told by whoever showed it. iOS
+  looks when the app opens and in its background refresh, first of all (`IOSAlertCenter`), at a moment iOS picks; tvOS while
+  the app is open (`ReadyNoticeView`). Answer `UNUserNotificationCenterDelegate` through its completion forms, on the main
+  thread: the async ones crash UIKit on a tap.
+- **A problem with a title** (`ProblemReport`) is offered only when one of the signed-in servers holds the very copy Seerr
+  looks after (`SeerrMediaInfo.holds`), and the account may report. Seerr could do nothing about another server's copy.
 - **Apple TV users: one Rivulet, a profile each** (`AppleTVUsers`, `HouseholdDefaults`).
   The app runs as each Apple TV user (`runs-as-current-user-with-user-independent-keychain`),
   which splits UserDefaults and the Keychain per user. `HouseholdDefaults` mirrors the

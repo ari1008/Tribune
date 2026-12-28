@@ -176,8 +176,10 @@ nonisolated struct SeerrClient: RequestServer {
 
     // MARK: - Requests
 
+    func requests(by user: Int) async throws -> [SeerrRequest] { try await requests(by: user, take: 100) }
+
     /// Newest first. `user` keeps to one person's: an administrator would otherwise see everyone's.
-    func requests(by user: Int, take: Int = 40) async throws -> [SeerrRequest] {
+    func requests(by user: Int, take: Int) async throws -> [SeerrRequest] {
         let page: SeerrRequestPage = try await get(
             "request", ["take": "\(take)", "skip": "0", "sort": "added", "filter": "all", "requestedBy": "\(user)"])
         return page.results
@@ -185,7 +187,7 @@ nonisolated struct SeerrClient: RequestServer {
 
     /// `requests(by:)` with their titles. One whose title can't be read is left out.
     func requested(by user: Int) async throws -> [RequestedTitle] {
-        let requests = try await requests(by: user)
+        let requests = try await requests(by: user, take: 40)
         let titles = await titles(Set(requests.map(\.titleID)))
         return requests.compactMap { request in titles[request.titleID].map { RequestedTitle(request: request, title: $0) } }
     }
@@ -231,6 +233,21 @@ nonisolated struct SeerrClient: RequestServer {
     func cancel(requestID: Int) async throws {
         let (data, response) = try await raw("DELETE", "request/\(requestID)")
         guard response.statusCode == 204 else { throw await failure(data, response) }
+    }
+
+    /// Tells whoever runs the server that something is wrong with a title it has. `mediaID` is Seerr's own number for it;
+    /// 0 is a whole show, or a whole season.
+    func report(_ problem: TitleProblem, message: String, mediaID: Int, season: Int, episode: Int) async throws {
+        nonisolated struct Body: Encodable {
+            let issueType: Int
+            let message: String
+            let mediaId: Int
+            let problemSeason: Int
+            let problemEpisode: Int
+        }
+        let body = Body(issueType: problem.rawValue, message: message, mediaId: mediaID, problemSeason: season, problemEpisode: episode)
+        let (data, response) = try await raw("POST", "issue", body: try JSONEncoder().encode(body))
+        guard response.statusCode == 201 else { throw await failure(data, response) }
     }
 
     // MARK: - Transport

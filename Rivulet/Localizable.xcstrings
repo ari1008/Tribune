@@ -925,6 +925,16 @@
         }
       }
     },
+    "%@, season %lld" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@, saison %2$lld"
+          }
+        }
+      }
+    },
     "%@, Secure" : {
       "localizations" : {
         "de" : {
@@ -3039,6 +3049,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "播放 %lld 次"
+          }
+        }
+      }
+    },
+    "%lld Requests Are Ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld demandes sont prêtes"
           }
         }
       }
@@ -5967,6 +5987,16 @@
         }
       }
     },
+    "All Seasons" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toutes les saisons"
+          }
+        }
+      }
+    },
     "All Servers" : {
       "localizations" : {
         "fr" : {
@@ -6013,6 +6043,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "所有調諧器都在使用中。請停止其他串流後重試。"
+          }
+        }
+      }
+    },
+    "Already reported, and not fixed yet." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Déjà signalé, pas encore réglé."
           }
         }
       }
@@ -12344,6 +12384,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Impossible d’enregistrer"
+          }
+        }
+      }
+    },
+    "Couldn't Send" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoi impossible"
           }
         }
       }
@@ -32887,6 +32937,84 @@
         }
       }
     },
+    "problem.other" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Something Else"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autre chose"
+          }
+        }
+      }
+    },
+    "problem.picture" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Picture"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Image"
+          }
+        }
+      }
+    },
+    "problem.sound" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Sound"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son"
+          }
+        }
+      }
+    },
+    "problem.subtitles" : {
+      "extractionState" : "extracted_with_value",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Subtitles"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres"
+          }
+        }
+      }
+    },
+    "Problem?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un souci ?"
+          }
+        }
+      }
+    },
     "Processing…" : {
       "localizations" : {
         "de" : {
@@ -36571,6 +36699,26 @@
         }
       }
     },
+    "Report a Problem" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signaler un souci"
+          }
+        }
+      }
+    },
+    "Report Sent" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Signalement envoyé"
+          }
+        }
+      }
+    },
     "Request" : {
       "localizations" : {
         "fr" : {
@@ -36627,6 +36775,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demander la saison %lld"
+          }
+        }
+      }
+    },
+    "Requested" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demandé"
           }
         }
       }
@@ -39161,6 +39319,16 @@
         }
       }
     },
+    "Seasons" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saisons"
+          }
+        }
+      }
+    },
     "See how much Rivulet has cached, and clear it." : {
       "localizations" : {
         "de" : {
@@ -39911,6 +40079,16 @@
         }
       }
     },
+    "Send" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer"
+          }
+        }
+      }
+    },
     "Send Diagnostics" : {
       "localizations" : {
         "de" : {
@@ -39987,6 +40165,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "傳送 Rivulet 設定和近期記錄的快照，並提供一組代碼，供你在回報時引用。不包含片名、伺服器、位址或密碼。"
+          }
+        }
+      }
+    },
+    "Sent to %@ under your name. It is about the copy on %@." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyé à %1$@ à votre nom. Cela concerne la copie de %2$@."
           }
         }
       }
@@ -40883,6 +41071,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在每個資料庫頂端顯示精選內容橫幅。"
+          }
+        }
+      }
+    },
+    "Shows a message when a movie or show you asked for can be watched. It comes while Rivulet is open." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche un message quand un film ou une série que vous avez demandé peut être regardé. Il arrive pendant que Rivulet est ouvert."
           }
         }
       }
@@ -45357,6 +45555,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "圖文電視頁"
+          }
+        }
+      }
+    },
+    "Tell Me When It's Ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Me prévenir quand c’est prêt"
           }
         }
       }
@@ -54211,6 +54419,16 @@
         }
       }
     },
+    "What's Wrong?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qu’est-ce qui ne va pas ?"
+          }
+        }
+      }
+    },
     "When off, closing credits play uninterrupted and the player returns to Home at the end of the episode." : {
       "localizations" : {
         "de" : {
@@ -54501,6 +54719,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "誰在觀看？"
+          }
+        }
+      }
+    },
+    "Whoever runs %@ can see it now." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La personne qui gère %@ peut maintenant le voir."
           }
         }
       }
@@ -55729,6 +55957,16 @@
         }
       }
     },
+    "Your Movie Is Ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre film est prêt"
+          }
+        }
+      }
+    },
     "Your own TMDB key, for Discover and the collections by streaming service." : {
       "localizations" : {
         "fr" : {
@@ -56273,6 +56511,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你的伺服器拒絕了此影片。它可能已被移動，或者你的存取權限已更改。"
+          }
+        }
+      }
+    },
+    "Your Show Is Ready" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre série est prête"
           }
         }
       }

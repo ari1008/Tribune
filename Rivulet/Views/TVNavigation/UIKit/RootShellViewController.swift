@@ -139,6 +139,18 @@ final class RootShellViewController: UIViewController {
             loadingPill.centerXAnchor.constraint(equalTo: view.centerXAnchor),
         ])
 
+        let readyNotice = ReadyNoticeView()
+        readyNotice.isInView = { [weak self] in
+            guard let self else { return false }
+            return view.window != nil && presentedViewController == nil && !profilePanelOpen
+        }
+        readyNotice.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(readyNotice)
+        NSLayoutConstraint.activate([
+            readyNotice.topAnchor.constraint(equalTo: loadingPill.topAnchor),
+            readyNotice.centerXAnchor.constraint(equalTo: view.centerXAnchor),
+        ])
+
         sidebar.onTabSelected = { [weak self] tab in self?.open(tab) }
         sidebar.onCollapseRequested = { [weak self] in
             guard let self else { return }
