@@ -99,7 +99,7 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
 
     /** Each subscription has its own streams. */
     private fun windows(): Map<RecordingPlan, Window> = _plans.value.groupBy { it.who }.flatMap { (who, plans) -> RecordingRules.windows(plans, System.currentTimeMillis(), oneStream(who)).toList() }.toMap()
-    fun windowsBeside(id: String?): Collection<Window> = windows().filterKeys { it.id != id && it.who == app.subscription.value.who }.values
+    fun windowsBeside(id: String?): Collection<Window> = windows().filterKeys { it.id != id && !it.fromArchive && it.who == app.subscription.value.who }.values
 
     /** Starts what is due and sets the alarm for what follows. Asking twice changes nothing. */
     fun arm() {
@@ -121,6 +121,12 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
     // Recording
 
     private fun run(plan: RecordingPlan, window: Window) {
+        if (plan.fromArchive) {
+            val recording = Recording(UUID.randomUUID().toString(), plan.id, plan.channel, plan.title, plan.start, plan.end, RecordingState.COPYING, isReplay = true, who = plan.who)
+            _all.update { it + recording }
+            over(plan, window)
+            return copy(recording)
+        }
         val now = System.currentTimeMillis()
         val recording = Recording(UUID.randomUUID().toString(), plan.id, plan.channel, plan.title, maxOf(now, window.start), window.end, RecordingState.RECORDING, who = plan.who)
         _all.update { it + recording }
@@ -152,7 +158,7 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
     /** A plan added since can take the end of the margin. */
     private fun until(plan: RecordingPlan, recording: Recording): Long {
         if (!oneStream(plan.who)) return recording.until
-        val end = _plans.value.filter { it.id != plan.id && it.who == plan.who }.mapNotNull { other -> other.window(System.currentTimeMillis())?.let { other.core(it).start } }.filter { it >= recording.until - plan.late * MINUTE_MS }.minOrNull()
+        val end = _plans.value.filter { it.id != plan.id && it.who == plan.who && !it.fromArchive }.mapNotNull { other -> other.window(System.currentTimeMillis())?.let { other.core(it).start } }.filter { it >= recording.until - plan.late * MINUTE_MS }.minOrNull()
         return minOf(recording.until, end ?: recording.until)
     }
 

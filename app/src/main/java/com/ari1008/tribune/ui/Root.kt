@@ -42,6 +42,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import com.ari1008.tribune.recording.MatchStartAsk
 import kotlinx.coroutines.delay
 import com.ari1008.tribune.requests.ReadyNotice
 import com.ari1008.tribune.requests.RequestCenter
@@ -303,6 +304,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     }
 
     val page = navigator.top.takeIf { access.allows(it) && !(it is Page.Play && app.downloads.isNotForChild(it.id)) } ?: Page.Home
+    MatchStartAsk(app) { if (navigator.top.let { it is Page.Play || it is Page.Watch || it is Page.Multiview }) navigator.back() }
     // The remote control takes the place of the player.
     val remote = { navigator.back(); navigator.open(Page.Cast) }
     if (page is Page.Play) {

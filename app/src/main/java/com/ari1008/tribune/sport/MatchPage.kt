@@ -51,6 +51,8 @@ import com.ari1008.tribune.live.Channel
 import com.ari1008.tribune.live.Reading
 import com.ari1008.tribune.live.ReplayId
 import com.ari1008.tribune.live.hour
+import com.ari1008.tribune.people.subscriptionHere
+import com.ari1008.tribune.recording.MatchStateLine
 import com.ari1008.tribune.recording.RecordSheet
 import com.ari1008.tribune.recording.rememberNotificationAsk
 import com.ari1008.tribune.ui.ActionButton
@@ -127,6 +129,8 @@ fun MatchPage(app: TribuneApp, first: SportEvent, navigator: Navigator) {
     val event = scene.hidden.shown(loaded)
     val hides = scene.hidden.hides(loaded)
     val ask = rememberNotificationAsk()
+    val recorded by app.teamRecorder.teams.state.collectAsStateWithLifecycle()
+    val who = subscriptionHere(app).who
     Column(Modifier.fillMaxSize().openedPage()) {
         PageHeader(event.competition?.shownName().orEmpty(), navigator::back)
         PageScroll {
@@ -136,6 +140,9 @@ fun MatchPage(app: TribuneApp, first: SportEvent, navigator: Navigator) {
                 if (isFollowed || !m.isTv && loaded.canBeFollowed(scene.now)) item("notice") {
                     // Asking for it shows the score there, hidden here or not.
                     ActionButton(stringResource(if (isFollowed) R.string.score_leave else R.string.score_follow), { if (isFollowed) app.scores.leave(loaded.id) else { ask(); app.scores.follow(loaded) } }, Modifier.padding(horizontal = m.margin).padding(top = 12.dp), Icons.bell)
+                }
+                recorded.states[loaded.id]?.takeIf { _ -> loaded.sides.any { recorded.file.records(it.team, who) } && loaded.state == EventState.SCHEDULED }?.let { state ->
+                    item("recorded") { Heading(R.string.recording); MatchStateLine(app, loaded, state, showsMatch = false, Modifier.padding(horizontal = m.margin).widthIn(max = 720.dp)) }
                 }
                 if (again.isNotEmpty()) {
                     item("again") { Heading(if (event.isLive) R.string.sport_from_start else R.string.sport_again) }

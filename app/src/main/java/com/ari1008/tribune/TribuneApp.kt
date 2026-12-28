@@ -9,6 +9,7 @@ import com.ari1008.tribune.data.MyList
 import com.ari1008.tribune.data.PlexWatchlist
 import com.ari1008.tribune.home.HomeStore
 import com.ari1008.tribune.home.Trending
+import com.ari1008.tribune.recording.TeamRecorder
 import com.ari1008.tribune.requests.SeerrClient
 import com.ari1008.tribune.requests.TitleKey
 import kotlinx.coroutines.async
@@ -131,7 +132,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         PeopleStore(getSharedPreferences("people", Context.MODE_PRIVATE), { LockCode(vault, "code_$it") }, ::personChanged) { who ->
             sport.forget(who); homeStore.forget(who); home.live.forget(who); home.films.forget(who); hub(who).forget(); hubs.remove(who)
             requests(who).signOut(); centers.remove(who); ready.forget(who)
-            recordings.removeAll(who); subscriptions.remove(who)?.discard()
+            background.launch { teamRecorder.teams.forget(who) }; recordings.removeAll(who); subscriptions.remove(who)?.discard()
             accounts.keepOwn(who, emptyList())
         }
     }
@@ -173,6 +174,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
 
     val recordings by lazy { RecordingCenter(this, this, background) }
     val dispatcharr by lazy { ServerRecorder(vault, http, background) }
+    /** The teams whose every match is recorded. */
+    val teamRecorder by lazy { TeamRecorder(this) }
 
     val castDevices by lazy { CastBrowser(this) }
     /** The music, which goes on behind every page and with the screen off. */
@@ -296,6 +299,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         tracking.retryPending()
         downloads.start()
         recordings.start()
+        teamRecorder.start()
         alerts.start()
         widgets.start()
     }

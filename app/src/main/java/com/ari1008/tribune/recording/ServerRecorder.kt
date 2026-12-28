@@ -70,6 +70,9 @@ class ServerRecorder(private val vault: Vault, private val http: OkHttpClient, p
         }
     }
 
+    /** What it holds now, told after anything asked of it before. */
+    suspend fun reread() { reading?.join(); refresh(); reading?.join() }
+
     /** Null when the channel is not one of a subscription, which is all Dispatcharr can recognise. */
     fun canRecord(channel: Channel) = _state.value.link != null && Dispatcharr.streamNumber(channel) != null
 

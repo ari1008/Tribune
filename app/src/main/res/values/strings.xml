@@ -1037,4 +1037,25 @@
     <string name="smart_short">Smart</string>
     <string name="smart_downloads_show">Replaces each watched episode with the next</string>
     <string name="smart_downloads_about">Turned on for a series, from More on its page or next to its downloads. Once you finish a downloaded episode, it is deleted from this device and the next one is downloaded over Wi-Fi. Nothing is deleted on the server.</string>
+    <string name="team_switch">Record every match</string>
+    <string name="team_about">The coming matches your channels show, on this device or your Dispatcharr.</string>
+    <string name="team_one_stream">When a subscription gives one stream at a time, nothing else can play on it while a match records.</string>
+    <string name="team_matches">Matches to record</string>
+    <string name="team_none">No match in the next seven days.</string>
+    <string name="team_looking">Looking for the coming matches…</string>
+    <string name="team_on_server">Will be recorded on %1$s, by Dispatcharr</string>
+    <string name="team_here">Will be recorded on %1$s, by this device</string>
+    <string name="team_from_archive">Will be downloaded from %1$s once it is over</string>
+    <string name="team_unlisted">Not in your guide yet</string>
+    <string name="team_overlaps">At the same time as %1$s: the subscription can’t record both</string>
+    <string name="team_declined">Won’t be recorded</string>
+    <string name="team_record">Record this match</string>
+    <string name="team_instead">Record this one instead</string>
+    <string name="team_decline">Don’t record this match</string>
+    <string name="team_starts">%1$s is about to be recorded</string>
+    <string name="team_starts_here">The subscription gives one stream at a time: recording closes what you are watching. With no answer, the match is recorded.</string>
+    <string name="team_starts_elsewhere">Another device uses the subscription, which gives one stream at a time: recording may cut it. With no answer, the match is recorded.</string>
+    <string name="team_record_match">Record the match</string>
+    <string name="team_keep_watching">Keep watching</string>
+    <string name="team_do_not">Don’t record</string>
 </resources>

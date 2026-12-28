@@ -33,9 +33,15 @@ data class RecordingPlan(
     val done: Long? = null,
     /** Who added the subscription it records from for themselves; null for the home's. */
     val who: String? = null,
+    /** Taken from the channel's archive once the programme is over, rather than live. */
+    val fromArchive: Boolean = false,
 ) {
+    /** What it records, the margin at its end included. */
+    val end get() = start + (minutes + late) * MINUTE_MS
     /** The window open at [now], or the next one. At the same time of the day whatever the season does to the clocks. */
     fun window(now: Long, zone: ZoneId = ZoneId.systemDefault()): Window? {
+        // An archive needs a moment to have the end, and waits for a device that was off.
+        if (fromArchive) return Window(end + 5 * MINUTE_MS, end + ARCHIVE_WAITS_MS).takeIf { it.end > now && done == null }
         val first = Instant.ofEpochMilli(start).atZone(zone)
         val starts = if (weekdays.isEmpty()) sequenceOf(start) else {
             val today = maxOf(Instant.ofEpochMilli(now).atZone(zone).toLocalDate().minusDays(1), first.toLocalDate())
@@ -44,7 +50,9 @@ data class RecordingPlan(
         return starts.map { Window(it - early * MINUTE_MS, it + (minutes + late) * MINUTE_MS) }.firstOrNull { it.end > now && (done == null || it.start > done) }
     }
     /** The programme itself, without its margins. */
-    fun core(window: Window) = Window(window.start + early * MINUTE_MS, window.end - late * MINUTE_MS)
+    fun core(window: Window) = if (fromArchive) Window(start, start + minutes * MINUTE_MS) else Window(window.start + early * MINUTE_MS, window.end - late * MINUTE_MS)
+
+    private companion object { const val ARCHIVE_WAITS_MS = 24 * 3_600_000L }
 }
 
 enum class RecordingState { RECORDING, COPYING, DONE, STOPPED, /** The app was closed, or the device was off. */ CUT, FAILED }
@@ -88,9 +96,10 @@ object RecordingRules {
         val own = plans.mapNotNull { plan -> plan.window(now, zone)?.let { plan to it } }.toMap()
         if (!oneStream) return own
         return own.mapValues { (plan, window) ->
+            if (plan.fromArchive) return@mapValues window
             val core = plan.core(window)
             var (start, end) = window
-            for ((other, theirs) in own) if (other.id != plan.id) {
+            for ((other, theirs) in own) if (other.id != plan.id && !other.fromArchive) {
                 val before = other.core(theirs)
                 if (before.start >= core.end) end = minOf(end, maxOf(core.end, before.start))
                 if (before.end <= core.start) start = maxOf(start, before.end)

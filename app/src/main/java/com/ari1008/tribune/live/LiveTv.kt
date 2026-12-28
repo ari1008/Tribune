@@ -306,9 +306,16 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         scope.launch(Dispatchers.IO) { runCatching { database.clear() } }
     }
 
+    /** The account behind the source: a list given by a panel (`get.php`) has one too. */
+    private fun panel(source: LiveSource): LiveSource? = if (source.isXtream) source else if ("/get.php" in source.address) LiveSource.xtream(source.address, "", "") else null
+    /** How many streams may play at once. A subscription that does not say most often gives one; a free list has no such limit. */
+    val streamLimit: Int get() = _state.value.source?.let { it.connections ?: if (panel(it) != null) 1 else null } ?: Int.MAX_VALUE
+    /** The channel on this screen now. */
+    var watching: String? = null
+
     /** How many streams the subscription plays now, everywhere, as the panel counts them. Null when it does not say, or not at once. */
     suspend fun linesInUse(): LinesInUse? {
-        val source = _state.value.source?.takeIf { it.isXtream } ?: return null
+        val source = _state.value.source?.let(::panel) ?: return null
         return withTimeoutOrNull(3_000) { try { XtreamReply.linesInUse(ask(source.api(null)?.toString()) { it.readBytes().decodeToString() }) } catch (_: LiveError) { null } catch (_: ServerError) { null } }
     }
 
@@ -354,8 +361,9 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
 
     /** The account as the panel sees it today: its end, and the clock its past is named by. A panel that does not say costs nothing. */
     private suspend fun renewed(source: LiveSource): LiveSource {
-        if (!source.isXtream) return source
-        val now = try { XtreamReply.account(source, ask(source.api(null)?.toString()) { it.readBytes().decodeToString() }, System.currentTimeMillis()) } catch (_: LiveError) { return source }
+        val panel = panel(source) ?: return source
+        val told = try { XtreamReply.account(panel, ask(panel.api(null)?.toString()) { it.readBytes().decodeToString() }, System.currentTimeMillis()) } catch (_: LiveError) { return source }
+        val now = if (source.isXtream) told else source.copy(connections = told.connections, expiresAt = told.expiresAt)
         if (now != source) { withContext(Dispatchers.IO) { vault.write(name("live"), EmbyJson.encodeToString(now)) }; _state.update { it.copy(source = now) } }
         return now
     }
@@ -397,9 +405,12 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     /** Every guide in use, first to ask first. The public ones wait for the countries of the channels. */
     private fun arrange(free: List<BackupGuide> = this.free) {
         this.free = free
+        val before = order
         val state = _state.value
         val public = if (state.choices.freeGuides) free.filter { f -> state.backups.none { it.key == f.key } }.map(::slot) else emptyList()
         order = if (state.choices.freeFirst) public + OWN + state.backups.map(::slot) else listOf(OWN) + state.backups.map(::slot) + public
+        // Asked each time a page opens: with nothing new, nobody has to read anything again.
+        if (order == before) return
         recent.evictAll()
         _state.update { it.copy(guide = it.guide + 1) }
     }

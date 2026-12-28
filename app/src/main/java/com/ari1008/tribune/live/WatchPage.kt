@@ -135,6 +135,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
         played = place
         playback.play(picked, channel)
     }
+    DisposableEffect(channel.id) { live.watching = channel.id; onDispose { live.watching = null } }
     DisposableEffect(Unit) { onDispose { playback.release() } }
     var left by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { left = true; playback.stop() }

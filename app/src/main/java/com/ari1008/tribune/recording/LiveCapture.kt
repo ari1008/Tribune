@@ -107,6 +107,14 @@ class LiveCapture(
         }
     }
 
+    /** Whether pictures come from this address, by its first bytes. */
+    suspend fun answers(address: String): Boolean = withContext(Dispatchers.IO) {
+        val url = address.toHttpUrlOrNull() ?: return@withContext false
+        try {
+            open(url) { answer -> ByteArray(1024).let { piece -> answer.body.byteStream().read(piece).let { it > 0 && !looksLikePage(piece, it) } } }
+        } catch (_: CaptureStopped) { false } catch (_: ServerError) { false } catch (_: IOException) { false }
+    }
+
     private suspend fun connect(url: HttpUrl, out: Output, until: () -> Long, whole: Boolean = false) {
         val list = open(url) { answer ->
             val stream = answer.body.byteStream()

@@ -34,8 +34,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.people.subscriptionHere
+import com.ari1008.tribune.recording.rememberNotificationAsk
+import com.ari1008.tribune.recording.teamRecording
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.ChipRow
 import com.ari1008.tribune.ui.Icons
@@ -149,6 +153,10 @@ fun TeamPage(app: TribuneApp, team: SportTeam, navigator: Navigator) {
     var broadcasts by remember { mutableStateOf<Map<String, List<Broadcast>>>(emptyMap()) }
     var ranking by remember { mutableStateOf<Pair<String, Int>?>(null) }
     val leagueName = team.competition?.shownName().orEmpty()
+    val recorded by app.teamRecorder.teams.state.collectAsStateWithLifecycle()
+    val live by app.live.state.collectAsStateWithLifecycle()
+    val who = subscriptionHere(app).who
+    val ask = rememberNotificationAsk()
     LaunchedEffect(team) {
         val competition = team.competition
         if (competition == null) { events = emptyList(); return@LaunchedEffect }
@@ -176,6 +184,8 @@ fun TeamPage(app: TribuneApp, team: SportTeam, navigator: Navigator) {
                         }
                     }
                 }
+                // One recorded and no longer followed can still be switched off.
+                if (live.source != null && (scene.follows.has(team) || recorded.file.records(team, who))) teamRecording(app, team, who, recorded, app.live.streamLimit, ask)
                 val coming = events.orEmpty().filter { it.state == EventState.SCHEDULED || it.isLive }
                 val results = events.orEmpty().filter { it.state == EventState.FINISHED }.asReversed().take(15)
                 if (events == null) reading() else if (events!!.isEmpty()) words("none", R.string.sport_no_team_matches)

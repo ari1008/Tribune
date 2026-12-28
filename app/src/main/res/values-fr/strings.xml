@@ -1040,4 +1040,25 @@
     <string name="smart_short">Intelligent</string>
     <string name="smart_downloads_show">Remplace chaque épisode vu par le suivant</string>
     <string name="smart_downloads_about">S’active série par série, dans Plus sur sa fiche ou à côté de ses téléchargements. Quand tu finis un épisode téléchargé, il est supprimé de cet appareil et le suivant se télécharge en Wi-Fi. Rien n’est supprimé sur le serveur.</string>
+    <string name="team_switch">Enregistrer tous les matchs</string>
+    <string name="team_about">Les prochains matchs montrés par tes chaînes, sur cet appareil ou ton Dispatcharr.</string>
+    <string name="team_one_stream">Quand un abonnement ne donne qu’un flux à la fois, rien d’autre ne peut être lu dessus pendant l’enregistrement d’un match.</string>
+    <string name="team_matches">Matchs à enregistrer</string>
+    <string name="team_none">Aucun match dans les sept prochains jours.</string>
+    <string name="team_looking">Recherche des prochains matchs…</string>
+    <string name="team_on_server">Sera enregistré sur %1$s, par Dispatcharr</string>
+    <string name="team_here">Sera enregistré sur %1$s, par cet appareil</string>
+    <string name="team_from_archive">Sera téléchargé depuis %1$s une fois terminé</string>
+    <string name="team_unlisted">Pas encore dans ton guide</string>
+    <string name="team_overlaps">En même temps que %1$s : l’abonnement ne peut pas enregistrer les deux</string>
+    <string name="team_declined">Ne sera pas enregistré</string>
+    <string name="team_record">Enregistrer ce match</string>
+    <string name="team_instead">Enregistrer plutôt celui-ci</string>
+    <string name="team_decline">Ne pas enregistrer ce match</string>
+    <string name="team_starts">%1$s va être enregistré</string>
+    <string name="team_starts_here">L’abonnement ne donne qu’un flux à la fois : l’enregistrement ferme ce que tu regardes. Sans réponse, le match est enregistré.</string>
+    <string name="team_starts_elsewhere">Un autre appareil utilise l’abonnement, qui ne donne qu’un flux à la fois : l’enregistrement peut le couper. Sans réponse, le match est enregistré.</string>
+    <string name="team_record_match">Enregistrer le match</string>
+    <string name="team_keep_watching">Continuer à regarder</string>
+    <string name="team_do_not">Ne pas enregistrer</string>
 </resources>
