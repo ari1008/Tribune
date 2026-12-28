@@ -72,7 +72,7 @@ private final class StubSubscription: LiveTVProvider, @unchecked Sendable {
     func getCurrentProgram(for channel: UnifiedChannel) async -> UnifiedProgram? { nil }
     func buildStreamURL(for channel: UnifiedChannel) -> URL? { nil }
     func streamLimit() async -> Int? { limit }
-    func streamsInUse() async -> (open: Int, limit: Int)? { inUse.flatMap { open in limit.map { (open, $0) } } }
+    func streamsInUse() async -> StreamsInUse? { inUse.flatMap { open in limit.map { StreamsInUse(open: open, limit: $0) } } }
 }
 
 @MainActor
@@ -89,6 +89,7 @@ final class DispatcharrRecorderTests: XCTestCase {
 
     override func setUp() {
         super.setUp()
+        SubscriptionLine.shared.freedAt = nil
         StubServer.requests = []
         StubServer.error = nil
         StubServer.answer = { _, _ in (404, "") }
