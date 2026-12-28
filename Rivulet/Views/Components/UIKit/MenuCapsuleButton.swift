@@ -49,6 +49,14 @@ final class MenuCapsuleButton: UIButton {
         menu = UIMenu(title: name, children: choices + (more.isEmpty ? [] : [UIMenu(options: .displayInline, children: more)]))
     }
 
+    /// Shows `menu`, with `title` on the button.
+    func show(title: String, menu: UIMenu) {
+        configuration?.title = title
+        accessibilityLabel = menu.title
+        accessibilityValue = title
+        self.menu = menu
+    }
+
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
         if context.nextFocusedView === self { onFocused?() }

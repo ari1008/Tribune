@@ -127,11 +127,11 @@ final class AboutCollectionCell: UICollectionViewCell {
         topicsStack.alignment = .fill
         topicsStack.spacing = 8
 
-        paragraphLabel.font = .systemFont(ofSize: 17, weight: .regular)
+        paragraphLabel.font = .systemFont(ofSize: 24, weight: .regular)
         paragraphLabel.textColor = UIColor.white.withAlphaComponent(0.7)
         paragraphLabel.numberOfLines = 5   // teaser; full text would overflow the card
 
-        fallbackCaption.font = .systemFont(ofSize: 17, weight: .regular)
+        fallbackCaption.font = .systemFont(ofSize: 24, weight: .regular)
         fallbackCaption.textColor = UIColor.white.withAlphaComponent(0.7)
         fallbackCaption.numberOfLines = 2
 

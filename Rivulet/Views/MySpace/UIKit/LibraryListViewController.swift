@@ -3,7 +3,7 @@
 
 import UIKit
 
-/// The libraries as each server lists them, with its playlists: the pages My Space has no part for.
+/// The libraries shown as one, then the others as each server lists them, with its playlists: the pages My Space has no part for.
 final class LibraryListViewController: UIViewController {
     private enum Metrics {
         static let columns = 4
@@ -13,8 +13,21 @@ final class LibraryListViewController: UIViewController {
 
     var onOpen: ((SidebarTab) -> Void)?
 
+    /// One tile.
+    private struct Entry: Hashable {
+        enum Place: Hashable {
+            case page(SidebarTab)
+            case joined(LibraryGroup.ID)
+        }
+
+        let place: Place
+        let title: String
+        let icon: String
+        let detail: String?
+    }
+
     private let grid: UICollectionView
-    private var items: [ShellSidebarItem] = []
+    private var entries: [Entry] = []
 
     init() {
         let layout = UICollectionViewFlowLayout()
@@ -48,9 +61,24 @@ final class LibraryListViewController: UIViewController {
     }
 
     func show(_ sections: [ShellSidebarSection]) {
-        let items = Self.items(from: sections)
-        guard items != self.items else { return }
-        self.items = items
+        let joined = DeviceCatalog.shared.libraryGroups.filter(\.isJoined)
+        let labels = ServerLabels(providers: PersonalHomeRows.providers)
+        let plexID = MediaProviderRegistry.shared.plexProvider?.id
+        let hidden = Set(joined.flatMap(\.libraries).map { library -> SidebarTab in
+            library.providerID == plexID ? .library(key: library.id) : .providerLibrary(providerID: library.providerID, libraryID: library.id)
+        })
+        let entries = joined.map { group in
+            // Once each: two libraries can be on one server.
+            let servers = group.libraries.reduce(into: [String]()) { names, library in
+                if let name = labels.badge(providerID: library.providerID), !names.contains(name) { names.append(name) }
+            }
+            return Entry(place: .joined(group.id), title: group.title, icon: ShellSidebarModel.icon(forLibraryKind: group.kind),
+                         detail: servers.formatted(.list(type: .and)))
+        } + Self.items(from: sections).filter { !hidden.contains($0.tab) }.map {
+            Entry(place: .page($0.tab), title: $0.title, icon: $0.icon, detail: $0.badge)
+        }
+        guard entries != self.entries else { return }
+        self.entries = entries
         if isViewLoaded { grid.reloadData() }
     }
 
@@ -71,17 +99,24 @@ final class LibraryListViewController: UIViewController {
 }
 
 extension LibraryListViewController: UICollectionViewDataSource, UICollectionViewDelegate {
-    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int { items.count }
+    func collectionView(_ collectionView: UICollectionView, numberOfItemsInSection section: Int) -> Int { entries.count }
 
     func collectionView(_ collectionView: UICollectionView, cellForItemAt indexPath: IndexPath) -> UICollectionViewCell {
         let cell = collectionView.dequeueReusableCell(withReuseIdentifier: LibraryCell.reuseID, for: indexPath) as! LibraryCell
-        cell.configure(items[indexPath.item])
+        let entry = entries[indexPath.item]
+        cell.configure(title: entry.title, icon: entry.icon, detail: entry.detail)
         return cell
     }
 
     func collectionView(_ collectionView: UICollectionView, didSelectItemAt indexPath: IndexPath) {
         collectionView.deselectItem(at: indexPath, animated: false)
-        onOpen?(items[indexPath.item].tab)
+        switch entries[indexPath.item].place {
+        case .page(let tab): onOpen?(tab)
+        case .joined(let id):
+            let page = AllTitlesViewController(.joined(id))
+            page.onOpen = { [weak self] in self?.onOpen?($0) }
+            present(page, animated: true)
+        }
     }
 }
 
@@ -121,12 +156,12 @@ private final class LibraryCell: UICollectionViewCell {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) has not been implemented") }
 
-    func configure(_ item: ShellSidebarItem) {
-        icon.image = UIImage(systemName: item.icon)
-        titleLabel.text = item.title
-        serverLabel.text = item.badge
-        serverLabel.isHidden = item.badge == nil
-        accessibilityLabel = [item.title, item.badge].compactMap(\.self).joined(separator: ", ")
+    func configure(title: String, icon symbol: String, detail: String?) {
+        icon.image = UIImage(systemName: symbol)
+        titleLabel.text = title
+        serverLabel.text = detail
+        serverLabel.isHidden = detail == nil
+        accessibilityLabel = [title, detail].compactMap(\.self).joined(separator: ", ")
     }
 
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {

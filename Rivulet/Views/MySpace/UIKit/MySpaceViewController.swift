@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 // Copyright (C) 2026 Bain Gurley
 
+import Combine
 import UIKit
 
 /// Everything the viewer has, one chip for each part, as on iPhone and iPad. Each part is a page of its own under the chips.
@@ -23,6 +24,7 @@ final class MySpaceViewController: UIViewController {
     private var pages: [MySpaceSection: UIViewController] = [:]
     /// Read once by `preferredFocusEnvironments`.
     private var aimsAtChips = true
+    private var observers = Set<AnyCancellable>()
 
     // MARK: Lifecycle
 
@@ -42,6 +44,10 @@ final class MySpaceViewController: UIViewController {
         }
         NotificationCenter.default.addObserver(self, selector: #selector(contentMovedBelowTop(_:)),
                                                name: .contentFocusBelowTopChanged, object: nil)
+        // Which libraries are shown as one: chosen by hand, or a server that stopped or came back.
+        LibraryGroupStore.shared.$choices.map { _ in }.merge(with: ServerDataStore.shared.$isLoading.map { _ in })
+            .dropFirst().debounce(for: .milliseconds(300), scheduler: DispatchQueue.main)
+            .sink { [weak self] in self?.update() }.store(in: &observers)
         update()
     }
 
@@ -100,8 +106,8 @@ final class MySpaceViewController: UIViewController {
 
     private func makePage(_ section: MySpaceSection) -> UIViewController {
         switch section {
-        case .films: return AllTitlesViewController(kind: .movies)
-        case .series: return AllTitlesViewController(kind: .shows)
+        case .films: return AllTitlesViewController(.all(.movies))
+        case .series: return AllTitlesViewController(.all(.shows))
         case .myList: return PlexHomeViewController(mode: .watchlist)
         case .favorites: return PlexHomeViewController(mode: .favorites)
         case .recordings: return LiveRecordingsViewController(isPagePart: true)

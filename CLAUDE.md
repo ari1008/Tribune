@@ -157,8 +157,8 @@ message, and a standing exception is listed below. A gap nobody wrote down is a 
 Standing exceptions:
 - Emby Connect sign-in is not in the Mac app yet: it signs in by address.
 - IPTV films and series are on iPhone and iPad only so far: tvOS and the Mac app have no page for them (`IPTVLibraries.start()` is never called there). They cannot be cast, and what was watched stays on the device.
-- The page of a joined library and its settings are on iPhone and iPad only so far: tvOS and the Mac app list each
-  server's libraries. The choices sync, so they are there once those pages exist.
+- The page of a joined library and its settings are not on the Mac app yet: it lists each server's libraries. The choices
+  sync, so they are there once those pages exist.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
 - Holding the picture for 2x, swiping across it to change channel and renaming a channel are iOS only. The new
@@ -390,15 +390,17 @@ the panel frame, the pill origin and the morph timing still come from the system
 sidebar.
 
 - **`RootShellViewController` is the shell**: one content child per tab, the
-  sidebar as chrome, the left-edge focus catcher and the Menu policy. SwiftUI
+  sidebar as chrome (shown only on the pages that have no top bar), the left-edge focus catcher and the Menu policy. SwiftUI
   stays the tab authority. The shell reports intent through `onTabChange`, and
   `TVSidebarView`'s selection binding pushes the result back. The rows come from
   `ShellSidebarModel.sections`, which is pure and unit-tested.
-- **The top bar holds the main places** (`ShellTopBarView`: Home, Live TV, Sport,
-  Library, Search), on their own pages only (`ShellTopBarModel`, pure and
-  unit-tested). Up from the top of a page lands on it through `topEdgeGuide`;
-  Library opens the sidebar, which still lists everything. Pages start under
-  `ShellPillMetrics.contentClearance`, which clears the bar and the pill.
+- **The top bar holds the main places** (`ShellTopBarView`: Home, Live TV, Sport, Discover, My Space, Search, with the
+  account on its right), named as on iPad (`ShellTopBarModel`, pure and unit-tested). Up from the top of a page lands on
+  it through `topEdgeGuide`. Menu goes one level up: from a page to its chips, to the bar, to Home, then out. No place of the
+  bar opens the sidebar. Pages start under `ShellPillMetrics.contentClearance`, which clears the bar and the pill.
+- **My Space** (`MySpaceViewController`) has one chip for each part (`MySpaceSection`, shared with iOS), each a page of its
+  own under the chips. Films and Series are `AllTitlesViewController`, over the shared `MergedTitlesModel`; `AllTitles` is the
+  one place of the tvOS app that asks for these lists. Libraries lists the joined ones first, then each server's.
 - **The profile row is not a tab.** Selecting `.account` never becomes
   `selectedTab`: with more than one profile it presents `ProfileSwitcherPopup`
   (the profile panel), and while that is up the collapsed pill names the user.
@@ -503,8 +505,7 @@ focusless AND single-transport, or when a needed hand-off is press-only.
   the engine a Right to ask for, and every move into it is refused, so focus
   never lands there. A `UIFocusGuide` there was never asked (measured on
   device). Next is a bare chevron until focused.
-  Left from Play pages back until the first item, where it opens the sidebar;
-  Up and Menu reach the sidebar from any page (#500).
+  Left from Play pages back until the first item, where it does nothing.
 - **A focusless surface that hands some touches to another recognizer passes
   `swipeGate`.** The focusless binding claims its swipes unconditionally
   unless `swipeGate` is given; then each swipe asks it in
@@ -902,8 +903,8 @@ functions over those signals in the same file (`cost`, `chooseSlot`, `choose`,
   (`PauseScreenView`) does not read its artwork: its logo has a fixed place.
 - **Top Shelf logo**: `TopShelfImageCompositor.placement` runs the same `choose`
   over its own candidate rects.
-- **The Home hero does not read its artwork.** It is a card (`HeroCardMetrics`)
-  with a scrim of constant black on every image (`HeroBackdropView`); do not bring back a
+- **The Home hero does not read its artwork.** It fills the top of the
+  screen (`HeroCardMetrics`), with a scrim of constant black on every image (`HeroBackdropView`); do not bring back a
   brightness-driven boost (#342: it read as a dim filter next to Apple's).
 - **Vision needs the CPU pin in the simulator.** The simulator can only build
   Vision's models on the CPU; without `setComputeDevice` under
@@ -1131,6 +1132,8 @@ app only: nothing is copied or changed on a server.
   `model.show(browse.titleList(group.libraries, sort:filter:shield:), catalog: browse.catalog, provider: browse.provider(for:))`.
   `browse.joinedLibraries` are those of two or more, `browse.libraryGroups` adds the single ones, and
   `browse.silentServers(of:missing:)` names the servers that don't answer.
+- **On tvOS** `DeviceCatalog.libraryGroups` gives the groups and `AllTitlesViewController(.joined(id))` shows one; the settings are
+  Servers > Joined Libraries (`JoinedLibrariesSettings`).
 - `MergedFilter` holds a genre's name and turns it into each server's own id. Its three sorts are `MergedTitles.sorts`.
 
 ### Silo
@@ -1243,7 +1246,7 @@ It is written a second after the first change, and when the app leaves the scree
 It is encrypted (`SealedFiles`), because a picture's address can hold a token. `hasRefreshed` and `contentError` still
 speak of the servers alone.
 
-### Films and series as one list (iOS)
+### Films and series as one list (iOS, tvOS)
 
 `MergedTitlesModel` lists every film or every series of all libraries (`BrowseStore.films` and `.series`, kept while the
 app is open). It shows at once what the device has: the top of the list as last seen (`SealedFiles`, one file for each
@@ -1255,6 +1258,21 @@ download lets these requests pass first (`holdDownload`).
 `do { return (id, try await work()) } catch { return (id, ...) }` returns the wrong id in an optimized build (Swift 6.4.4), which
 Debug tests cannot see: write `(id, await Result { try await work() })`. A lint rule refuses it. The neighbouring forms without a
 `do` were checked and are sound. Run the unit tests once with `SWIFT_OPTIMIZATION_LEVEL=-O` before an installation.
+
+### Streaming services on Home
+
+"Streaming Services" is a row of square tiles right under Continue Watching (under the hero with nothing to resume), the same on
+iPhone, iPad and Apple TV: the services the libraries' own titles are on (`SmartCollections.platforms`), so it is absent without
+any. A tile opens those titles, each once for all servers (`SmartCollectionViewController` on tvOS). Logos are read from TMDB's
+provider list when the app runs (`StreamingLogos`), never kept in the repository; without a TMDB key, or in an App Store build
+until the proxy serves `watch_provider_list`, the tile holds the name. TMDB asks that JustWatch be named.
+
+### tvOS pages: black, white and red
+
+Pages are `AppColors.background`, artwork stays sharp and fades into it (`DetailBackdropShadeView`, `LiveBackdropView`): no blur
+of the artwork behind text. White is focus, or the main button of a title page; red is progress and the Live badge only. Focus is
+always size and light too, never color alone. Title pages name their actions (`FocusableActionButton`), and a show's seasons are a menu
+(`MenuCapsuleButton`). The channel page's buttons stay grey until focused, because its focused channel is white already.
 
 ### Folders
 

@@ -50,6 +50,7 @@ enum SettingsPage: Hashable, CaseIterable {
     case plex, plexServerDetail, jellyfin, emby, silo, seerr, tmdb, iptv, libraries, cache
     case jellyfinAddUser, jellyfinRemoveUser, siloAddUser, siloRemoveUser, embyAddUser, embyRemoveUser, embyConnect
     case homeRows
+    case joinedLibraries, joinedLibrary
     case liveTVSourceDetail, liveTVFavorites
     case addLiveTVSource, addXtream, addDispatcharr, addTvheadend, addThreadfin, addPlaylistURL
     case appIconPicker, homeHeroPicker, detailRatingPicker, autoplayCountdownPicker, skipIntervalPicker, skipBackIntervalPicker
@@ -94,6 +95,8 @@ enum SettingsPage: Hashable, CaseIterable {
         case .addPlaylistURL: return String(localized: "Playlist URL")
         case .libraries: return String(localized: "Sidebar")
         case .homeRows: return String(localized: "Home Rows")
+        case .joinedLibraries: return String(localized: "Joined Libraries")
+        case .joinedLibrary: return SettingsContent.openedGroup?.title ?? String(localized: "Joined Libraries")
         case .cache: return String(localized: "Cache & Storage")
         case .appIconPicker: return String(localized: "App Icon")
         case .homeHeroPicker: return String(localized: "Hero")

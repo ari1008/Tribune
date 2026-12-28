@@ -219,6 +219,8 @@ enum SettingsContent {
         case .siloRemoveUser: return siloRemoveUser
         case .libraries:   return libraries
         case .homeRows:    return homeRows
+        case .joinedLibraries: return joinedLibraries
+        case .joinedLibrary:   return joinedLibrary
         case .cache:       return cache
         case .iptv:        return iptv
         case .liveTVSourceDetail: return liveTVSourceDetail
@@ -881,7 +883,7 @@ enum SettingsContent {
                 kind: .navigationAction(.silo,
                                         value: { JellyfinSession.silo.account?.serverName ?? "" },
                                         prepare: { addSourceDraft = AddSourceDraft() }))
-        ] + preferredServerRows + [
+        ] + preferredServerRows + joinedLibrariesRow + [
             SettingsRowItem(
                 id: "seerrServer", title: "Requests",
                 kind: .navigationAction(.seerr,
