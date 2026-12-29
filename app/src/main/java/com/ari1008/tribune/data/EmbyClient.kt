@@ -31,6 +31,8 @@ sealed class ServerError(message: String? = null) : Exception(message) {
     class Unreachable : ServerError()
     class Certificate : ServerError()
     class NotEmby : ServerError()
+    /** Another server answers where the invited one should be. It was sent nothing. */
+    class NotInvited : ServerError()
     class TooOld(val version: String, val kind: ServerKind) : ServerError()
     class WrongPassword : ServerError()
     /** The same from a Silo, whose names can tell a profile too. */

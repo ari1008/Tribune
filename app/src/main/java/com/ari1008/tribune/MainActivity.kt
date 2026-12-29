@@ -17,6 +17,8 @@ import com.ari1008.tribune.sport.SportJson
 import com.ari1008.tribune.ui.Page
 import com.ari1008.tribune.ui.TribuneRoot
 import com.ari1008.tribune.widgets.TribuneLink
+import com.ari1008.tribune.invite.Invitation
+import com.ari1008.tribune.invite.Invited
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -34,6 +36,7 @@ class MainActivity : ComponentActivity() {
     /** A match from its notification, or a title from a widget. */
     private fun asked(intent: Intent) {
         if (intent.action == OPEN_MUSIC) { (application as TribuneApp).asked.value = Page.Playing; return }
+        intent.dataString?.takeIf(Invitation::isOne)?.let { (application as TribuneApp).invited.value = Invited.of(it); return }
         TribuneLink.page(intent)?.let { (application as TribuneApp).asked.value = it; return }
         val event = intent.getStringExtra(EXTRA_MATCH)?.let { runCatching { SportJson.decodeFromString(SportEvent.serializer(), it) }.getOrNull() } ?: return
         (application as TribuneApp).asked.value = Page.Match(event)

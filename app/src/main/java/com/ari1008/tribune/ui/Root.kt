@@ -78,6 +78,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
+import com.ari1008.tribune.invite.InvitePage
+import com.ari1008.tribune.invite.Invited
+import com.ari1008.tribune.invite.InvitedOver
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.alerts.AlertsPage
 import com.ari1008.tribune.cast.CastAway
@@ -206,6 +209,7 @@ sealed interface Page {
     /** The subscription someone adds for themselves. */
     @Serializable data object OwnLive : Page
     @Serializable data object AddServer : Page
+    @Serializable data object Invite : Page
     /** Trakt, Simkl and Letterboxd. */
     @Serializable data object Tracking : Page
     @Serializable data class Detail(val id: String) : Page
@@ -288,6 +292,7 @@ fun TribuneRoot(app: TribuneApp) = TribuneTheme {
                 }
             }
         }
+        InvitedOver(app)
     }
 }
 
@@ -421,7 +426,11 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                     Page.SeerrAccount -> SeerrAccountPage(app, navigator)
                     Page.SendSettings -> SendPage(app, navigator)
                     Page.ReceiveSettings -> FormPage(stringResource(R.string.transfer_receive), navigator) { ReceiveForm(app) }
-                    Page.AddServer -> FormPage(stringResource(R.string.server_add), navigator) { SignInForms(app, takesFocus = true) }
+                    Page.AddServer -> FormPage(stringResource(R.string.server_add), navigator) {
+                        if (!LocalMetrics.current.isTv) ActionButton(stringResource(R.string.invite_scan), { app.invited.value = Invited.Scanning }, icon = Icons.code)
+                        SignInForms(app, takesFocus = true)
+                    }
+                    Page.Invite -> InvitePage(app, navigator)
                     Page.People -> PeoplePage(app, navigator)
                     is Page.PersonSettings -> PersonPage(app, page.id, access, navigator)
                     is Page.OwnUser -> OwnUserPage(app, page.who, page.server, navigator)

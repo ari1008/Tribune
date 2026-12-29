@@ -33,9 +33,11 @@ import kotlinx.coroutines.launch
 
 /** A page of forms: a heading, then lines no wider than reads well. */
 @Composable
-fun FormPage(title: String, navigator: Navigator, content: @Composable () -> Unit) = PageScroll {
+fun FormPage(title: String, navigator: Navigator, content: @Composable () -> Unit) = FormPage(title, navigator::back, content)
+@Composable
+fun FormPage(title: String, onBack: () -> Unit, content: @Composable () -> Unit) = PageScroll {
     Column(Modifier.fillMaxSize().openedPage().imePadding().verticalScroll(rememberScrollState()).padding(vertical = 12.dp), Arrangement.spacedBy(14.dp)) {
-        PageHeader(title, navigator::back)
+        PageHeader(title, onBack)
         Column(Modifier.padding(horizontal = LocalMetrics.current.margin).widthIn(max = 620.dp), Arrangement.spacedBy(10.dp)) { content() }
     }
 }

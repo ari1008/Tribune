@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Asked for when someone scans an invitation, and used for nothing else. -->
+    <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Downloads go on behind another app, and say how far they are. -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -27,6 +29,7 @@
     <!-- One app for phones, tablets and Android TV: neither a touch screen nor a TV is required. -->
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
     <uses-feature android:name="android.software.leanback" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- Home servers are often plain http on the local network, so cleartext has to be allowed. -->
     <application
@@ -50,6 +53,13 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
+            </intent-filter>
+            <!-- An invitation, from another app that read its code. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="rivulet" android:host="invite" />
             </intent-filter>
         </activity>
 

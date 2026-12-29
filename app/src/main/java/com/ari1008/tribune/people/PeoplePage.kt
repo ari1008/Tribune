@@ -68,6 +68,9 @@ fun PeoplePage(app: TribuneApp, navigator: Navigator) {
         if (people.isOpenToChildren) Text(stringResource(R.string.people_open_to_children), color = Palette.progress)
         for (viewer in people.viewers) PersonLine(viewer, role(viewer), Modifier.remembersFocus(viewer.id, first = viewer.isFirst)) { navigator.open(Page.PersonSettings(viewer.id)) }
         ActionButton(stringResource(R.string.people_add), { isAdding = true }, Modifier.remembersFocus("add", first = people.viewers.isEmpty()), Icons.plus)
+        Text(stringResource(R.string.invite), Modifier.padding(top = 16.dp), style = Type.section)
+        Text(stringResource(R.string.invite_about), color = Palette.secondary)
+        ActionButton(stringResource(R.string.invite_open), { navigator.open(Page.Invite) }, Modifier.remembersFocus("invite"), Icons.code)
         if (people.isShared) {
             Text(stringResource(R.string.people_ask), Modifier.padding(top = 16.dp), style = Type.section)
             Text(stringResource(R.string.people_ask_about), color = Palette.secondary)

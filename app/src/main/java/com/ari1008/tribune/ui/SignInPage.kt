@@ -69,6 +69,7 @@ import com.ari1008.tribune.data.PlexError
 import com.ari1008.tribune.data.PlexMember
 import com.ari1008.tribune.data.PlexPin
 import com.ari1008.tribune.data.PlexSignIn
+import com.ari1008.tribune.invite.Invited
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.requests.RequestCenter
 import com.ari1008.tribune.transfer.ReceiveForm
@@ -97,7 +98,12 @@ fun SignInPage(app: TribuneApp) {
         if (tv) {
             Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
             PrivateNetwork(app)
+            Text(stringResource(R.string.invite_on_tv), Modifier.widthIn(max = 420.dp).padding(top = 14.dp), Palette.secondary, textAlign = TextAlign.Center, style = Type.small)
             Spacer(Modifier.height(18.dp))
+        }
+        if (!tv) {
+            ActionButton(stringResource(R.string.invite_scan), { app.invited.value = Invited.Scanning }, Modifier.widthIn(max = 420.dp).fillMaxWidth(), Icons.code)
+            Spacer(Modifier.height(20.dp))
         }
         SignInForms(app)
         if (!tv) {
@@ -188,7 +194,7 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account wit
 
 /** Plex's own way in: a code typed on plex.tv, then who is watching and which server, when there is a choice. */
 @Composable
-internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit) {
+internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit, /** The one server wanted, which is then never asked about. */ only: String? = null, /** Just before its server is looked for. */ prepare: () -> Unit = {}) {
     var pin by remember { mutableStateOf<PlexPin?>(null) }
     var token by remember { mutableStateOf<String?>(null) }
     var members by remember { mutableStateOf<List<PlexMember>>(emptyList()) }
@@ -208,8 +214,10 @@ internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit) {
     }
     suspend fun open(server: PlexDevice) = onAccount(app.plexSignIn.account(server, token!!))
     suspend fun choose() {
+        prepare()
         val found = app.plexSignIn.servers(token!!)
         members = emptyList(); locked = null
+        if (only != null) return open(found.firstOrNull { it.clientIdentifier == only } ?: throw PlexError.NotShared())
         when (found.size) { 0 -> throw PlexError.NoServers(); 1 -> open(found[0]); else -> servers = found }
     }
     fun enter(member: PlexMember) = attempt { token = app.plexSignIn.enter(member, digits, token!!); choose() }

@@ -59,8 +59,9 @@ class EmbySignIn(
     /** Away from home the local address never answers, so nobody waits long for it. */
     private val quick = http.newBuilder().callTimeout(12, TimeUnit.SECONDS).build()
 
-    suspend fun withPassword(address: String, username: String, password: String): Account {
+    suspend fun withPassword(address: String, username: String, password: String, /** The only server that may be given the password. */ only: String? = null): Account {
         val (client, info, kind) = find(address)
+        if (only != null && info.id != only) throw ServerError.NotInvited()
         val auth = try { client.signIn(username.trim(), password) } catch (e: ServerError.WrongPassword) { throw if (kind == ServerKind.SILO) ServerError.WrongSiloPassword() else e }
         return account(client, info, auth, username, kind)
     }

@@ -379,6 +379,8 @@ fun Message(text: String, modifier: Modifier = Modifier, action: String? = null,
 fun explain(error: Throwable): String = when (error) {
     is ServerError.Unreachable -> stringResource(R.string.error_unreachable)
     is ServerError.Certificate -> stringResource(R.string.error_certificate)
+    is ServerError.NotInvited -> stringResource(R.string.error_not_invited)
+    is PlexError.NotShared -> stringResource(R.string.error_plex_not_shared)
     is ServerError.NotEmby -> stringResource(R.string.error_not_emby)
     is ServerError.TooOld -> stringResource(if (error.kind == ServerKind.JELLYFIN) R.string.error_too_old_jellyfin else R.string.error_too_old, error.version)
     is ServerError.NoQuickConnect -> stringResource(R.string.error_no_quick_connect)

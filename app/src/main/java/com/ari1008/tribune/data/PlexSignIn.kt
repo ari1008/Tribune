@@ -24,6 +24,8 @@ import java.util.concurrent.TimeUnit
 sealed class PlexError : Exception() {
     class Unavailable : PlexError()
     class NoServers : PlexError()
+    /** The account does not have the server someone was invited to. */
+    class NotShared : PlexError()
     class ServerUnreachable : PlexError()
     class WrongPin : PlexError()
 }

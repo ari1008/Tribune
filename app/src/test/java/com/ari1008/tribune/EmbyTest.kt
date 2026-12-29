@@ -93,6 +93,12 @@ class EmbyTest {
         assertNull(asked.last().headers["X-Emby-Token"])
     }
 
+    @Test fun `an invitation's password goes to that server alone`() {
+        answers["/Users/AuthenticateByName"] = 200 to """{"AccessToken":"tok","ServerId":"s1","User":{"Id":"u1","Name":"Ana"}}"""
+        refuses<ServerError.NotInvited> { signIn.withPassword(address, "ana", "p", only = "s2") }
+        assertTrue(asked.none { it.method == "POST" })
+        assertEquals("s1", runBlocking { signIn.withPassword(address, "ana", "p", only = "s1") }.serverId)
+    }
     @Test fun `no password is sent to another server, nor to an old one`() {
         answers["/System/Info/Public"] = 200 to """{"Id":"j","Version":"12.1"}"""
         refuses<ServerError.NotEmby> { signIn.withPassword(address, "a", "p") }

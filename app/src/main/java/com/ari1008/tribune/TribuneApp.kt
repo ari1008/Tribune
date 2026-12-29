@@ -98,6 +98,7 @@ import com.ari1008.tribune.subtitles.SubtitleAccounts
 import com.ari1008.tribune.subtitles.SubtitleHttp
 import com.ari1008.tribune.subtitles.SubtitleTastes
 import com.ari1008.tribune.tailnet.Tailnet
+import com.ari1008.tribune.invite.Invited
 import com.ari1008.tribune.tracking.Scrobbler
 import com.ari1008.tribune.tracking.TokenStore
 import com.ari1008.tribune.tracking.Tracked
@@ -297,6 +298,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
 
     /** A page asked for from outside the app, by a notification. */
     val asked = MutableStateFlow<Page?>(null)
+    /** An invitation being scanned or answered, over whatever is on screen. */
+    val invited = MutableStateFlow<Invited?>(null)
 
     private val _server = MutableStateFlow<MediaServer?>(null)
     /** Every server signed in to, as one; null when there is none. */
