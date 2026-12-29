@@ -31,6 +31,13 @@ class InvitationTest {
         assertEquals(example, lea.link)
         assertEquals(Reading.Good(lea), Invitation.read(" $example\n"))
     }
+    /** Made by the app itself on a simulated Apple TV, for someone made up. */
+    @Test fun `a code from an Apple TV reads and writes the same`() {
+        val link = "rivulet://invite?d=eyJzZXJ2ZXJzIjpbeyJpZCI6ImZha2UiLCJraW5kIjoiZW1ieSIsIm5hbWUiOiJEZW1vIiwidXJsIjoiaHR0cDovL2RlbW8ubG9jYWx0ZXN0Lm1lOjgyMzEiLCJ1c2VyIjoiTGVhIn1dLCJ2IjoxfQ"
+        val invitation = (Invitation.read(link) as Reading.Good).invitation
+        assertEquals(Invitation(null, listOf(Invitation.Server(ServerKind.EMBY, "fake", "Demo", "http://demo.localtest.me:8231".toHttpUrl(), "Lea"))), invitation)
+        assertEquals(link, invitation.link)
+    }
     @Test fun `what is not an invitation is told from a newer one`() {
         for (link in listOf("https://example.com", "rivulet://title/1", "rivulet://invite", "rivulet://invite?d=%%", "")) assertEquals(link, Reading.NotOne, Invitation.read(link))
         assertEquals(Reading.NotOne, read("[]"))
