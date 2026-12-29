@@ -84,6 +84,7 @@ import com.ari1008.tribune.cast.CastAway
 import com.ari1008.tribune.cast.CastBar
 import com.ari1008.tribune.cast.CastPage
 import com.ari1008.tribune.catalog.CollectionKind
+import com.ari1008.tribune.catalog.CollectionScope
 import com.ari1008.tribune.catalog.CollectionPage
 import com.ari1008.tribune.catalog.CollectionsPage
 import com.ari1008.tribune.catalog.SagaPage
@@ -178,7 +179,7 @@ sealed interface Page {
     @Serializable data object Cast : Page
     /** The titles sorted by service, mood, award, person… */
     @Serializable data object Collections : Page
-    @Serializable data class Collection(val kind: CollectionKind) : Page
+    @Serializable data class Collection(val kind: CollectionKind, val scope: CollectionScope = CollectionScope.ALL) : Page
     /** A collection the server keeps. */
     @Serializable data class Saga(val id: String, val name: String) : Page
     @Serializable data object Tonight : Page
@@ -409,7 +410,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                     Page.LiveSettings -> LiveSettingsPage(app, navigator)
                     Page.LiveFolders -> LiveFoldersPage(app, navigator)
                     Page.Collections -> CollectionsPage(app, server, navigator)
-                    is Page.Collection -> CollectionPage(app, page.kind, navigator)
+                    is Page.Collection -> CollectionPage(app, page.kind, page.scope, navigator)
                     is Page.Saga -> SagaPage(server, page, navigator)
                     Page.Tonight -> TonightPage(app, server, navigator)
                     Page.Services -> ServicesPage(app, navigator)

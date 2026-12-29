@@ -107,7 +107,8 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
     val seasonId = season
     val loaded = if (seriesId != null && seasonId != null) rememberLoaded(source, "episodes:$seasonId") { source.episodes(seriesId, seasonId) } else null
     val episodes = loaded?.value.orEmpty()
-    LaunchedEffect(title) { app.catalog.replace(title) }
+    val begun = (episodes + listOfNotNull(nextUp)).any { it.played || it.positionMs > 0 } || seasons.any { it.played }
+    LaunchedEffect(title, begun) { app.catalog.replace(title, isStarted = begun) }
     LaunchedEffect(Unit) { app.myList.load() }
     val keys by app.keys.keys.collectAsStateWithLifecycle()
     val seerr by app.requests.account.collectAsStateWithLifecycle()

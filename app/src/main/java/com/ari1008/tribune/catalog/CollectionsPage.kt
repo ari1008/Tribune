@@ -8,7 +8,10 @@ import coil3.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.ari1008.tribune.ui.ChipRow
 import androidx.compose.runtime.setValue
 import com.ari1008.tribune.ui.PageFrame
 import androidx.compose.foundation.background
@@ -70,29 +73,35 @@ import com.ari1008.tribune.ui.openedPage
 
 /** What the titles of the libraries make, kept as they are read. Looks up where they stream too. */
 @Composable
-fun rememberCollections(app: TribuneApp): State<SmartCollections?> {
+fun rememberCollections(app: TribuneApp, scope: CollectionScope = CollectionScope.ALL): State<SmartCollections?> {
     val state by app.catalog.state.collectAsStateWithLifecycle()
     LaunchedEffect(state.titles) { app.catalog.updateStreaming() }
-    return produceState(null, state.titles) { app.catalog.collections()?.let { value = it } }
+    return produceState(null, state.titles, scope) { app.catalog.collections(scope)?.let { value = it } }
 }
 
 @Composable
 fun CollectionsPage(app: TribuneApp, server: MediaServer, navigator: Navigator, embedded: Boolean = false) {
     val state by app.catalog.state.collectAsStateWithLifecycle()
-    val found by rememberCollections(app)
-    val sagas = rememberLoaded(server, "sagas") { server.sagas() }.value.orEmpty()
+    var picked by rememberSaveable { mutableStateOf(CollectionScope.ALL) }
+    val found by rememberCollections(app, picked)
+    val sagas = rememberLoaded(server, "sagas:$picked") { server.sagas(picked.libraries) }.value.orEmpty()
     LaunchedEffect(Unit) { app.catalog.refresh() }
     val shown = found
     PageFrame(stringResource(R.string.collections), navigator, embedded) {
-        when {
+        // A library that leaves can leave nothing to choose.
+        val scopes = shown?.scopes ?: listOf(CollectionScope.ALL)
+        LaunchedEffect(scopes) { if (shown != null && picked !in scopes) picked = CollectionScope.ALL }
+        if (scopes.size > 1) ChipRow(scopes, picked, { stringResource(it.title) }, { "scope-$it" }) { picked = it }
+        key(picked) { when {
             shown != null && (!shown.isEmpty || sagas.isNotEmpty()) -> PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
                 // The remote starts on the first card, whatever the libraries make.
                 var isFirst = true
                 fun first() = (isFirst && !embedded).also { isFirst = false }
                 item("progress") { CatalogProgress(state) }
-                fun shelf(id: String, title: Int, collections: List<SmartCollection>) { if (collections.isNotEmpty()) { val takes = first(); item(id) { CollectionShelf(id, stringResource(title), collections, navigator, takes) } } }
+                fun shelf(id: String, title: Int, collections: List<SmartCollection>) { if (collections.isNotEmpty()) { val takes = first(); item(id) { CollectionShelf(id, stringResource(title), collections, picked, navigator, takes) } } }
                 fun people(id: String, title: Int, people: List<PersonCollection>) { if (people.isNotEmpty()) item(id) { PeopleShelf(id, stringResource(title), people, navigator) } }
-                if (shown.platforms.isNotEmpty()) { val takes = first(); item("platforms") { PlatformShelf(app, shown.platforms, navigator, takes) } }
+                if (shown.platforms.isNotEmpty()) { val takes = first(); item("platforms") { PlatformShelf(app, shown.platforms, navigator, takes, picked) } }
+                shelf("shows", R.string.search_series, shown.shows)
                 shelf("moods", R.string.collections_moods, shown.moods)
                 shelf("awards", R.string.collections_awards, shown.awards)
                 people("directors", R.string.collections_directors, shown.directors)
@@ -107,13 +116,13 @@ fun CollectionsPage(app: TribuneApp, server: MediaServer, navigator: Navigator, 
             state.isReading || shown == null && !state.isUnfinished -> Box(Modifier.fillMaxSize()) { Waiting(); Box(Modifier.align(Alignment.TopStart)) { CatalogProgress(state) } }
             state.isUnfinished -> Message(stringResource(R.string.catalog_failed), action = stringResource(R.string.retry), onAction = { app.catalog.refresh(force = true) })
             else -> Message(stringResource(R.string.collections_none))
-        }
+        } }
     }
 }
 
 /** The streaming services the titles come from, as square tiles, here and on Home. */
 @Composable
-fun PlatformShelf(app: TribuneApp, platforms: List<SmartCollection>, navigator: Navigator, takesFocus: Boolean = false) {
+fun PlatformShelf(app: TribuneApp, platforms: List<SmartCollection>, navigator: Navigator, takesFocus: Boolean = false, scope: CollectionScope = CollectionScope.ALL) {
     val m = LocalMetrics.current
     LaunchedEffect(Unit) { app.platformLogos.load() }
     val logos by app.platformLogos.logos.collectAsStateWithLifecycle()
@@ -123,7 +132,7 @@ fun PlatformShelf(app: TribuneApp, platforms: List<SmartCollection>, navigator: 
         SectionTitle(stringResource(R.string.collections_platforms), aside = credit)
         Shelf(gap = if (m.isTv) 18.dp else 12.dp) {
             items(platforms, key = { it.kind.value }) {
-                PlatformTile(it, logos[StreamingPlatform.valueOf(it.kind.value)], Modifier.remembersFocus("platforms:${it.kind.value}", first = takesFocus && it === platforms[0])) { navigator.open(Page.Collection(it.kind)) }
+                PlatformTile(it, logos[StreamingPlatform.valueOf(it.kind.value)], Modifier.remembersFocus("platforms:${it.kind.value}", first = takesFocus && it === platforms[0])) { navigator.open(Page.Collection(it.kind, scope)) }
             }
         }
     }
@@ -148,10 +157,10 @@ private fun PlatformTile(platform: SmartCollection, logo: Picture?, spot: Modifi
 }
 
 @Composable
-private fun CollectionShelf(id: String, title: String, collections: List<SmartCollection>, navigator: Navigator, takesFocus: Boolean) {
+private fun CollectionShelf(id: String, title: String, collections: List<SmartCollection>, scope: CollectionScope, navigator: Navigator, takesFocus: Boolean) {
     Column(Modifier.padding(top = 22.dp)) {
         SectionTitle(title)
-        Shelf { items(collections, key = { it.kind.value }) { CollectionCard(it, Modifier.remembersFocus("$id:${it.kind.value}", first = takesFocus && it === collections[0])) { navigator.open(Page.Collection(it.kind)) } } }
+        Shelf { items(collections, key = { it.kind.value }) { CollectionCard(it, Modifier.remembersFocus("$id:${it.kind.value}", first = takesFocus && it === collections[0])) { navigator.open(Page.Collection(it.kind, scope)) } } }
     }
 }
 
@@ -203,8 +212,8 @@ private fun CatalogProgress(state: LibraryCatalog.State) {
 }
 
 @Composable
-fun CollectionPage(app: TribuneApp, kind: CollectionKind, navigator: Navigator) {
-    val found by rememberCollections(app)
+fun CollectionPage(app: TribuneApp, kind: CollectionKind, scope: CollectionScope, navigator: Navigator) {
+    val found by rememberCollections(app, scope)
     Column(Modifier.fillMaxSize().openedPage(), Arrangement.spacedBy(12.dp)) {
         PageHeader(kind.name(LocalResources.current), navigator::back)
         val titles: List<Title>? = found?.let { it[kind]?.titles.orEmpty() }
