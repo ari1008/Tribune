@@ -8,6 +8,7 @@ import com.ari1008.tribune.catalog.CountryName
 import com.ari1008.tribune.catalog.Credit
 import com.ari1008.tribune.catalog.CreditJob
 import com.ari1008.tribune.catalog.CreditedPerson
+import com.ari1008.tribune.catalog.ShowFacts
 import kotlinx.serialization.Serializable
 
 /** [SONG] is a downloaded song; [MUSIC] and [PHOTOS] are only ever libraries. */
@@ -144,6 +145,9 @@ class TitleMapper(private val client: EmbyClient) {
             Credit(CreditedPerson(p.id ?: return@mapNotNull null, p.name ?: return@mapNotNull null, picture(p.id, "Primary", p.primaryImageTag)), CreditJob.of(p.type) ?: return@mapNotNull null)
         }),
         item.studios.orEmpty().mapNotNull { it.name?.ifBlank { null } }, item.productionLocations.orEmpty().mapNotNull(CountryName::code).distinct(), Ids.of(item.providerIds),
+        if (item.type != "Series") null else ShowFacts(
+            ShowFacts.isEnded(item.status), ShowFacts.isMiniseries(item.genres.orEmpty()), hasEpisodes = (item.userData?.unplayedItemCount ?: 0) > 0 || (item.recursiveItemCount ?: 0) > 0,
+        ),
     )
 
     fun detail(item: EmbyItem) = TitleDetail(

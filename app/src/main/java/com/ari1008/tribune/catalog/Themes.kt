@@ -66,25 +66,24 @@ enum class StreamingPlatform(val title: String, private val studios: List<String
     private fun startsWithOne(name: String, starts: List<String>): Boolean { val n = name.lowercase(); return starts.any { n == it || n.startsWith("$it ") } }
 }
 
-/** A ceremony whose winning films make a collection. No server lists awards. */
-enum class FilmAward(val title: String) { OSCAR("Oscars"), CESAR("César"), CANNES("Cannes") }
+/** A ceremony whose winning films and series make a collection. No server lists awards. */
+enum class FilmAward(val title: String) { OSCAR("Oscars"), CESAR("César"), CANNES("Cannes"), EMMY("Emmy Awards"), GLOBES("Golden Globes") }
 
-/** The films that won, by their outside numbers, from Wikidata. A ceremony shows up in the version of the app that comes after it. */
-class FilmAwards(private val winners: Map<FilmAward, Winners> = emptyMap()) {
+/** The films and series that won, by their outside numbers, from Wikidata. A ceremony shows up in the version of the app that comes after it. */
+class FilmAwards(private val winners: Winners = Winners()) {
+    /** By ceremony. Films and series apart: one of each can share a TMDB number. */
     @kotlinx.serialization.Serializable
-    class Winners(val imdb: Set<String> = emptySet(), val tmdb: Set<String> = emptySet())
+    class Winners(val films: Map<String, Numbers> = emptyMap(), val shows: Map<String, Numbers> = emptyMap())
+    @kotlinx.serialization.Serializable
+    class Numbers(val imdb: Set<String> = emptySet(), val tmdb: Set<String> = emptySet(), val tvdb: Set<String> = emptySet())
 
-    /** A series and a film can share a TMDB number. */
     fun won(award: FilmAward, entry: CatalogEntry): Boolean {
-        val list = winners[award]?.takeIf { entry.isFilm } ?: return false
-        return entry.ids.imdb in list.imdb || entry.ids.tmdb?.toString() in list.tmdb
+        val list = (if (entry.isFilm) winners.films else winners.shows)[award.name.lowercase()] ?: return false
+        return entry.ids.imdb in list.imdb || entry.ids.tmdb?.toString() in list.tmdb || entry.ids.tvdb?.toString() in list.tvdb
     }
 
     companion object {
-        fun read(json: String): FilmAwards {
-            val byName = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<Map<String, Winners>>(json)
-            return FilmAwards(FilmAward.entries.mapNotNull { award -> byName[award.name.lowercase()]?.let { award to it } }.toMap())
-        }
+        fun read(json: String) = FilmAwards(kotlinx.serialization.json.Json { ignoreUnknownKeys = true }.decodeFromString<Winners>(json))
     }
 }
 

@@ -44,7 +44,7 @@ import com.ari1008.tribune.cast.CastService
 import com.ari1008.tribune.catalog.CatalogFiles
 import com.ari1008.tribune.catalog.FilmAwards
 import com.ari1008.tribune.catalog.LibraryCatalog
-import com.ari1008.tribune.catalog.PlatformSource
+import com.ari1008.tribune.catalog.FactSource
 import com.ari1008.tribune.catalog.StreamingGuide
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.AccountStore
@@ -236,7 +236,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** The server's films and series, on the device: the instant search and the collections. */
     val catalog by lazy {
         val region = resources.configuration.locales[0].country.ifEmpty { "FR" }
-        val guide = StreamingGuide(cacheDir.resolve("streaming-$region.json"), background) { keys.tmdb?.let { tmdb -> PlatformSource { isFilm, id -> tmdb.platforms(isFilm, id, region) } } }
+        val guide = StreamingGuide(cacheDir.resolve("streaming-$region.json"), background) { keys.tmdb?.let { tmdb -> FactSource { isFilm, id -> tmdb.facts(isFilm, id, region) } } }
         val awards by lazy { runCatching { FilmAwards.read(assets.open("film_awards.json").bufferedReader().use { it.readText() }) }.getOrDefault(FilmAwards()) }
         LibraryCatalog(CatalogFiles(cacheDir.resolve("catalog")), guide, { awards }, background)
     }

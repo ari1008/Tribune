@@ -139,12 +139,15 @@ class PlexServer(
         return CatalogPage(box.items.mapNotNull(PlexMapper::entry), box.totalSize ?: box.items.size, box.items.size)
     }
 
+    override suspend fun startedShows(library: Library, recent: Boolean): Set<String>? = if (!recent) null else
+        get("library/sections/${library.id}/all", "type" to type(library), "sort" to "lastViewedAt:desc", START, "X-Plex-Container-Size" to "50").items.filter { (it.viewedLeafCount ?: 0) > 0 }.mapNotNullTo(HashSet()) { it.ratingKey }
+
     /** What is asked of each library in turn, one that fails being left out. */
-    private suspend fun everywhere(ask: suspend (Library) -> List<PlexItem>): List<PlexItem> = coroutineScope {
-        libraries().map { async { runCatching { ask(it) }.getOrDefault(emptyList()) } }.awaitAll().flatten()
+    private suspend fun everywhere(kind: Kind? = null, ask: suspend (Library) -> List<PlexItem>): List<PlexItem> = coroutineScope {
+        libraries().filter { kind == null || it.kind == kind || it.kind == Kind.VIDEO }.map { async { runCatching { ask(it) }.getOrDefault(emptyList()) } }.awaitAll().flatten()
     }
 
-    override suspend fun sagas(): List<Title> = everywhere { get("library/sections/${it.id}/collections", START, "X-Plex-Container-Size" to "300").items }.titles().sortedBy { it.name.lowercase() }
+    override suspend fun sagas(kind: Kind?): List<Title> = everywhere(kind) { get("library/sections/${it.id}/collections", START, "X-Plex-Container-Size" to "300").items }.titles().sortedBy { it.name.lowercase() }
     override suspend fun saga(id: String): List<Title> = get("library/collections/$id/children", GUIDS).items.titles()
 
     private suspend fun likedItems() = everywhere { get("library/sections/${it.id}/all", "type" to type(it), "userRating>>" to "${PlexMapper.LIKED.toInt()}", "sort" to "titleSort", GUIDS, START, "X-Plex-Container-Size" to "200").items }

@@ -11,12 +11,13 @@ import kotlinx.serialization.Serializable
 /** What puts the titles of a collection together. Written in the pages' own state, so that one opens again as it was. */
 @Serializable
 data class CollectionKind(val group: Group, /** The service, genre, region code, first year… */ val value: String) {
-    enum class Group { PLATFORM, MOOD, AWARD, STUDIO, GENRE, COUNTRY, DECADE }
+    enum class Group { PLATFORM, MOOD, AWARD, STUDIO, GENRE, COUNTRY, DECADE, SHOWS }
 
     fun name(resources: Resources): String = when (group) {
         Group.PLATFORM -> StreamingPlatform.valueOf(value).title
         Group.MOOD -> resources.getString(Mood.valueOf(value).title)
         Group.AWARD -> FilmAward.valueOf(value).title
+        Group.SHOWS -> resources.getString(ShowGroup.valueOf(value).title)
         Group.COUNTRY -> CountryName.title(value, resources.configuration.locales[0])
         Group.DECADE -> resources.getString(R.string.collections_decade, value.toInt())
         else -> value
@@ -40,8 +41,14 @@ class SmartCollection(
 /** Everyone who made or played in enough of the titles. */
 class PersonCollection(val person: CreditedPerson, val count: Int)
 
-/** Every collection the libraries make. [streaming] is where titles stream, by `StreamingGuide.key`. */
-class SmartCollections(entries: List<CatalogEntry> = emptyList(), streaming: Map<String, Set<StreamingPlatform>> = emptyMap(), awards: FilmAwards = FilmAwards()) {
+/** Every collection the libraries make. [streaming] is where titles stream and [facts] what TMDB says of series, by `StreamingGuide.key`. */
+class SmartCollections(
+    entries: List<CatalogEntry> = emptyList(), streaming: Map<String, Set<StreamingPlatform>> = emptyMap(), awards: FilmAwards = FilmAwards(),
+    facts: Map<String, ShowFacts> = emptyMap(), scope: CollectionScope = CollectionScope.ALL,
+) {
+    /** What there is to choose from beside [scope][CollectionScope]. */
+    val scopes = CollectionScope.choices(entries)
+    val shows: List<SmartCollection>
     val platforms: List<SmartCollection>
     val moods: List<SmartCollection>
     val awards: List<SmartCollection>
@@ -55,7 +62,7 @@ class SmartCollections(entries: List<CatalogEntry> = emptyList(), streaming: Map
 
     init {
         // A title in two libraries is listed once, from the first.
-        val newest = entries.distinctBy { it.key }.sortedWith(compareByDescending<CatalogEntry> { it.title.year ?: 0 }.thenBy { it.title.name })
+        val newest = entries.filter(scope::includes).distinctBy { it.key }.sortedWith(compareByDescending<CatalogEntry> { it.title.year ?: 0 }.thenBy { it.title.name })
         val titles = newest.map { it.title }
         fun group(group: CollectionKind.Group, minimum: Int = MINIMUM, keys: (CatalogEntry) -> Collection<String>): List<SmartCollection> {
             val found = LinkedHashMap<String, MutableList<Int>>()
@@ -68,6 +75,7 @@ class SmartCollections(entries: List<CatalogEntry> = emptyList(), streaming: Map
         platforms = group(CollectionKind.Group.PLATFORM, 1) { entry ->
             (streaming[StreamingGuide.key(entry)] ?: StreamingPlatform.entries.filter { it.made(entry) }).map { it.name }
         }.inOrder(StreamingPlatform.entries.map { it.name })
+        shows = group(CollectionKind.Group.SHOWS, 1) { entry -> ShowGroup.of(entry, facts[StreamingGuide.key(entry)]).map { it.name } }.inOrder(ShowGroup.entries.map { it.name })
         this.awards = group(CollectionKind.Group.AWARD, 1) { entry -> FilmAward.entries.filter { awards.won(it, entry) }.map { it.name } }.inOrder(FilmAward.entries.map { it.name })
         moods = group(CollectionKind.Group.MOOD) { entry -> val g = Mood.genres(entry.title.genres); Mood.entries.filter { it.suits(g) }.map { it.name } }.inOrder(Mood.entries.map { it.name })
         genres = group(CollectionKind.Group.GENRE) { it.title.genres }.largestFirst()
@@ -82,7 +90,7 @@ class SmartCollections(entries: List<CatalogEntry> = emptyList(), streaming: Map
         pickCovers(titles)
     }
 
-    private val all get() = platforms + moods + awards + studios + genres + countries + decades
+    private val all get() = platforms + shows + moods + awards + studios + genres + countries + decades
     val isEmpty get() = all.isEmpty() && directors.isEmpty() && writers.isEmpty() && actors.isEmpty()
     operator fun get(kind: CollectionKind): SmartCollection? = all.firstOrNull { it.kind == kind }
 

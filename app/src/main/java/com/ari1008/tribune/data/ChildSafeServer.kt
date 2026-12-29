@@ -97,7 +97,7 @@ class ChildSafeServer(private val inner: MediaServer, private val age: Int, /** 
         tooOld.forEach(refusals::add)
         CatalogPage(page.entries.filter { AgeRating.suits(it.title.ageRating, age) }, page.total, page.read, tooOld.flatMapTo(HashSet()) { TitleCopies.keys(it) })
     }
-    override suspend fun sagas() = kept(inner.sagas())
+    override suspend fun sagas(kind: Kind?) = kept(inner.sagas(kind))
     override suspend fun saga(id: String) = kept(inner.saga(id))
     override suspend fun liked() = emptyList<LikedTitle>()
     override suspend fun search(text: String) = kept(inner.search(text))

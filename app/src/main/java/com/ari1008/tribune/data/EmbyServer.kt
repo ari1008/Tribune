@@ -91,13 +91,38 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
     override suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage {
         val result: ItemsResult = client.get(
             userItems, "ParentId" to library.id, "Recursive" to "true", "IncludeItemTypes" to types(library), "SortBy" to "SortName", "SortOrder" to "Ascending",
-            "StartIndex" to "$start", "Limit" to "$limit", "Fields" to "ProductionYear,CommunityRating,OfficialRating,Genres,People,Studios,ProductionLocations,ProviderIds",
+            "StartIndex" to "$start", "Limit" to "$limit", "Fields" to "ProductionYear,CommunityRating,OfficialRating,Genres,People,Studios,ProductionLocations,ProviderIds,Status,RecursiveItemCount",
         )
         return CatalogPage(result.items.map(map::entry), result.totalRecordCount, result.items.size)
     }
-    override suspend fun sagas(): List<Title> = client.get<ItemsResult>(
-        userItems, "Recursive" to "true", "IncludeItemTypes" to "BoxSet", "SortBy" to "SortName", "Limit" to "300", FIELDS,
-    ).items.map(map::title)
+    /** From its episodes. A series' own counts do not tell: the unwatched ones leave out the specials, and the total has them. */
+    override suspend fun startedShows(library: Library, recent: Boolean): Set<String> {
+        val shows = HashSet<String>()
+        for (filter in listOf("IsPlayed", "IsResumable")) {
+            var start = 0
+            while (true) {
+                val page: ItemsResult = client.get(
+                    userItems, "ParentId" to library.id, "Recursive" to "true", "IncludeItemTypes" to "Episode", "Filters" to filter,
+                    "SortBy" to "DatePlayed".takeIf { recent }, "SortOrder" to "Descending".takeIf { recent },
+                    "EnableImages" to "false", "StartIndex" to "$start", "Limit" to "${if (recent) RECENT else EPISODES}",
+                )
+                // Looked at again: a server that ignores the filter answers with everything.
+                page.items.filter { it.userData?.played == true || (it.userData?.playbackPositionTicks ?: 0) > 0 }.mapNotNullTo(shows) { it.seriesId }
+                start += page.items.size
+                if (recent || page.items.isEmpty() || start >= page.totalRecordCount) break
+            }
+        }
+        return shows
+    }
+
+    override suspend fun sagas(kind: Kind?): List<Title> {
+        suspend fun ask(library: String?) = client.get<ItemsResult>(
+            userItems, "ParentId" to library, "Recursive" to "true", "IncludeItemTypes" to "BoxSet", "SortBy" to "SortName", "Limit" to "300", FIELDS,
+        ).items
+        // In a library, those with a title of it.
+        val found = if (kind == null) ask(null) else coroutineScope { libraries().filter { it.kind == kind || it.kind == Kind.VIDEO }.map { async { ask(it.id) } }.awaitAll().flatten() }
+        return found.distinctBy { it.id }.map(map::title).let { all -> if (kind == null) all else all.sortedBy { it.stamps.sorted ?: it.name.lowercase() } }
+    }
     override suspend fun saga(id: String): List<Title> =
         client.get<ItemsResult>(userItems, "ParentId" to id, "SortBy" to "PremiereDate,SortName", FIELDS).items.map(map::title)
 
@@ -228,6 +253,8 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
     }
 
     private companion object {
+        const val EPISODES = 1000
+        const val RECENT = 100
         val FIELDS = "Fields" to "ProductionYear,PremiereDate,ChildCount,CommunityRating,OfficialRating,Overview,Genres,ProviderIds,SortName,DateCreated,DateLastMediaAdded"
     }
 }

@@ -1,5 +1,8 @@
 package com.ari1008.tribune
 
+import com.ari1008.tribune.catalog.ShowFacts
+import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.Library
 import com.ari1008.tribune.data.playable
 import com.ari1008.tribune.data.ConnectError
 import com.ari1008.tribune.data.Device
@@ -162,6 +165,29 @@ class EmbyTest {
         assertEquals(listOf("a"), runBlocking { server().episodes("3") }.map { it.id })
         answers["/Shows/3/Episodes"] = 200 to """{"Items":[{"Id":"b","Name":"2","Type":"Episode","LocationType":"Virtual"}]}"""
         assertEquals(listOf("b"), runBlocking { server().episodes("3") }.map { it.id })
+    }
+
+    @Test fun `a series says whether it is over, and its episodes whether it was begun`() {
+        val shows = Library("2", "Séries", Kind.SERIES)
+        answers["/Users/u1/Items"] = 200 to """{"Items":[{"Id":"3","Name":"Show","Type":"Series","Status":"Ended","Genres":["Mini-Series"],"UserData":{"UnplayedItemCount":4}},
+            {"Id":"4","Name":"Soon","Type":"Series","Status":"Unreleased"},{"Id":"5","Name":"Film","Type":"Movie","Status":"Released"}],"TotalRecordCount":3}"""
+        val page = runBlocking { server().entries(shows, 0, 10) }
+        assertEquals(listOf(ShowFacts(isEnded = true, isMiniseries = true, hasEpisodes = true), ShowFacts(), null), page.entries.map { it.show })
+        assertTrue("Status" in asked.last().url.queryParameter("Fields")!!.split(","))
+        // One that ignores what it is asked to leave out.
+        answers["/Users/u1/Items"] = 200 to """{"Items":[{"Id":"a","SeriesId":"3","Type":"Episode","UserData":{"Played":true}},{"Id":"b","SeriesId":"4","Type":"Episode","UserData":{"PlaybackPositionTicks":5}},
+            {"Id":"c","SeriesId":"6","Type":"Episode","UserData":{"Played":false}}],"TotalRecordCount":3}"""
+        assertEquals(setOf("3", "4"), runBlocking { server().startedShows(shows, recent = false) })
+        assertEquals(listOf("IsPlayed", "IsResumable"), asked.takeLast(2).map { it.url.queryParameter("Filters") })
+        runBlocking { server().startedShows(shows, recent = true) }
+        assertEquals(listOf("DatePlayed" to "100", "DatePlayed" to "100"), asked.takeLast(2).map { it.url.queryParameter("SortBy") to it.url.queryParameter("Limit") })
+    }
+
+    @Test fun `the collections of the films are asked of their libraries alone`() {
+        answers["/Users/u1/Views"] = 200 to """{"Items":[{"Id":"1","Name":"Films","CollectionType":"movies"},{"Id":"2","Name":"Séries","CollectionType":"tvshows"}]}"""
+        answers["/Users/u1/Items"] = 200 to """{"Items":[{"Id":"9","Name":"Saga","Type":"BoxSet"}],"TotalRecordCount":1}"""
+        fun libraries(kind: Kind?): List<String?> { asked.clear(); assertEquals(1, runBlocking { server().sagas(kind) }.size); return asked.filter { it.url.encodedPath.endsWith("Items") }.map { it.url.queryParameter("ParentId") } }
+        assertEquals(listOf(null), libraries(null)); assertEquals(listOf("1"), libraries(Kind.MOVIE)); assertEquals(listOf("2"), libraries(Kind.SERIES))
     }
 
     @Test fun `playing a series starts the episode to go on with`() {

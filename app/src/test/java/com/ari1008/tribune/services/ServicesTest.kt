@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.services
 
+import com.ari1008.tribune.catalog.ShowFacts
 import com.ari1008.tribune.catalog.StreamingPlatform
 import com.ari1008.tribune.data.Ids
 import java.util.Locale
@@ -57,12 +58,16 @@ class ServicesTest {
     }
     @Test fun `where a title streams, in one country`() = runBlocking {
         answer("""{"results":{"FR":{"flatrate":[{"provider_name":"Netflix Standard with Ads"}],"ads":[{"provider_name":"Canal+"}],"buy":[{"provider_name":"Apple TV"}]},"US":{"flatrate":[{"provider_name":"Hulu"}]}}}""")
-        assertEquals(setOf(StreamingPlatform.NETFLIX, StreamingPlatform.CANAL), TmdbClient("short", http, api).platforms(true, 7, "FR"))
+        assertEquals(setOf(StreamingPlatform.NETFLIX, StreamingPlatform.CANAL), TmdbClient("short", http, api).facts(true, 7, "FR").platforms)
         assertEquals("/movie/7/watch/providers?api_key=short", server.takeRequest().target)
         answer("", 404)
-        assertTrue(TmdbClient("t".repeat(60), http, api).platforms(false, 7, "FR").isEmpty())
+        assertEquals(ShowFacts(), TmdbClient("t".repeat(60), http, api).facts(false, 7, "FR").show)
         val asked = server.takeRequest()
-        assertEquals("/tv/7/watch/providers", asked.target)
+        assertEquals("/tv/7?append_to_response=watch%2Fproviders", asked.target)
         assertEquals("Bearer " + "t".repeat(60), asked.headers["Authorization"])
+        answer("""{"id":7,"status":"Ended","type":"Miniseries","watch/providers":{"results":{"FR":{"flatrate":[{"provider_name":"Netflix"}]}}}}""")
+        val show = TmdbClient("short", http, api).facts(false, 7, "FR")
+        assertEquals(setOf(StreamingPlatform.NETFLIX), show.platforms)
+        assertEquals(ShowFacts(isEnded = true, isMiniseries = true), show.show)
     }
 }

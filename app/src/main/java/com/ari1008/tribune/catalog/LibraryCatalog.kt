@@ -61,7 +61,7 @@ class LibraryCatalog(
     private var shown: Shown? = null
     private var checkedAt = 0L
     private var reading: Job? = null
-    private var collections: Pair<Int, Deferred<SmartCollections>>? = null
+    private var collections: Pair<Int, HashMap<CollectionScope, Deferred<SmartCollections>>>? = null
 
     /** The server to read from now on; null once signed out. */
     fun follow(next: CatalogSource?) {
@@ -92,16 +92,17 @@ class LibraryCatalog(
     }
 
     /** Null until something was read. */
-    suspend fun collections(): SmartCollections? {
+    suspend fun collections(about: CollectionScope = CollectionScope.ALL): SmartCollections? {
         val entries = shown?.entries ?: return null
         val revision = state.value.titles
-        collections?.let { (at, answer) -> if (at == revision) return answer.await() }
-        val answer = scope.async {
-            val streaming = guide?.platforms().orEmpty()
-            withContext(Dispatchers.Default) { SmartCollections(entries, streaming, awards()) }
-        }
-        collections = revision to answer
-        return answer.await()
+        val answers = collections?.takeIf { it.first == revision }?.second ?: HashMap<CollectionScope, Deferred<SmartCollections>>().also { collections = revision to it }
+        return answers.getOrPut(about) {
+            scope.async {
+                val streaming = guide?.platforms().orEmpty()
+                val facts = guide?.shows().orEmpty()
+                withContext(Dispatchers.Default) { SmartCollections(entries, streaming, awards(), facts, about) }
+            }
+        }.await()
     }
     val entries: List<CatalogEntry> get() = shown?.entries.orEmpty()
     /** The films and series someone is credited on, by their name: each server has its own number for them. */
@@ -117,12 +118,17 @@ class LibraryCatalog(
     private fun changed() = _state.update { it.copy(titles = it.titles + 1) }
 
     /** Takes the watched and favorite marks of a title just read from the server. The file is left as it is until the next reading. */
-    fun replace(title: Title) {
+    fun replace(title: Title, /** An episode of the series was watched, wholly or in part. */ isStarted: Boolean = false) {
         val now = shown ?: return
+        if (title.kind == Kind.EPISODE) {
+            if (title.played || title.positionMs > 0) title.seriesId?.let { id -> now.entries.firstOrNull { it.title.id == id } }?.let { replace(it.title, isStarted = true) }
+            return
+        }
         val place = now.entries.indexOfFirst { it.title.id == title.id }.takeIf { it >= 0 } ?: now.entries.indexOfFirst { TitleCopies.isSame(it.title, title) }
         val old = now.entries.getOrNull(place) ?: return
-        if (old.title.played == title.played && old.title.favorite == title.favorite && old.title.positionMs == title.positionMs) return
-        now.entries = now.entries.toMutableList().also { it[place] = old.copy(title = old.title.copy(played = title.played, favorite = title.favorite, positionMs = title.positionMs)) }
+        val show = if (isStarted) old.show?.copy(isStarted = true) else old.show
+        if (old.title.played == title.played && old.title.favorite == title.favorite && old.title.positionMs == title.positionMs && old.show == show) return
+        now.entries = now.entries.toMutableList().also { it[place] = old.copy(title = old.title.copy(played = title.played, favorite = title.favorite, positionMs = title.positionMs), show = show) }
         _state.update { it.copy(titles = it.titles + 1, search = it.search + 1) }
     }
 
@@ -148,7 +154,7 @@ class LibraryCatalog(
         libraries.forEachIndexed { i, library ->
             val stored = old[library.id]
             if (stored?.isWhole == true) try {
-                if (isCurrent(stored, library, from)) { fresh += stored; return@forEachIndexed }
+                if (isCurrent(stored, library, from)) { fresh += withRecent(stored, library, from).also { if (it !== stored) hasChanged = true }; return@forEachIndexed }
             } catch (e: CancellationException) { throw e } catch (_: Exception) { hasFailed = true; fresh += stored; return@forEachIndexed }
             // The first reading of a large library takes a while: it can be searched, and is kept, as it lands.
             val isFirst = stored?.isWhole != true
@@ -169,7 +175,7 @@ class LibraryCatalog(
 
     /** Titles get edited and watched: past some hours a library is read again even when it counts as many. */
     private suspend fun isCurrent(stored: CatalogSnapshot.Shelf, library: Library, from: CatalogSource) =
-        now() - stored.fetchedAt < MAX_AGE && from.entries(library, 0, 1).total == stored.total
+        (stored.hasShowFacts || library.kind == Kind.MOVIE) && now() - stored.fetchedAt < MAX_AGE && from.entries(library, 0, 1).total == stored.total
 
     /** Every title of the library, a page at a time, from where [stored] stopped. What it has so far when the server gives up. */
     private suspend fun download(library: Library, from: CatalogSource, stored: CatalogSnapshot.Shelf?, attempts: Int, onPage: suspend (CatalogSnapshot.Shelf) -> Unit): CatalogSnapshot.Shelf {
@@ -178,6 +184,7 @@ class LibraryCatalog(
         val seen = entries.mapTo(HashSet()) { it.title.id }
         val pool = CreditPool()
         val startedAt = stored?.fetchedAt ?: now()
+        val hasShowFacts = stored?.hasShowFacts ?: true
         var next: Int? = stored?.next ?: 0
         var total = stored?.total ?: 0
         var limit = PAGE
@@ -196,9 +203,28 @@ class LibraryCatalog(
             refused += page.refused
             // An empty page means that the server counted too many.
             next = (start + page.read).takeIf { page.read > 0 && it < page.total }
-            onPage(CatalogSnapshot.Shelf(library.id, startedAt, next, total, ArrayList(entries), HashSet(refused)))
+            onPage(CatalogSnapshot.Shelf(library.id, startedAt, next, total, ArrayList(entries), HashSet(refused), hasShowFacts))
         }
-        return CatalogSnapshot.Shelf(library.id, startedAt, next, total, entries, refused)
+        val started = if (next == null && library.kind != Kind.MOVIE) startedShows(library, from) else null
+        val told = if (started == null) entries else entries.map { if (it.show == null) it else it.copy(show = it.show.copy(isStarted = it.title.id in started)) }
+        return CatalogSnapshot.Shelf(library.id, startedAt, next, total, told, refused, hasShowFacts)
+    }
+    /** With the series begun since the library was read, here or on another device. */
+    private suspend fun withRecent(stored: CatalogSnapshot.Shelf, library: Library, from: CatalogSource): CatalogSnapshot.Shelf {
+        if (library.kind == Kind.MOVIE) return stored
+        val started = try { from.startedShows(library, recent = true) } catch (e: CancellationException) { throw e } catch (_: Exception) { null }.orEmpty()
+        fun isNew(entry: CatalogEntry) = entry.show?.isStarted == false && entry.title.id in started
+        if (stored.entries.none(::isNew)) return stored
+        val entries = stored.entries.map { if (isNew(it)) it.copy(show = it.show?.copy(isStarted = true)) else it }
+        return CatalogSnapshot.Shelf(stored.id, stored.fetchedAt, stored.next, stored.total, entries, stored.refused, stored.hasShowFacts)
+    }
+    /** Null when the server says it with each series, or gives up: nobody knows then. */
+    private suspend fun startedShows(library: Library, from: CatalogSource): Set<String>? {
+        repeat(ATTEMPTS) { i ->
+            if (i > 0) delay(retryDelay)
+            try { return from.startedShows(library, recent = false) } catch (e: CancellationException) { throw e } catch (_: Exception) { }
+        }
+        return null
     }
 
     private suspend fun keep(snapshot: CatalogSnapshot, from: CatalogSource) {
@@ -218,9 +244,9 @@ class LibraryCatalog(
         _state.update { it.copy(titles = it.titles + 1, search = it.search + 1) }
     }
     private fun together(parts: List<CatalogSnapshot>): Pair<List<CatalogEntry>, Copies> {
-        if (parts.size < 2) return parts.flatMap { it.entries }.let { all -> all to Copies(all.associate { it.title.id to it.title }, emptyMap(), emptySet()) }
+        if (parts.size < 2) return ShowFacts.shared(parts.flatMap { it.entries }).let { all -> all to Copies(all.associate { it.title.id to it.title }, emptyMap(), emptySet()) }
         val refused = parts.flatMapTo(HashSet()) { part -> part.libraries.flatMap { it.refused } }
-        val all = parts.flatMap { it.entries }.filter { entry -> refused.isEmpty() || TitleCopies.keys(entry.title).none { it in refused } }
+        val all = ShowFacts.shared(parts.flatMap { it.entries }.filter { entry -> refused.isEmpty() || TitleCopies.keys(entry.title).none { it in refused } })
         val byKey = HashMap<String, MutableList<Title>>()
         for (entry in all) for (key in TitleCopies.keys(entry.title)) byKey.getOrPut(key) { ArrayList(2) } += entry.title
         val whole = all.associateBy { it.title.id }

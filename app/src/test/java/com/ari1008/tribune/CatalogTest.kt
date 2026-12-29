@@ -15,8 +15,8 @@ import java.util.Locale
 
 internal fun entry(
     name: String, year: Int? = null, kind: Kind = Kind.MOVIE, id: String = "$name$year", genres: List<String> = emptyList(), studios: List<String> = emptyList(),
-    credits: List<Credit> = emptyList(), countries: List<String> = emptyList(), ids: Ids = Ids.NONE, played: Boolean = false, backdrop: Boolean = false,
-) = CatalogEntry(Title(id, kind, name, year = year, genres = genres, played = played, backdrop = Picture("http://x/$id").takeIf { backdrop }, ids = ids), credits, studios, countries, ids)
+    credits: List<Credit> = emptyList(), countries: List<String> = emptyList(), ids: Ids = Ids.NONE, played: Boolean = false, backdrop: Boolean = false, show: ShowFacts? = null,
+) = CatalogEntry(Title(id, kind, name, year = year, genres = genres, played = played, backdrop = Picture("http://x/$id").takeIf { backdrop }, ids = ids), credits, studios, countries, ids, show)
 internal fun credit(name: String, job: CreditJob = CreditJob.ACTOR, photo: Boolean = false) = Credit(CreditedPerson(name, name, Picture("http://x/$name").takeIf { photo }), job)
 
 class FuzzyIndexTest {
@@ -134,10 +134,24 @@ class SmartCollectionsTest {
         // Two films can share a name and a year.
         assertEquals(setOf("a", "c"), c.platforms[0].titles.map { it.id }.toSet())
     }
-    @Test fun `awards are for films, by either number`() {
-        val awards = FilmAwards.read("""{"oscar":{"imdb":["tt1"],"tmdb":["5"]}}""")
-        val c = of(entry("A", 2000, ids = Ids(imdb = "tt1")), entry("B", 1999, ids = Ids(tmdb = 5)), entry("C", kind = Kind.SERIES, ids = Ids(tmdb = 5)), awards = awards)
-        assertEquals(listOf("A", "B"), c[CollectionKind(CollectionKind.Group.AWARD, "OSCAR")]!!.titles.map { it.name })
+    @Test fun `awards by any number, films and series apart`() {
+        val awards = FilmAwards.read("""{"films":{"oscar":{"imdb":["tt1"],"tmdb":["5"]}},"shows":{"emmy":{"imdb":[],"tmdb":["6"],"tvdb":["9"]}}}""")
+        val c = of(
+            entry("A", 2000, ids = Ids(imdb = "tt1")), entry("B", 1999, ids = Ids(tmdb = 5)), entry("C", kind = Kind.SERIES, ids = Ids(tmdb = 5)),
+            entry("D", 2010, kind = Kind.SERIES, ids = Ids(tmdb = 6)), entry("E", 2009, kind = Kind.SERIES, ids = Ids(tvdb = 9)), entry("F", ids = Ids(tmdb = 6)), awards = awards,
+        )
+        assertEquals(listOf("OSCAR", "EMMY"), c.awards.map { it.kind.value })
+        assertEquals(listOf("A", "B"), c.awards[0].titles.map { it.name })
+        assertEquals(listOf("D", "E"), c.awards[1].titles.map { it.name })
+    }
+    /** The file that comes with the app: Anatomy of a Fall and Breaking Bad won, Heat and Dark did not. */
+    @Test fun `the winners that come with the app`() {
+        val awards = FilmAwards.read(java.io.File("src/main/assets/film_awards.json").readText())
+        fun won(tmdb: Int, kind: Kind = Kind.MOVIE) = FilmAward.entries.filter { awards.won(it, entry("x", kind = kind, ids = Ids(tmdb = tmdb))) }
+        assertEquals(listOf(FilmAward.OSCAR, FilmAward.CESAR, FilmAward.CANNES, FilmAward.GLOBES), won(915935))
+        assertEquals(emptyList<FilmAward>(), won(949))
+        assertEquals(listOf(FilmAward.EMMY, FilmAward.GLOBES), won(1396, Kind.SERIES))
+        assertEquals(emptyList<FilmAward>(), won(70523, Kind.SERIES))
     }
     @Test fun `covers are spread`() {
         val a = entry("A", 2020, genres = listOf("Crime", "Drama"), backdrop = true); val b = entry("B", 2019, genres = listOf("Crime", "Drama"), backdrop = true)

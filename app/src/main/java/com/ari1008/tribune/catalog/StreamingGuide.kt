@@ -18,15 +18,17 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 
-/** Asks where one title streams. */
-fun interface PlatformSource { suspend fun platforms(isFilm: Boolean, tmdb: Int): Set<StreamingPlatform> }
+/** What TMDB says of a title. [show] is null for a film. */
+class TitleFacts(val platforms: Set<StreamingPlatform>, val show: ShowFacts? = null)
+/** Asks what TMDB says of one title. */
+fun interface FactSource { suspend fun facts(isFilm: Boolean, tmdb: Int): TitleFacts }
 
 /**
- * Where the libraries' titles stream in one country. The source answers for one title at a time, so the answers are kept
+ * Where the libraries' titles stream in one country, and whether a series is over. The source answers for one title at a time, so the answers are kept
  * on the device and only the missing and old ones are asked. [source] is null while the person gave no key.
  */
-class StreamingGuide(private val file: File, private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis, private val source: () -> PlatformSource?) {
-    @Serializable private class Answer(val platforms: Set<StreamingPlatform>, val at: Long)
+class StreamingGuide(private val file: File, private val scope: CoroutineScope, private val now: () -> Long = System::currentTimeMillis, private val source: () -> FactSource?) {
+    @Serializable private class Answer(val platforms: Set<StreamingPlatform>, val at: Long, /** Came later: a series kept without it is asked again. */ val show: ShowFacts? = null)
 
     private var answers: Map<String, Answer>? = null
     private var updating: Job? = null
@@ -34,6 +36,9 @@ class StreamingGuide(private val file: File, private val scope: CoroutineScope, 
 
     /** By [key]; an empty set streams nowhere. */
     suspend fun platforms(): Map<String, Set<StreamingPlatform>> = if (isAvailable) load().mapValues { it.value.platforms } else emptyMap()
+
+    /** What TMDB says of each series, by [key]. */
+    suspend fun shows(): Map<String, ShowFacts> = if (isAvailable) buildMap { for ((key, answer) in load()) answer.show?.let { put(key, it) } } else emptyMap()
 
     /** Asks for the titles not known yet, then the old ones, in the order given. One update runs at a time. */
     fun update(entries: List<CatalogEntry>, onChange: () -> Unit) {
@@ -43,10 +48,11 @@ class StreamingGuide(private val file: File, private val scope: CoroutineScope, 
     }
     suspend fun waitForUpdate() { updating?.join() }
 
-    private suspend fun fetch(entries: List<CatalogEntry>, source: PlatformSource, onChange: () -> Unit) {
+    private suspend fun fetch(entries: List<CatalogEntry>, source: FactSource, onChange: () -> Unit) {
         val known = HashMap(load())
         val unique = withContext(Dispatchers.Default) { entries.filter { key(it) != null }.distinctBy { key(it) } }
-        val wanted = unique.filter { key(it) !in known } + unique.filter { e -> known[key(e)]?.let { now() - it.at > MAX_AGE } == true }
+        val (new, answered) = unique.partition { e -> known[key(e)].let { it == null || !e.isFilm && it.show == null } }
+        val wanted = new + answered.filter { now() - known.getValue(key(it)!!).at > MAX_AGE }
         var savedAt = 0L
         var isUnsaved = false
         suspend fun save() {
@@ -60,7 +66,7 @@ class StreamingGuide(private val file: File, private val scope: CoroutineScope, 
         for (batch in wanted.chunked(BATCH)) {
             val gate = Semaphore(AT_ONCE)
             val found = coroutineScope {
-                batch.map { entry -> async { gate.withPermit { try { key(entry)!! to Answer(source.platforms(entry.isFilm, entry.ids.tmdb!!), now()) } catch (e: CancellationException) { throw e } catch (_: Exception) { null } } } }.awaitAll().filterNotNull()
+                batch.map { entry -> async { gate.withPermit { try { source.facts(entry.isFilm, entry.ids.tmdb!!).let { key(entry)!! to Answer(it.platforms, now(), it.show) } } catch (e: CancellationException) { throw e } catch (_: Exception) { null } } } }.awaitAll().filterNotNull()
             }
             known += found
             isUnsaved = isUnsaved || found.isNotEmpty()

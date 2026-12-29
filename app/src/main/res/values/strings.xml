@@ -1131,4 +1131,8 @@
     <string name="stutter_working">In progress</string>
     <string name="stutter_mbps">%1$s Mb/s</string>
     <string name="stutter_run">Run the test</string>
+    <string name="shows_to_start">Series to Start</string>
+    <string name="shows_airing">Series Still Airing</string>
+    <string name="shows_ended">Ended Series</string>
+    <string name="shows_miniseries">Miniseries</string>
 </resources>

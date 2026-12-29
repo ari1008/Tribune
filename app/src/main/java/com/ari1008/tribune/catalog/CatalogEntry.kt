@@ -43,6 +43,8 @@ data class CatalogEntry(
     /** Where it was made, as region codes ("FR"). */
     val countries: List<String> = emptyList(),
     val ids: Ids = Ids.NONE,
+    /** What the server says of a series; null for a film. */
+    val show: ShowFacts? = null,
 ) {
     /** One title kept twice, in two libraries or on two servers, has the same key. Never by its name, which two films can share. */
     val key: String get() = TitleCopies.keys(title.copy(ids = ids)).firstOrNull() ?: title.id
@@ -65,6 +67,8 @@ interface CatalogSource {
     val parts: List<CatalogSource> get() = listOf(this)
     suspend fun libraries(): List<Library>
     suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage
+    /** The ids of the library's series with an episode watched, wholly or in part. Null when [entries] says it already. [recent] asks for those watched last alone. */
+    suspend fun startedShows(library: Library, recent: Boolean): Set<String>? = null
 }
 
 /** Gives the credits of one person one copy of their name and picture. A large library has hundreds of thousands. */

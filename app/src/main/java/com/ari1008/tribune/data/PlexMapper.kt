@@ -8,6 +8,7 @@ import com.ari1008.tribune.catalog.CountryName
 import com.ari1008.tribune.catalog.Credit
 import com.ari1008.tribune.catalog.CreditJob
 import com.ari1008.tribune.catalog.CreditedPerson
+import com.ari1008.tribune.catalog.ShowFacts
 
 /** Plex's words put into the app's own. */
 object PlexMapper {
@@ -64,6 +65,10 @@ object PlexMapper {
             (title(item) ?: return null).copy(overview = null, still = null, logo = null, stamps = Stamps.NONE),
             CatalogEntry.capped(credits(item.roles, "actor", CreditJob.ACTOR) + credits(item.directors, "director", CreditJob.DIRECTOR) + credits(item.writers, "writer", CreditJob.WRITER)),
             listOfNotNull(item.studio?.ifBlank { null }), item.countries.mapNotNull { it.tag?.let(CountryName::code) }.distinct(), ids(item),
+            // Plex keeps no status: TMDB has it (`StreamingGuide`).
+            if (item.type != "show") null else ShowFacts(
+                isMiniseries = ShowFacts.isMiniseries(item.genres.mapNotNull { it.tag }), isStarted = item.viewedLeafCount?.let { it > 0 }, hasEpisodes = (item.leafCount ?: 0) > 0,
+            ),
         )
     }
 

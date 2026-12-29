@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune
 
+import com.ari1008.tribune.catalog.ShowFacts
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.Device
 import com.ari1008.tribune.data.DeviceProfile
@@ -22,6 +23,7 @@ import com.ari1008.tribune.data.PlexRoute
 import com.ari1008.tribune.data.PlexServer
 import com.ari1008.tribune.data.PlexSignIn
 import com.ari1008.tribune.data.PlexStream
+import com.ari1008.tribune.data.PlexTag
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.SkipRange
@@ -163,6 +165,13 @@ class PlexTest {
     @Test fun `a series is watched when all its episodes are`() {
         fun series(seen: Int) = PlexMapper.title(PlexItem("1", "show", viewCount = 3, leafCount = 8, viewedLeafCount = seen))!!
         assertFalse(series(3).played); assertTrue(series(8).played)
+    }
+    @Test fun `what Plex knows of a series, which is not whether it is over`() {
+        fun facts(seen: Int?, count: Int) = PlexMapper.entry(PlexItem("1", "show", leafCount = count, viewedLeafCount = seen, genres = listOf(PlexTag(tag = "Mini-Series"))))!!.show
+        assertEquals(ShowFacts(isMiniseries = true, isStarted = false, hasEpisodes = true), facts(0, 8))
+        assertEquals(ShowFacts(isMiniseries = true, isStarted = true, hasEpisodes = true), facts(2, 8))
+        assertEquals(ShowFacts(isMiniseries = true), facts(null, 0))
+        assertNull(PlexMapper.entry(PlexItem("1", "movie"))!!.show)
     }
     @Test fun `more than three stars is a favourite`() {
         assertFalse(PlexMapper.title(PlexItem("1", "movie", userRating = 6.0))!!.favorite)

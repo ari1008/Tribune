@@ -54,6 +54,8 @@ const val TICKS_PER_MS = 10_000L
     val overview: String? = null,
     val productionYear: Int? = null,
     val premiereDate: String? = null, val sortName: String? = null, val dateLastMediaAdded: String? = null,
+    /** A series': "Continuing" or "Ended". Lists hold it only when asked for. */
+    val status: String? = null,
     val officialRating: String? = null,
     val communityRating: Double? = null,
     val runTimeTicks: Long? = null,

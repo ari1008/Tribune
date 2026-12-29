@@ -54,8 +54,9 @@ class TaggedServer(val inner: MediaServer, val tag: ServerTag) : MediaServer by 
     override suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage = inner.entries(library.off(), start, limit).let { page ->
         CatalogPage(page.entries.map { e -> e.copy(title = e.title.on(), credits = e.credits.map { it.copy(person = it.person.copy(id = tag.on(it.person.id), picture = it.person.picture.on())) }) }, page.total, page.read, page.refused)
     }
+    override suspend fun startedShows(library: Library, recent: Boolean) = inner.startedShows(library.off(), recent)?.mapTo(HashSet(), tag::on)
     override suspend fun home() = inner.home().let { home -> Home(home.featured?.on(), home.resume.on(), home.rows.map { Row(it.library.on(), it.titles.on()) }, home.libraries.map { it.on() }) }
-    override suspend fun sagas() = inner.sagas().on()
+    override suspend fun sagas(kind: Kind?) = inner.sagas(kind).on()
     override suspend fun saga(id: String) = inner.saga(tag.off(id)).on()
     override suspend fun titles(library: Library, sort: Sort, unwatchedOnly: Boolean, start: Int, limit: Int) =
         inner.titles(library.off(), sort, unwatchedOnly, start, limit).let { TitlePage(it.titles.on(), it.total) }

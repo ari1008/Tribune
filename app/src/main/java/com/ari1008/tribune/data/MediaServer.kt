@@ -38,8 +38,8 @@ interface MediaServer : TitleSource, CatalogSource {
     suspend fun home(): Home
     /** The libraries as they stand together, when there are several servers. */
     suspend fun groups(): List<LibraryGroup> = emptyList()
-    /** The collections the server keeps, such as a saga. */
-    suspend fun sagas(): List<Title>
+    /** The collections the server keeps, such as a saga: all of them, or those of its libraries of films or of series. */
+    suspend fun sagas(kind: Kind? = null): List<Title>
     suspend fun saga(id: String): List<Title>
     /** The favourite films and series other catalogs also know. */
     suspend fun liked(): List<LikedTitle>

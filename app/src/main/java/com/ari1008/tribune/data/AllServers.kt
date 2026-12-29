@@ -225,7 +225,7 @@ class AllServers(
             shown.filter { it.titles.isNotEmpty() }, together(libraries),
         )
     }
-    override suspend fun sagas() = all { it.sagas() }
+    override suspend fun sagas(kind: Kind?) = all { it.sagas(kind) }
     override suspend fun liked() = all { it.liked() }.distinctBy { it.imdb }
     override suspend fun search(text: String) = once(all { it.search(text) })
     override suspend fun favorites() = once(all { it.favorites() })
@@ -317,6 +317,7 @@ class AllServers(
     // For the one that has it
 
     override suspend fun entries(library: Library, start: Int, limit: Int): CatalogPage = of(library.id).entries(library, start, limit)
+    override suspend fun startedShows(library: Library, recent: Boolean) = of(library.id).startedShows(library, recent)
     override suspend fun identity(title: Title, version: String?) = of(title.id).identity(title, version)
     override suspend fun skips(id: String) = of(id).skips(id)
     override suspend fun playback(id: String, ask: (userId: String) -> PlaybackInfoRequest) = of(id).playback(id, ask)

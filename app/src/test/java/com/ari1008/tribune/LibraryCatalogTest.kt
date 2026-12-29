@@ -146,7 +146,7 @@ class LibraryCatalogTest {
     @Test fun `where titles stream is asked once a week`() = runBlocking {
         // Several are asked at once.
         val asked = java.util.concurrent.atomic.AtomicInteger()
-        val guide = StreamingGuide(folder.resolve("guide.json"), scope, { clock }) { PlatformSource { _, id -> asked.incrementAndGet(); if (id == 2) throw IOException() else setOf(StreamingPlatform.HULU) } }
+        val guide = StreamingGuide(folder.resolve("guide.json"), scope, { clock }) { FactSource { _, id -> asked.incrementAndGet(); if (id == 2) throw IOException() else TitleFacts(setOf(StreamingPlatform.HULU)) } }
         val entries = listOf(entry("A", ids = Ids(tmdb = 1)), entry("B", ids = Ids(tmdb = 2)), entry("C"), entry("D", ids = Ids(tmdb = 1)))
         var changes = 0
         guide.update(entries) { changes++ }; guide.waitForUpdate()
