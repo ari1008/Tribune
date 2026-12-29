@@ -74,7 +74,7 @@ class SeerrTest {
     @Test fun `only a Seerr that is set up will do`() {
         for (body in listOf("<html></html>", """{"initialized":false}""")) { respond("GET /settings/public", body); refused(Reason.NOT_SEERR) { client(null).info() } }
         respond("GET /settings/public", """{"initialized":true,"applicationTitle":"Demandes"}""")
-        assertEquals("Demandes" to server.url("/").toString().trimEnd('/'), runBlocking { client(null).info() })
+        assertEquals("Demandes" to server.url("/").toString().trimEnd('/'), runBlocking { client(null).info() }.let { it.name to it.address })
     }
     @Test fun `a search leaves out people and collections`() = runBlocking {
         respond("GET /search", """{"page":1,"results":[{"id":1,"mediaType":"person","name":"Someone"},

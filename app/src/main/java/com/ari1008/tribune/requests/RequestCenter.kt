@@ -7,6 +7,7 @@ import com.ari1008.tribune.people.Viewer
 import com.ari1008.tribune.catalog.CatalogEntry
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.PlexApproval
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.Vault
@@ -15,6 +16,7 @@ import com.ari1008.tribune.services.MdbList
 import com.ari1008.tribune.services.ServiceError
 import com.ari1008.tribune.services.ServiceHttp
 import com.ari1008.tribune.services.ServiceJson
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -29,11 +31,11 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 
 /** The signed-in Seerr or Silo, kept encrypted. The password never is. */
 @Serializable
-data class SeerrAccount(val address: String, val serverName: String, val userId: Int, val userName: String, val credential: SeerrCredential)
+data class SeerrAccount(val address: String, val serverName: String, val userId: Int, val userName: String, val credential: SeerrCredential, /** Whether the others at home sign in to it with Plex. Null in one kept before 2.4. */ val isForPlex: Boolean? = null)
 
 /** The person's Seerr or Silo, and what the Requests page last showed, so that it opens on it. */
 class RequestCenter(private val vault: Vault, private val http: ServiceHttp, private val scope: CoroutineScope, private val mdbList: () -> MdbList?, /** Another device uses the same sign-in. */ private val isShared: () -> Boolean = { false }, /** Whose account; null for the first person. */ who: String? = null, private val now: () -> Long = System::currentTimeMillis) {
-    enum class Method { MEDIA_SERVER, SEERR, KEY, SILO }
+    enum class Method { PLEX, MEDIA_SERVER, SEERR, KEY, SILO }
     data class Feed(
         val requested: List<Requested> = emptyList(), val rows: List<Pair<SeerrClient.Shelf, List<SeerrTitle>>> = emptyList(), val hasLoaded: Boolean = false,
         /** Why nothing could be shown; null once any part of the page loaded. */
@@ -70,7 +72,8 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
     /** [name] is a user name, an email or nothing, and [secret] a password or the key, as [method] says. */
     suspend fun signIn(typed: String, method: Method, name: String, secret: String) {
         if (method == Method.SILO) return signInToSilo(listOf(typed), name, secret)
-        val (server, address) = SeerrClient(SeerrClient.address(typed) ?: throw SeerrError(SeerrError.Reason.NOT_SEERR), null, http).info()
+        val server = SeerrClient(SeerrClient.address(typed) ?: throw SeerrError(SeerrError.Reason.NOT_SEERR), null, http).info()
+        val address = server.address
         val client = SeerrClient(address, null, http)
         val (user, credential) = when (method) {
             Method.MEDIA_SERVER -> client.signIn(name.trim(), secret)
@@ -79,9 +82,14 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
                 val user = try { SeerrClient(address, key, http).me() } catch (e: SeerrError) { throw if (e.reason == SeerrError.Reason.SIGNED_OUT) SeerrError(SeerrError.Reason.WRONG_ACCOUNT) else e }
                 user to key
             }
-            Method.SILO -> return
+            Method.PLEX, Method.SILO -> return
         }
-        keep(SeerrAccount(address, server, user.id, user.displayName ?: name.trim(), credential))
+        keep(SeerrAccount(address, server.name, user.id, user.displayName ?: name.trim(), credential, server.isForPlex))
+    }
+    /** As Seerr's own page does. [account] is the token of one signed in here; without it, [ask] shows the code to approve on plex.tv. */
+    suspend fun signInWithPlex(typed: String, approval: PlexApproval, account: String?, ask: (code: String) -> Unit) {
+        val (server, user, credential) = SeerrClient.signInWithPlex(typed, http) { id -> approval.grant(PlexApproval.Asker(id ?: UUID.randomUUID().toString(), "Seerr"), account, ask) }
+        keep(SeerrAccount(server.address, server.name, user.id, user.displayName.orEmpty(), credential, isForPlex = true))
     }
     private suspend fun signInToSilo(typed: List<String>, name: String, password: String, stays: () -> Boolean = { true }) {
         val address = SiloRequests.find(typed.mapNotNull { SeerrClient.address(it)?.toHttpUrl() }, http)

@@ -33,6 +33,10 @@ class SeerrError(val reason: Reason) : ServiceError.Explained(reason.text) {
         NOT_SEERR(R.string.seerr_not_one), NOT_SILO(R.string.silo_not_one), WRONG_ACCOUNT(R.string.seerr_wrong_account),
         /** The server has this way of signing in turned off. */
         SIGN_IN_DISABLED(R.string.seerr_disabled),
+        /** A Plex account for a server tied to Jellyfin or Emby. */
+        NOT_FOR_PLEX(R.string.seerr_not_for_plex),
+        /** A Plex account that does not see the server's Plex, or new accounts are not let in. */
+        PLEX_NOT_INVITED(R.string.seerr_plex_not_invited),
         /** The saved sign-in has expired or was revoked. */
         SIGNED_OUT(R.string.seerr_signed_out), NOT_ALLOWED(R.string.seerr_not_allowed), QUOTA(R.string.seerr_quota),
         ALREADY(R.string.seerr_already), NOTHING(R.string.seerr_nothing),
@@ -141,18 +145,34 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
         UPCOMING_FILMS("discover/movies/upcoming", R.string.seerr_upcoming_films), UPCOMING_SERIES("discover/tv/upcoming", R.string.seerr_upcoming_series),
     }
 
-    /** The server's name, and the address that answered: a redirection to HTTPS would turn a later POST into a GET. */
-    suspend fun info(): Pair<String, String> {
+    /** What answers at an address, before anyone signs in. */
+    data class Server(
+        val name: String,
+        /** The one that answered: a redirection to HTTPS would turn a later POST into a GET. */
+        val address: String,
+        val isForPlex: Boolean = false, val letsAccountsIn: Boolean = true,
+        /** Its name at plex.tv; Overseerr leaves it out. */
+        val plexId: String? = null,
+    )
+    suspend fun info(): Server {
         val path = "settings/public"
         val answer = raw("GET", path)
         val info = runCatching { answer.takeIf { it.status == 200 }?.read<Info>() }.getOrNull()
         if (info?.initialized != true) throw SeerrError(SeerrError.Reason.NOT_SEERR)
-        return (info.applicationTitle?.ifBlank { null } ?: "Seerr") to (answer.url.toString().removeSuffix("/api/v1/$path").takeIf { it != answer.url.toString() } ?: address)
+        return Server(
+            info.applicationTitle?.ifBlank { null } ?: "Seerr", answer.url.toString().removeSuffix("/api/v1/$path").takeIf { it != answer.url.toString() } ?: address,
+            // An Overseerr knows Plex only, and gives no type.
+            isForPlex = info.mediaServerType == null || info.mediaServerType == PLEX, letsAccountsIn = info.mediaServerLogin != false, plexId = info.plexClientIdentifier?.ifBlank { null },
+        )
     }
     /** With the media server's account (Emby or Jellyfin), as on Seerr's own page. */
     suspend fun signIn(name: String, password: String) = signIn("auth/jellyfin", mapOf("username" to name, "password" to password))
     /** With an account made in Seerr. */
     suspend fun signInWithEmail(email: String, password: String) = signIn("auth/local", mapOf("email" to email, "password" to password))
+    /** With a Plex account. [token] is one made for this server ([com.ari1008.tribune.data.PlexApproval]), which keeps it. */
+    suspend fun signInWithPlex(token: String) = try { signIn("auth/plex", mapOf("authToken" to token)) }
+        // The token comes straight from plex.tv: what is refused is the person.
+        catch (e: SeerrError) { throw if (e.reason == SeerrError.Reason.WRONG_ACCOUNT) SeerrError(SeerrError.Reason.PLEX_NOT_INVITED) else e }
     private suspend fun signIn(path: String, body: Map<String, String>): Pair<SeerrUser, SeerrCredential> {
         val answer = raw("POST", path, body = ServiceJson.encodeToString(body))
         if (answer.status != 200) {
@@ -241,7 +261,7 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
     )
     private fun message(answer: ServiceHttp.Answer): String = runCatching { answer.read<Failure>() }.getOrNull()?.let { it.message ?: it.error }.orEmpty()
 
-    @Serializable private class Info(val initialized: Boolean = false, val applicationTitle: String? = null)
+    @Serializable private class Info(val initialized: Boolean = false, val applicationTitle: String? = null, val mediaServerType: Int? = null, val mediaServerLogin: Boolean? = null, val plexClientIdentifier: String? = null)
     @Serializable private class Failure(val message: String? = null, val error: String? = null)
     @Serializable private class Page(val results: List<JsonElement> = emptyList())
     @Serializable private class Requests(val results: List<SeerrRequest> = emptyList())
@@ -263,6 +283,20 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
 
     companion object {
         private const val COOKIE = "connect.sid"
+        /** Seerr's own number for Plex. */
+        private const val PLEX = 1
+
+        /**
+         * [token] asks plex.tv for one, given the server's name there. It is asked for only once the server is known to be set up and
+         * to take Plex: a Seerr nobody has set up would make its first Plex account the administrator.
+         */
+        suspend fun signInWithPlex(typed: String, http: ServiceHttp, token: suspend (plexId: String?) -> String): Triple<Server, SeerrUser, SeerrCredential> {
+            val server = SeerrClient(address(typed) ?: throw SeerrError(SeerrError.Reason.NOT_SEERR), null, http).info()
+            if (!server.isForPlex) throw SeerrError(SeerrError.Reason.NOT_FOR_PLEX)
+            if (!server.letsAccountsIn) throw SeerrError(SeerrError.Reason.SIGN_IN_DISABLED)
+            val (user, credential) = SeerrClient(server.address, null, http).signInWithPlex(token(server.plexId))
+            return Triple(server, user, credential)
+        }
         /** What was typed, with or without `http://`; null for what can't be an address. */
         fun address(typed: String): String? = typed.trim().let { if ("://" in it) it else "http://$it" }.toHttpUrlOrNull()
             ?.newBuilder()?.query(null)?.fragment(null)?.build()?.toString()?.trimEnd('/')?.removeSuffix("/login")

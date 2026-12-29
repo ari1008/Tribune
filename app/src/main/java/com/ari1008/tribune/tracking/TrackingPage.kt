@@ -35,6 +35,7 @@ import com.ari1008.tribune.live.SheetLine
 import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.services.ServiceError
 import com.ari1008.tribune.ui.ActionButton
+import com.ari1008.tribune.ui.ApprovalCode
 import com.ari1008.tribune.ui.Field
 import com.ari1008.tribune.ui.FormPage
 import com.ari1008.tribune.ui.Icons
@@ -102,7 +103,7 @@ private fun Letterboxd(state: TrackingHub.State) {
 
 /** Each step takes the button before it away: without this, the remote would leap to the next service. */
 @Composable
-private fun KeepRemote(step: Any, lead: FocusRequester) {
+internal fun KeepRemote(step: Any, lead: FocusRequester) {
     if (!LocalMetrics.current.isTv) return
     val shown = remember { arrayOf(step) }
     LaunchedEffect(step) {
@@ -150,15 +151,7 @@ private fun Connect(app: TribuneApp, service: TrackingService, isManager: Boolea
     val given = code
     KeepRemote(isTyping to (given != null), lead)
     if (given != null) {
-        Text(stringResource(R.string.tracking_scan), color = Palette.secondary)
-        QrCode(given.page, stringResource(R.string.tracking_scan))
-        Text(stringResource(R.string.tracking_type_code, given.address), color = Palette.secondary)
-        Text(given.typed, style = Type.heading)
-        Text(stringResource(R.string.tracking_waiting, service.title), color = Palette.secondary)
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (!isTv) ActionButton(stringResource(R.string.tracking_open, service.title), { runCatching { browser.openUri(given.page) } }, main = true)
-            ActionButton(stringResource(R.string.cancel), { work?.cancel() }, spot)
-        }
+        ApprovalCode(service.title, given.page, given.address, given.typed, { work?.cancel() }, spot)
         return
     }
     if (!isTyping) {

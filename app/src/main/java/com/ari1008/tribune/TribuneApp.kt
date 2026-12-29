@@ -55,6 +55,7 @@ import com.ari1008.tribune.data.EmbySignIn
 import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.MediaServer
+import com.ari1008.tribune.data.PlexApproval
 import com.ari1008.tribune.data.PlexRoute
 import com.ari1008.tribune.data.PlexServer
 import com.ari1008.tribune.data.PlexSignIn
@@ -215,6 +216,9 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** One account for each person: the server then knows who asked. */
     private val centers = HashMap<String?, RequestCenter>()
     private val requestHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()) }
+    val plexApproval by lazy { PlexApproval(ServiceHttp(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).followRedirects(false).testServices(this).build()), device) }
+    /** The Plex account signed in here, for the first person: the others at home have their own. */
+    val homePlex get() = _server.value?.parts.orEmpty().map { it.account }.firstOrNull { it.plexToken != null }?.takeIf { requests === requests(null) }
     fun requests(who: String?) = centers.getOrPut(who) { RequestCenter(vault, requestHttp, background, { keys.mdbList }, { Belongings.isShared(this) }, who) }
     val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.seerr) } }
 

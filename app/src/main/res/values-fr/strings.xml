@@ -1219,4 +1219,10 @@
     <string name="invite_needs_tailscale">Ce serveur passe par Tailscale. Connecte-toi d’abord.</string>
     <string name="invite_plex_about">Connecte-toi avec ton propre compte Plex : ce serveur est ensuite choisi tout seul.</string>
     <string name="invite_on_tv">Invité par un QR code ? Scanne-le avec Tribune sur un téléphone ou une tablette Android, connecte-toi là, puis envoie les réglages à cette télé.</string>
+    <string name="seerr_by_plex">Compte Plex</string>
+    <string name="seerr_plex_continue">Continuer avec %1$s</string>
+    <string name="seerr_plex_other">Utiliser un autre compte Plex</string>
+    <string name="seerr_plex_about">Chaque personne se connecte avec son propre compte Plex. Seerr y reçoit son propre accès, comme sur sa page web, et aucun mot de passe.</string>
+    <string name="seerr_not_for_plex">Ce serveur Seerr n’est pas relié à Plex. Connecte-toi autrement.</string>
+    <string name="seerr_plex_not_invited">Ce compte Plex n’est pas autorisé sur ce serveur Seerr. Son propriétaire doit d’abord lui partager le serveur Plex et autoriser les nouveaux utilisateurs Plex à se connecter.</string>
 </resources>
