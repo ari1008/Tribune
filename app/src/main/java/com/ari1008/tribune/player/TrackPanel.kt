@@ -51,6 +51,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.intl.Locale as ComposeLocale
 import androidx.compose.ui.unit.dp
 import com.ari1008.tribune.R
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ari1008.tribune.ui.SubtitleSizes
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.subtitles.Languages
 import com.ari1008.tribune.subtitles.RankedSubtitle
@@ -84,7 +86,7 @@ internal fun TrackPanel(app: TribuneApp, playback: TitlePlayback, onClose: () ->
         Box(Modifier.width(380.dp).fillMaxHeight().background(Palette.surface).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding().padding(horizontal = 16.dp)) {
             val search = playback.search
             when {
-                pane == Pane.TRACKS || search == null -> Tracks(playback) { pane = Pane.ONLINE }
+                pane == Pane.TRACKS || search == null -> Tracks(app, playback) { pane = Pane.ONLINE }
                 pane == Pane.ONLINE -> Online(search, onLanguage = { pane = Pane.LANGUAGES }) { pane = Pane.TRACKS }
                 else -> LanguageList(search) { app.subtitles.languages = search.languages; pane = Pane.ONLINE }
             }
@@ -101,7 +103,7 @@ private fun firstFocus(): Modifier {
 }
 
 @Composable
-private fun Tracks(playback: TitlePlayback, onSearch: () -> Unit) {
+private fun Tracks(app: TribuneApp, playback: TitlePlayback, onSearch: () -> Unit) {
     val first = firstFocus()
     val beside = playback.beside
     val tv = LocalMetrics.current.isTv
@@ -127,7 +129,16 @@ private fun Tracks(playback: TitlePlayback, onSearch: () -> Unit) {
         if (beside.failed) item { Problem(stringResource(R.string.online_unreadable)) }
         if (playback.search != null) item { Entry(Icons.search, stringResource(R.string.online_find), onSearch) }
         if (!tv && playback.search != null) item { FilePicker(playback) }
-        if (playback.subtitleIndex != null || beside.chosen != null) item { Delay(playback) }
+        if (playback.subtitleIndex != null || beside.chosen != null) {
+            item { Delay(playback) }
+            item {
+                val taste by app.tastes.state.collectAsStateWithLifecycle()
+                Column(Modifier.padding(start = 8.dp, top = 20.dp), Arrangement.spacedBy(10.dp)) {
+                    Text(stringResource(R.string.subtitle_size), style = Type.section)
+                    SubtitleSizes(taste, app.tastes::change)
+                }
+            }
+        }
         item { Box(Modifier.padding(bottom = 20.dp)) }
     }
 }

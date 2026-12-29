@@ -78,6 +78,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
@@ -166,6 +167,8 @@ fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: (
     Box(
         Modifier.fillMaxSize().background(Color.Black).onPreviewKeyEvent { uses++; false }
             .onKeyEvent { event ->
+                // Some remotes have a key for them.
+                if (event.key == Key.Captions && event.type == KeyEventType.KeyDown && playback.mayHaveSubtitles) { playback.toggleSubtitles(); return@onKeyEvent true }
                 if (controls || choosing || event.type != KeyEventType.KeyDown) return@onKeyEvent false
                 when (event.key) {
                     Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { if (playback.skip != null) skip(playback) else { playback.toggle(); controls = true }; true }
@@ -176,11 +179,12 @@ fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: (
                 }
             },
     ) {
-        AndroidView({ PlayerView(it).apply { useController = false; player = playback.player; setShutterBackgroundColor(android.graphics.Color.BLACK); isFocusable = false } }, Modifier.fillMaxSize())
+        val taste by app.tastes.state.collectAsStateWithLifecycle()
+        // Above the controls while they show.
+        val lift by animateFloatAsState(if (controls && !small.isOpen) 0.28f else 0.08f, label = "lift")
+        AndroidView({ PlayerView(it).apply { useController = false; player = playback.player; setShutterBackgroundColor(android.graphics.Color.BLACK); isFocusable = false } }, Modifier.fillMaxSize()) { it.subtitleView?.run { dress(taste); setBottomPaddingFraction(lift) } }
         if (playback.beside.chosen != null) {
-            // Above the controls while they show.
-            val lift by animateFloatAsState(if (controls && !small.isOpen) 0.24f else 0.08f, label = "lift")
-            AndroidView({ SubtitleView(it).apply { setUserDefaultStyle(); setUserDefaultTextSize() } }, Modifier.fillMaxSize()) { it.setBottomPaddingFraction(lift); it.setCues(playback.beside.cues) }
+            AndroidView({ SubtitleView(it) }, Modifier.fillMaxSize()) { it.dress(taste); it.setBottomPaddingFraction(lift); it.setCues(playback.beside.cues) }
         }
         Box(
             Modifier.fillMaxSize().focusRequester(picture).focusable(tv).pointerInput(Unit) {
@@ -201,6 +205,7 @@ fun PlayerPage(app: TribuneApp, server: MediaServer, page: Page.Play, onClose: (
         if (playback.isSilent) Text(
             stringResource(R.string.title_silent), Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 24.dp).background(Color(0xCC000000), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), style = Type.small,
         )
+        if (!small.isOpen && !choosing) playback.notice?.let { SubtitleNotice(it, playback.noticeLanguage, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = if (tv) 24.dp else 72.dp)) }
         AnimatedVisibility(controls && !choosing && !picking && !small.isOpen, enter = fadeIn(), exit = fadeOut()) {
             // A panel converts nothing, and few of its files are what a Chromecast reads.
             Controls(playback, app.sleep, playButton, onClose, onTracks = { choosing = true }, small.open, onCast = { picking = true }.takeIf { !tv && playback !is PanelPlayback && playback !is RecordingPlayback && playback !is ReplayPlayback && !page.id.startsWith(PanelId.SOURCE) }) { sheet = it }
@@ -273,9 +278,11 @@ private fun Controls(playback: TitlePlayback, sleep: SleepTimer, playButton: Foc
                 ScrubBar(playback.positionMs, playback.durationMs, playback.bufferedMs, playback::seekTo)
                 Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(10.dp)) {
                     if (m.isTv) ActionButton(toggle, playback::toggle, Modifier.focusRequester(playButton), toggleIcon)
+                    if (playback.mayHaveSubtitles) ActionButton(stringResource(if (playback.hasSubtitles) R.string.subtitles_remove else R.string.subtitles_put), playback::toggleSubtitles, icon = Icons.subtitles)
+                    if (playback.isFromOnline) ActionButton(stringResource(R.string.online_next), playback::nextOnline, icon = Icons.replay)
                     ActionButton(if (playback.speed == 1f) stringResource(R.string.speed) else speedName(playback.speed), { onSheet(PlayerSheet.SPEED) }, icon = Icons.speed)
                     if (playback.qualities.isNotEmpty() || playback.limitKbps != null) ActionButton(playback.limitKbps?.let { qualityOf(it) } ?: stringResource(R.string.live_quality), { onSheet(PlayerSheet.QUALITY) }, icon = Icons.quality)
-                    ActionButton(stringResource(R.string.audio_subtitles), onTracks, icon = Icons.subtitles)
+                    ActionButton(stringResource(R.string.audio_subtitles), onTracks, icon = Icons.volume)
                     if (m.isTv && title != null) ActionButton(stringResource(R.string.details), { onSheet(PlayerSheet.DETAILS) }, icon = Icons.info)
                     if (playback.next != null) ActionButton(stringResource(R.string.next_episode), playback::playNext, icon = Icons.next)
                     ActionButton(sleep.summary(SleepTimer.Playing.of(title)) ?: stringResource(R.string.sleep_timer), { onSheet(PlayerSheet.SLEEP) }, icon = sleep.icon)

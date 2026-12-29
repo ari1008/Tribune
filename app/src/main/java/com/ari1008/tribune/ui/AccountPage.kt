@@ -89,6 +89,9 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
         Text(stringResource(R.string.tab_home), Modifier.padding(top = 16.dp), style = Type.section)
         Text(stringResource(R.string.home_settings_about), color = Palette.secondary)
         ActionButton(stringResource(R.string.home_settings_open), { navigator.open(Page.HomeSettings) }, Modifier.remembersFocus("home"), Icons.home)
+        Text(stringResource(R.string.subtitles), Modifier.padding(top = 16.dp), style = Type.section)
+        Text(stringResource(R.string.subtitles_about), color = Palette.secondary)
+        ActionButton(stringResource(R.string.subtitles_open), { navigator.open(Page.Subtitles) }, Modifier.remembersFocus("subtitles"), Icons.subtitles)
         if (!LocalMetrics.current.isTv) {
             Text(stringResource(R.string.downloads), Modifier.padding(top = 16.dp), style = Type.section)
             Text(stringResource(R.string.downloads_about), color = Palette.secondary)
@@ -100,9 +103,6 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
             MusicSection(app)
         }
         if (access.isManager) {
-            Text(stringResource(R.string.subtitles), Modifier.padding(top = 16.dp), style = Type.section)
-            Text(stringResource(R.string.online_about), color = Palette.secondary)
-            ActionButton(stringResource(R.string.online_services), { navigator.open(Page.Subtitles) }, Modifier.remembersFocus("subtitles"), Icons.subtitles)
             Text(stringResource(R.string.services), Modifier.padding(top = 16.dp), style = Type.section)
             Text(stringResource(R.string.services_about), color = Palette.secondary)
             ActionButton(stringResource(R.string.services_open), { navigator.open(Page.Services) }, Modifier.remembersFocus("services"), Icons.star)
