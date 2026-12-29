@@ -319,10 +319,15 @@ fun DownloadSeason(app: TribuneApp, season: List<Title>, navigator: Navigator, m
 fun NoAnswer(app: TribuneApp, server: MediaServer, error: Throwable, onRetry: () -> Unit, navigator: Navigator) {
     val all by app.downloads.all.collectAsStateWithLifecycle()
     val shield by app.adults.shield.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Text(explain(error), color = Palette.secondary, textAlign = TextAlign.Center)
-        ActionButton(stringResource(R.string.retry), onRetry, icon = Icons.replay, main = true)
-        if (!LocalMetrics.current.isTv && all.any { it.state == DownloadState.DONE && (it.isPanel || server.parts.any { s -> s.owner == it.owner }) && !it.isHidden(shield) && app.downloads.suits(it) })
-            ActionButton(stringResource(R.string.downloads_open), { navigator.open(Page.Downloads) }, icon = Icons.download)
+    Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(14.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            Text(explain(error), color = Palette.secondary, textAlign = TextAlign.Center)
+            ActionButton(stringResource(R.string.retry), onRetry, icon = Icons.replay, main = true)
+            if (!LocalMetrics.current.isTv && all.any { it.state == DownloadState.DONE && (it.isPanel || server.parts.any { s -> s.owner == it.owner }) && !it.isHidden(shield) && app.downloads.suits(it) })
+                ActionButton(stringResource(R.string.downloads_open), { navigator.open(Page.Downloads) }, icon = Icons.download)
+        }
+        // Its way in may be what is missing, such as Tailscale: a phone has no bar that leads to the settings.
+        val m = LocalMetrics.current
+        if (m.isPhone) AccountButton(app, navigator, Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 12.dp, end = m.margin))
     }
 }
