@@ -14499,6 +14499,16 @@
         }
       }
     },
+    "Direct" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Direct"
+          }
+        }
+      }
+    },
     "Direct Play" : {
       "localizations" : {
         "de" : {
@@ -14665,6 +14675,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "光碟 %lld"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déconnecter"
           }
         }
       }
@@ -28628,6 +28648,16 @@
         }
       }
     },
+    "Not Found" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Introuvable"
+          }
+        }
+      }
+    },
     "Not in your guide yet" : {
       "localizations" : {
         "fr" : {
@@ -34810,6 +34840,16 @@
         }
       }
     },
+    "Reach your own servers away from home, without opening them to the internet. Only this app uses it: there is no VPN on the device." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Accédez à vos propres serveurs hors de chez vous, sans les ouvrir sur Internet. Seule cette app s’en sert : il n’y a pas de VPN sur l’appareil."
+          }
+        }
+      }
+    },
     "Ready" : {
       "localizations" : {
         "de" : {
@@ -39266,6 +39306,16 @@
         }
       }
     },
+    "Scan with your phone, then sign in to Tailscale." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez avec votre téléphone, puis connectez-vous à Tailscale."
+          }
+        }
+      }
+    },
     "Scene" : {
       "localizations" : {
         "de" : {
@@ -42664,6 +42714,16 @@
         }
       }
     },
+    "Sign In to Tailscale" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter à Tailscale"
+          }
+        }
+      }
+    },
     "Sign in to this server." : {
       "localizations" : {
         "de" : {
@@ -43224,6 +43284,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登出你的 Plex 帳號。在你再次登入之前，該帳號下的所有 Plex 伺服器都會從 Rivulet 中移除。"
+          }
+        }
+      }
+    },
+    "Sign-In Needed" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connexion à faire"
           }
         }
       }
@@ -46626,6 +46696,16 @@
         }
       }
     },
+    "Take this Apple TV out of your Tailscale network." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer cette Apple TV de votre réseau Tailscale."
+          }
+        }
+      }
+    },
     "Teletext Page" : {
       "localizations" : {
         "de" : {
@@ -49692,6 +49772,16 @@
         }
       }
     },
+    "This Apple TV's place in your Tailscale network." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La place de cette Apple TV dans votre réseau Tailscale."
+          }
+        }
+      }
+    },
     "This channel couldn't be played." : {
       "localizations" : {
         "fr" : {
@@ -51224,6 +51314,16 @@
         }
       }
     },
+    "Through Tailscale" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Par Tailscale"
+          }
+        }
+      }
+    },
     "Throughput" : {
       "localizations" : {
         "de" : {
@@ -52681,6 +52781,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "請先開啟另一台伺服器，或登出 Plex。"
+          }
+        }
+      }
+    },
+    "Turn on the machines whose servers you want to reach this way. Everything else, live TV included, goes straight to the internet as before." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez les machines dont vous voulez joindre les serveurs ainsi. Tout le reste, la télé en direct comprise, passe directement par Internet comme avant."
           }
         }
       }

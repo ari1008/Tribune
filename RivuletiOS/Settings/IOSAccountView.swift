@@ -294,6 +294,17 @@ struct IOSAccountView: View {
                         Label { Text(verbatim: "TMDB") } icon: { Image(systemName: "film") }
                     }
                 }
+                if TailnetNode.isAvailable {
+                    NavigationLink {
+                        IOSTailnetView()
+                    } label: {
+                        LabeledContent {
+                            Text(verbatim: TailnetPage.state)
+                        } label: {
+                            Label { Text(verbatim: "Tailscale") } icon: { Image(systemName: "point.3.connected.trianglepath.dotted") }
+                        }
+                    }
+                }
                 NavigationLink {
                     IOSSubtitleAccountsView()
                 } label: {

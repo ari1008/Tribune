@@ -131,8 +131,8 @@ struct LiveTVSourceConnector {
     /// The sign-in traded for the user's API key, once that key was seen to reach the recordings. The password is dropped.
     private func recorderKey(_ request: ServerRequest) async throws -> String {
         do {
-            let key = try await request.service.fetchAPIKey(username: request.username, password: request.password)
-            try await DispatcharrService(baseURL: request.baseURL, apiToken: key, session: session).checkRecording()
+            let key = try await request.service.forRecordings.fetchAPIKey(username: request.username, password: request.password)
+            try await DispatcharrService(baseURL: request.baseURL, apiToken: key, session: session).forRecordings.checkRecording()
             return key
         } catch let error as DispatcharrDVRError {
             throw LiveTVConnectError.source(error.localizedDescription)

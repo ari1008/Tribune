@@ -47,7 +47,7 @@ enum CrossfadeOption: String, CaseIterable, Hashable, CustomStringConvertible {
 enum SettingsPage: Hashable, CaseIterable {
     case root
     case appearance, playback, music, liveTV, photos, servers, about
-    case plex, plexServerDetail, jellyfin, emby, silo, seerr, tmdb, iptv, libraries, cache
+    case plex, plexServerDetail, jellyfin, emby, silo, seerr, tmdb, tailnet, iptv, libraries, cache
     case jellyfinAddUser, jellyfinRemoveUser, siloAddUser, siloRemoveUser, embyAddUser, embyRemoveUser, embyConnect
     case homeRows
     case joinedLibraries, joinedLibrary
@@ -79,6 +79,7 @@ enum SettingsPage: Hashable, CaseIterable {
         case .silo: return String(localized: "\(MediaProviderKind.silo.displayName) Server")
         case .seerr: return String(localized: "Requests")
         case .tmdb: return "TMDB"
+        case .tailnet: return "Tailscale"
         case .manage: return String(localized: "Manage")
         case .managedUser: return String(localized: "User")
         case .jellyfinAddUser, .siloAddUser, .embyAddUser, .manageAddUser: return String(localized: "Add User")

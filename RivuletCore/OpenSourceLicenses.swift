@@ -140,6 +140,11 @@ enum OpenSourceLicenses {
                 licenseText: swiftDrawZlib
             ),
             Entry(
+                name: "Tailscale",
+                summary: "Used to reach the person's own servers through their private network. tailscale.com 1.106.8 with wireguard-go and gVisor's network stack, statically linked with the Go runtime. Used under the BSD 3-Clause, MIT and Apache 2.0 licenses. Source: https://github.com/tailscale/tailscale",
+                licenseText: tailnetLibraries
+            ),
+            Entry(
                 name: "Sentry (sentry-cocoa)",
                 summary: "Used for crash and error diagnostics. Used under the MIT License.",
                 licenseText: sentryMIT
@@ -1500,6 +1505,7 @@ necessary.  Here is a sample; alter the names:
 
 That's all there is to it!
 """#
+
 
     static let swiftDrawZlib = #"""
 zlib License

@@ -303,7 +303,7 @@ extension IPTVProvider: LiveTVRecordingProvider {
 
     private func dvrService() throws -> DispatcharrService {
         guard supportsRecording, let dispatcharrService else { throw LiveTVRecordingError.notSupported }
-        return dispatcharrService
+        return dispatcharrService.forRecordings
     }
 
     /// The server's channel list, refetched every ten minutes: channels are
@@ -373,9 +373,9 @@ extension IPTVProvider: LiveTVRecordingProvider {
     private func posterURL(_ properties: DispatcharrRecording.Properties) -> URL? {
         if let poster = properties.posterURL, !poster.isEmpty {
             if poster.hasPrefix("http://") || poster.hasPrefix("https://") { return URL(string: poster) }
-            if let base = baseURL { return URL(string: poster, relativeTo: base)?.absoluteURL }
+            if let base = baseURL.map(TailnetRoutes.shared.route) { return URL(string: poster, relativeTo: base)?.absoluteURL }
         }
-        if let logo = properties.posterLogoId, let base = baseURL {
+        if let logo = properties.posterLogoId, let base = baseURL.map(TailnetRoutes.shared.route) {
             return base.appendingPathComponent("api/channels/logos/\(logo)/cache/")
         }
         return nil
@@ -426,14 +426,14 @@ extension IPTVProvider: LiveTVRecordingProvider {
     /// The file of a finished recording.
     func recordedFile(_ id: String) async -> URLRequest? {
         guard supportsRecording, let id = Int(id) else { return nil }
-        return await dispatcharrService?.recordingFile(id: id)
+        return await dispatcharrService?.forRecordings.recordingFile(id: id)
     }
 
     /// How long a finished recording plays, asked once each.
     func recordedLength(of recording: LiveTVScheduledRecording) async -> TimeInterval? {
         if let known = recordedLengths[recording] { return known }
         guard supportsRecording, let id = Int(recording.id),
-              let length = try? await dispatcharrService?.recordingLength(id: id) else { return nil }
+              let length = try? await dispatcharrService?.forRecordings.recordingLength(id: id) else { return nil }
         recordedLengths[recording] = length
         return length
     }

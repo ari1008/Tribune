@@ -29,6 +29,8 @@ final class SetupLandingViewController: UIViewController {
     private let liveTVCard = SetupLandingViewController.makeCard(title: String(localized: "Live TV"),
                                                                  symbol: "antenna.radiowaves.left.and.right")
     private let doneButton = UIButton(configuration: .glass())
+    /// For a server that only answers on the person's private network: needed before its sign-in.
+    private let tailscaleButton = UIButton(configuration: .glass())
     private var sourcesObserver: AnyCancellable?
     private var cloudObserver: AnyCancellable?
     private let doneGuide = UIFocusGuide()
@@ -65,7 +67,15 @@ final class SetupLandingViewController: UIViewController {
         doneButton.configuration?.contentInsets = NSDirectionalEdgeInsets(top: 18, leading: 56, bottom: 18, trailing: 56)
         doneButton.addAction(UIAction { [weak self] _ in self?.onDone?() }, for: .primaryActionTriggered)
 
-        let stack = UIStackView(arrangedSubviews: [title, subtitle, cards, doneButton])
+        tailscaleButton.configuration?.title = "Tailscale"
+        tailscaleButton.configuration?.attributedTitle?.font = .systemFont(ofSize: 29, weight: .semibold)
+        tailscaleButton.configuration?.contentInsets = doneButton.configuration?.contentInsets ?? .zero
+        tailscaleButton.addAction(UIAction { [weak self] _ in self?.presentSettingsFlow(.tailnet) }, for: .primaryActionTriggered)
+        tailscaleButton.isHidden = !TailnetNode.isAvailable
+        let buttons = UIStackView(arrangedSubviews: [doneButton, tailscaleButton])
+        buttons.spacing = Self.cardSpacing
+
+        let stack = UIStackView(arrangedSubviews: [title, subtitle, cards, buttons])
         stack.axis = .vertical
         stack.alignment = .center
         stack.spacing = 16
@@ -80,7 +90,7 @@ final class SetupLandingViewController: UIViewController {
 
         // Down from any card reaches Start Watching, not just the card above it.
         view.addLayoutGuide(doneGuide)
-        doneGuide.preferredFocusEnvironments = [doneButton]
+        doneGuide.preferredFocusEnvironments = [belowCards]
         NSLayoutConstraint.activate([
             doneGuide.topAnchor.constraint(equalTo: cards.bottomAnchor),
             doneGuide.bottomAnchor.constraint(equalTo: doneButton.topAnchor),
@@ -103,6 +113,7 @@ final class SetupLandingViewController: UIViewController {
         cardsRevealed = false
         cardRow.alpha = 0
         doneButton.alpha = 0
+        tailscaleButton.alpha = 0
         checkingLabel.text = String(localized: "Checking iCloud…")
         checkingLabel.font = .systemFont(ofSize: 29)
         checkingLabel.textColor = UIColor.white.withAlphaComponent(0.7)
@@ -126,6 +137,7 @@ final class SetupLandingViewController: UIViewController {
         UIView.animate(withDuration: 0.3) {
             self.cardRow.alpha = 1
             self.doneButton.alpha = 1
+            self.tailscaleButton.alpha = 1
         }
         setNeedsFocusUpdate()
         updateFocusIfNeeded()
@@ -142,12 +154,15 @@ final class SetupLandingViewController: UIViewController {
     /// down to Start Watching, or up to the card focus came from.
     override func didUpdateFocus(in context: UIFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) {
         super.didUpdateFocus(in: context, with: coordinator)
-        if context.nextFocusedView === doneButton {
+        if context.nextFocusedView === doneButton || context.nextFocusedView === tailscaleButton {
+            if context.previouslyFocusedView === doneButton || context.previouslyFocusedView === tailscaleButton { return }
             doneGuide.preferredFocusEnvironments = [(context.previouslyFocusedView as? UIButton) ?? jellyfinCard]
         } else if context.nextFocusedView is UIButton {
-            doneGuide.preferredFocusEnvironments = [doneButton]
+            doneGuide.preferredFocusEnvironments = [belowCards]
         }
     }
+
+    private var belowCards: UIButton { doneButton.isEnabled ? doneButton : tailscaleButton }
 
     // MARK: - Flows
 
@@ -223,7 +238,8 @@ final class SetupLandingViewController: UIViewController {
         // Held in place while hidden, so nothing moves when it appears.
         doneButton.isEnabled = Self.hasAnySource
         doneButton.alpha = doneButton.isEnabled ? 1 : 0
-        doneGuide.isEnabled = doneButton.isEnabled
+        doneButton.isHidden = !doneButton.isEnabled && TailnetNode.isAvailable
+        doneGuide.isEnabled = doneButton.isEnabled || TailnetNode.isAvailable
     }
 
     private static func makeCard(title: String, symbol: String) -> UIButton {

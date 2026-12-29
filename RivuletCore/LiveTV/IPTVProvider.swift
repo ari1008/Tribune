@@ -217,7 +217,7 @@ actor IPTVProvider: LiveTVProvider {
     var isConnected: Bool {
         get async {
             if isRecorderOnly, let dispatcharrService {
-                return (try? await dispatcharrService.checkRecording()) != nil
+                return (try? await dispatcharrService.forRecordings.checkRecording()) != nil
             }
             if let xtreamService {
                 return (try? await xtreamService.verify()) != nil

@@ -88,7 +88,7 @@ struct JellyfinSession {
         let auth: JFAuthenticationResult = try await anonymous.post(
             "Users/AuthenticateByName", body: JFAuthenticateByName(username: username, pw: password)
         )
-        return try await save(auth, info: info, serverURL: anonymous.baseURL, username: username)
+        return try await save(auth, info: info, serverURL: TailnetRoutes.shared.original(anonymous.baseURL), username: username)
     }
 
     /// Sign-in by Quick Connect (#481): hands `showCode` the code to approve on a
@@ -114,7 +114,7 @@ struct JellyfinSession {
         let auth: JFAuthenticationResult = try await anonymous.post(
             "Users/AuthenticateWithQuickConnect", body: JFQuickConnectAuthenticate(secret: secret)
         )
-        return try await save(auth, info: info, serverURL: anonymous.baseURL, username: "")
+        return try await save(auth, info: info, serverURL: TailnetRoutes.shared.original(anonymous.baseURL), username: "")
     }
 
     /// The first of `addresses(for:)` where a server answers. Nothing but the public server info is asked

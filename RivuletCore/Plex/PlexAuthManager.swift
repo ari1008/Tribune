@@ -159,7 +159,7 @@ class PlexAuthManager: ObservableObject {
             // A saved loopback address can never reach the server: clear it for re-selection.
             if let url = selectedServerURL,
                let host = URL(string: url)?.host,
-               Self.isLoopbackAddress(host) {
+               Self.isLoopbackAddress(host), !TailnetRoutes.shared.isDoor(url) {
                 DiagLog.notice(.connection, "Saved URL is a loopback address, cleared for re-selection")
                 selectedServerURL = nil
                 userDefaults.removeObject(forKey: serverURLKey)
@@ -322,7 +322,8 @@ class PlexAuthManager: ObservableObject {
         // to THIS server (matching a connection's host:port or embedding the
         // machineIdentifier, as plex.direct URLs do). Guards the switch-server
         // flow against reusing another server's URL.
-        if reuseLastGood, let lastGood = selectedServerURL, Self.urlBelongs(lastGood, to: server) {
+        if reuseLastGood, let lastGood = selectedServerURL,
+           Self.urlBelongs(lastGood, to: server) || (expectedID != nil && TailnetRoutes.shared.isDoor(lastGood)) {
             if await testConnection(lastGood, expecting: expectedID) != nil {
                 DiagLog.notice(.connection, "Last-known-good works: \(DiagLog.describe(url: lastGood))")
                 return lastGood
@@ -351,6 +352,14 @@ class PlexAuthManager: ObservableObject {
                 await self?.probePlayable(connection, expecting: expectedID)
             }
         }
+        // The person's own machines over Tailscale, after the home network and before anything playback can't use.
+        // Any of them may be asked: only the right server's identity is taken.
+        let throughTailnet = expectedID == nil ? [] : TailnetRoutes.shared.plexCandidates
+        for url in throughTailnet {
+            chains.append { [weak self] in
+                await self?.testConnection(url, expecting: expectedID) != nil ? url : nil
+            }
+        }
         for connection in directConnections {
             chains.append { [weak self] in
                 await self?.probeRawHTTPS(connection, expecting: expectedID)
@@ -370,7 +379,7 @@ class PlexAuthManager: ObservableObject {
         }
 
         guard !chains.isEmpty else { return nil }
-        if let winner = await raceByPriority(chains, firstAnswerBelow: firstAnswer ? directConnections.count : 0) {
+        if let winner = await raceByPriority(chains, firstAnswerBelow: firstAnswer ? directConnections.count + throughTailnet.count : 0) {
             let relay = PlexRelay.isRelayURL(winner) ? " relay" : ""
             DiagLog.notice(.connection, "Connection chosen: \(DiagLog.describe(url: winner))\(relay) of \(sortedConnections.count) candidates")
             return winner

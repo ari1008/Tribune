@@ -48,7 +48,7 @@ nonisolated final class EmbyClient: Sendable {
         token: String?,
         transport: @escaping Transport = { try await EmbyClient.defaultSession.data(for: $0) }
     ) {
-        self.baseURL = baseURL
+        self.baseURL = TailnetRoutes.shared.route(baseURL)
         self.token = token
         self.authorization = Self.authorizationHeader(token: token)
         self.transport = transport

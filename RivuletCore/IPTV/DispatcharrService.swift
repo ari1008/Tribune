@@ -41,6 +41,13 @@ actor DispatcharrService {
         self.session = session ?? URLSession(configuration: config)
     }
 
+    /// The same server through Tailscale when its machine was chosen. For the recordings only: the playlist it gives
+    /// names the channels by the address it was asked at, and a live channel must never go that way.
+    nonisolated var forRecordings: DispatcharrService {
+        let routed = TailnetRoutes.shared.route(baseURL)
+        return routed == baseURL ? self : DispatcharrService(baseURL: routed, apiToken: apiToken, channelProfile: channelProfile, session: session)
+    }
+
     /// Create a DispatcharrService from a URL string, cleaning up the URL if needed
     ///
     /// An explicit `channelProfile` always wins. When none is passed, a profile

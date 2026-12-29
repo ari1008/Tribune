@@ -270,7 +270,7 @@ nonisolated struct SiloRequests: RequestServer {
 
     private func raw(_ method: String, _ path: String, query: [String: String] = [:],
                      body: (any Encodable & Sendable)? = nil, token: String? = nil) async throws -> (Data, HTTPURLResponse) {
-        var request = URLRequest(url: SeerrClient.url(baseURL, path, query, api: Self.api))
+        var request = URLRequest(url: SeerrClient.url(TailnetRoutes.shared.route(baseURL), path, query, api: Self.api))
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         if let token { request.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }

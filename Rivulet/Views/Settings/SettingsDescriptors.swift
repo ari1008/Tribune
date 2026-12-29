@@ -34,6 +34,7 @@ enum SettingsDescriptorStore {
         // Rows built per item at runtime carry the item's identity in their id,
         // so they cannot have their own entry. Fall back on the row KIND, which
         // is what the panel wants to explain anyway.
+        if id.hasPrefix("tailnetMachine_") { return descriptors["tailnetMachine"] }
         if id.hasPrefix("joined_") { return descriptors["joinedRow"] }
         if id.hasPrefix("joinedMember_") { return descriptors["joinedMember"] }
         if id.hasPrefix("joinWith_") { return descriptors["joinWith"] }
@@ -563,6 +564,30 @@ enum SettingsDescriptorStore {
             icon: "trash",
             description: "Remove your key from this Apple TV."
         ),
+        "tailnetServer": SettingDescriptor(
+            icon: "point.3.connected.trianglepath.dotted",
+            description: "Reach your own servers away from home, without opening them to the internet. Only this app uses it: there is no VPN on the device."
+        ),
+        "tailnetConnect": SettingDescriptor(
+            icon: "link",
+            description: "Reach your own servers away from home, without opening them to the internet. Only this app uses it: there is no VPN on the device."
+        ),
+        "tailnetStatus": SettingDescriptor(
+            icon: "checkmark.circle",
+            description: "This Apple TV's place in your Tailscale network."
+        ),
+        "tailnetSignIn": SettingDescriptor(
+            icon: "qrcode",
+            description: "Scan with your phone, then sign in to Tailscale."
+        ),
+        "tailnetMachine": SettingDescriptor(
+            icon: "server.rack",
+            description: "Turn on the machines whose servers you want to reach this way. Everything else, live TV included, goes straight to the internet as before."
+        ),
+        "tailnetDisconnect": SettingDescriptor(
+            icon: "trash",
+            description: "Take this Apple TV out of your Tailscale network."
+        ),
         "embyAddServer": SettingDescriptor(
             icon: "plus",
             description: "Use a second \(embyName) server too. A title both have shows once."
@@ -1036,6 +1061,7 @@ enum SettingsDescriptorStore {
         case .siloAddUser, .siloRemoveUser: return ("person.2.fill", .systemTeal)
         case .seerr: return ("tray.and.arrow.down.fill", .systemIndigo)
         case .tmdb: return ("film", .systemTeal)
+        case .tailnet: return ("point.3.connected.trianglepath.dotted", .systemGray)
         case .jellyfinAddUser, .jellyfinRemoveUser: return ("person.2.fill", .systemPurple)
         case .embyAddUser, .embyRemoveUser: return ("person.2.fill", .systemGreen)
         case .embyConnect: return ("link", .systemGreen)

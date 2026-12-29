@@ -105,7 +105,7 @@ nonisolated struct SeerrClient: RequestServer {
         let (data, response) = try await raw("GET", path)
         guard response.statusCode == 200, let info = try? JSONDecoder().decode(SeerrServerInfo.self, from: data),
               info.initialized else { throw SeerrError.notSeerr }
-        return (info, Self.base(of: response.url, removing: "/api/v1/" + path) ?? baseURL)
+        return (info, Self.base(of: response.url.map(TailnetRoutes.shared.original), removing: "/api/v1/" + path) ?? baseURL)
     }
 
     /// Signs in with the media server's account (Jellyfin or Emby), as Seerr's own sign-in page does.
@@ -276,7 +276,7 @@ nonisolated struct SeerrClient: RequestServer {
 
     private func raw(_ method: String, _ path: String, query: [String: String] = [:],
                      body: Data? = nil) async throws -> (Data, HTTPURLResponse) {
-        var request = URLRequest(url: Self.url(baseURL, path, query))
+        var request = URLRequest(url: Self.url(TailnetRoutes.shared.route(baseURL), path, query))
         request.httpMethod = method
         request.setValue("application/json", forHTTPHeaderField: "Accept")
         switch credential {

@@ -113,3 +113,7 @@ Screenshots/AppStore/*
 # MCP server config — machine-specific, holds absolute local paths.
 .mcp.json
 .vscode/
+
+# Built by Tailnet/build-apple.sh and Tailnet/build-android.sh
+Tailnet/Tailnet.xcframework/
+Tailnet/.build/

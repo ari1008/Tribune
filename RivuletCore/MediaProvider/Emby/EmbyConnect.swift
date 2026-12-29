@@ -197,7 +197,7 @@ extension EmbySession {
         // Also proves the new token works, and is the only source of the local user's name.
         let user: EmbyUser = try await client.get("Users/\(userID)")
         let account = Account(
-            serverURL: anonymous.baseURL,
+            serverURL: TailnetRoutes.shared.original(anonymous.baseURL),
             serverID: server.systemID,
             serverName: info.serverName ?? server.name,
             userID: userID,

@@ -210,6 +210,7 @@ enum SettingsContent {
         case .silo:        return silo
         case .seerr:       return seerr
         case .tmdb:        return tmdb
+        case .tailnet:     return tailnet
         case .embyAddUser: return embyAddUser
         case .embyRemoveUser: return embyRemoveUser
         case .embyConnect: return embyConnect
@@ -896,7 +897,7 @@ enum SettingsContent {
             SettingsRowItem(
                 id: "tmdbServer", title: "TMDB",
                 kind: .navigationAction(.tmdb, value: { tmdbStatus }, prepare: { addSourceDraft = AddSourceDraft() }))
-        ] + iCloudRows
+        ] + tailnetRow + iCloudRows
     }
 
     /// A build signed without iCloud (a free Apple ID) cannot sync, so it shows no iCloud rows.
@@ -1752,6 +1753,8 @@ enum SettingsContent {
             measureStorage(reload: reload)
         case .manage:
             loadManager(reload: reload)
+        case .tailnet:
+            prepareTailnet(reload)
         case .plex where PlexAuthManager.shared.isAuthenticated:
             loadPlexServers(reload: reload)
         case .liveTVFavorites where LiveTVDataStore.shared.channels.isEmpty:

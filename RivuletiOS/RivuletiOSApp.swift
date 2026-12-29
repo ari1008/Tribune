@@ -14,6 +14,8 @@ struct RivuletiOSApp: App {
 
     init() {
         HostPlatform.installUIKit()
+        // Before any server is asked: the addresses saved for it lead nowhere until then.
+        TailnetNode.shared.startIfOn()
         _ = TMDBAccount.shared
         AudioRouteCache.start()
         AetherPlayer.discardsKeptCacheInBackground()
