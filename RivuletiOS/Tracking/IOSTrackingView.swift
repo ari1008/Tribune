@@ -16,12 +16,15 @@ struct IOSTrackingView: View {
                     NavigationLink {
                         IOSTrackingServiceView(service: service)
                     } label: {
-                        LabeledContent(service.name) {
+                        LabeledContent {
                             if hub.needsSignIn(service) {
                                 Text("Sign In Again").foregroundStyle(.orange)
                             } else if hub.isConnected(service) {
                                 if let name = hub.accountName(service) { Text(verbatim: name) } else { Text("Connected") }
                             }
+                        } label: {
+                            // With a plain title and no value, VoiceOver read nothing.
+                            Text(verbatim: service.name)
                         }
                     }
                 }
@@ -143,6 +146,7 @@ private struct IOSTrackingServiceView: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 8)
+            .listRowSeparator(.hidden)
             if service.pageHasCode {
                 Button("Open \(service.name)") { openURL(code.page) }
             } else {

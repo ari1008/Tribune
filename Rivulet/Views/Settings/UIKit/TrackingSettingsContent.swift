@@ -9,7 +9,7 @@ extension SettingsContent {
     /// What Settings shows beside Tracking.
     static var trackingStatus: String { TrackingHub.shared.connected.map(\.name).formatted(.list(type: .and)) }
 
-    /// Client IDs being typed, by service.
+    /// Client IDs typed here, by service. They are saved once a sign-in works.
     private static var typedClientIDs: [TrackingService: String] = [:]
 
     static var tracking: [SettingsRowItem] {
@@ -28,19 +28,21 @@ extension SettingsContent {
                 })),
             ]
         }
-        if let clientID = TrackingApps.shared.clientIDs[service] {
-            return [connectRow(service, title: hub.needsSignIn(service) ? "Sign In Again" : "Connect") { clientID }]
-        }
+        let saved = TrackingApps.shared.clientIDs[service]
+        let clientID = { TrackingClient.cleaned(typedClientIDs[service] ?? saved ?? "") }
+        let connect = clientID().isEmpty ? [] : [
+            connectRow(service, title: hub.needsSignIn(service) ? "Sign In Again" : "Connect", clientID: clientID),
+        ]
         guard ViewerStore.shared.isManager, !PlexUserProfileManager.shared.isRestrictedProfile else {
-            return [SettingsRowItem(id: "trackingMissing_\(service.rawValue)", title: "Not Set Up Yet", kind: .info(value: { "" }))]
+            return saved != nil ? connect
+                : [SettingsRowItem(id: "trackingMissing_\(service.rawValue)", title: "Not Set Up Yet", kind: .info(value: { "" }))]
         }
         let entry = EntryStep(id: "trackingClientID_\(service.rawValue)", title: "Client ID",
                               message: "Typed once for the whole family. It is easier to connect an iPhone or iPad first: with iCloud sync on, the client ID comes here by itself.",
                               placeholder: "Required", keyboard: .asciiCapable, contentType: .username,
-                              value: { typedClientIDs[service] ?? "" }, set: { typedClientIDs[service] = $0 })
-        return [entry.row] + (TrackingClient.cleaned(typedClientIDs[service] ?? "").isEmpty ? [] : [
-            connectRow(service, title: "Connect") { typedClientIDs[service] ?? "" },
-        ])
+                              value: { typedClientIDs[service] ?? saved ?? "" }, set: { typedClientIDs[service] = $0 })
+        // Once it is saved, connecting is what people come for.
+        return saved != nil ? connect + [entry.row] : [entry.row] + connect
     }
 
     private static func connectRow(_ service: TrackingService, title: String.LocalizationValue,
