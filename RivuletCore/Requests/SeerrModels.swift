@@ -35,8 +35,12 @@ nonisolated struct SeerrServerInfo: Decodable, Sendable {
     let mediaServerType: Int?
     let localLogin: Bool?
     let mediaServerLogin: Bool?
+    /// The name this server has at plex.tv; Overseerr leaves it out.
+    let plexClientIdentifier: String?
 
     var mediaServer: MediaServer? { mediaServerType.flatMap(MediaServer.init) }
+    /// An Overseerr knows Plex only, and gives no type.
+    var isForPlex: Bool { mediaServerType == nil || mediaServer == .plex }
 }
 
 nonisolated struct SeerrUser: Decodable, Hashable, Sendable {

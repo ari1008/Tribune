@@ -11,6 +11,10 @@ nonisolated enum SeerrError: Error, Equatable, Sendable {
     case wrongCredentials
     /// The server has this way of signing in turned off.
     case signInDisabled
+    /// A Plex account was offered to a server tied to Jellyfin or Emby.
+    case notForPlex
+    /// The Plex account can't see the Plex server this Seerr is tied to, or new accounts are not let in.
+    case plexNotInvited
     /// The saved sign-in has expired or was revoked.
     case signedOut
     case notAllowed
@@ -33,6 +37,8 @@ extension SeerrError: LocalizedError {
         case .notSeerr: String(localized: "There is no Seerr server ready at this address.")
         case .wrongCredentials: String(localized: "The server didn't accept the sign-in.")
         case .signInDisabled: String(localized: "This way of signing in is turned off on your Seerr server.")
+        case .notForPlex: String(localized: "This Seerr server isn't connected to Plex. Sign in another way.")
+        case .plexNotInvited: String(localized: "This Plex account isn't allowed on this Seerr server. Its owner has to share the Plex server with it first, and let new Plex users sign in.")
         case .signedOut: String(localized: "Your sign-in for requests has expired. Sign in again in Account.")
         case .notAllowed: String(localized: "Your account isn't allowed to do this.")
         case .requestsOff: String(localized: "Requests are turned off on this server. Ask whoever runs it to turn them on.")
@@ -116,6 +122,16 @@ nonisolated struct SeerrClient: RequestServer {
     /// Signs in with an account made in Seerr.
     func signIn(email: String, password: String) async throws -> (user: SeerrUser, credential: SeerrCredential) {
         try await signIn("auth/local", ["email": email, "password": password])
+    }
+
+    /// Signs in with a Plex account. `plexToken` is one made for this server (`PlexApproval`), which keeps it.
+    func signIn(plexToken: String) async throws -> (user: SeerrUser, credential: SeerrCredential) {
+        do {
+            return try await signIn("auth/plex", ["authToken": plexToken])
+        } catch SeerrError.wrongCredentials {
+            // The token comes straight from plex.tv: what is refused is the person.
+            throw SeerrError.plexNotInvited
+        }
     }
 
     private func signIn(_ path: String, _ body: [String: String]) async throws -> (user: SeerrUser, credential: SeerrCredential) {

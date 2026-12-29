@@ -21,6 +21,8 @@ final class SeerrSession {
         let userName: String
         /// Nil is a Seerr, as in every account stored before Silo.
         var kind: Service?
+        /// Whether the others at home sign in to it with Plex. Nil in an account stored before that was possible.
+        var isForPlex: Bool?
 
         var service: Service { kind ?? .seerr }
     }
@@ -31,7 +33,7 @@ final class SeerrSession {
         let credential: String
     }
 
-    enum SignInMethod: Hashable { case mediaServer, seerr, apiKey, silo }
+    enum SignInMethod: Hashable { case plex, mediaServer, seerr, apiKey, silo }
 
     nonisolated static let syncID = "seerr"
     nonisolated static let accountKey = "seerrAccount"
@@ -83,7 +85,12 @@ final class SeerrSession {
     /// The home's server, which the others sign in to with their own account.
     var homeServer: URL? { saved(for: nil)?.account.serverURL }
     /// The way of signing in that fits `homeServer`.
-    var homeMethod: SignInMethod { saved(for: nil)?.account.service == .silo ? .silo : .mediaServer }
+    var homeMethod: SignInMethod {
+        guard let home = saved(for: nil)?.account else { return .mediaServer }
+        return home.service == .silo ? .silo : home.isForPlex == true ? .plex : .mediaServer
+    }
+    /// The way of signing in that likely fits who is here, before they choose.
+    var suggestedMethod: SignInMethod { viewer != nil ? homeMethod : plexAccount != nil ? .plex : .mediaServer }
     /// Whether this sign-in is one iCloud may carry.
     var isShareable: Bool { account?.service == .seerr }
 
@@ -104,7 +111,34 @@ final class SeerrSession {
         return try await makeClient(url, nil).serverInfo()
     }
 
-    /// `user` is a user name, an email or empty, and `secret` a password or the API key, as `method` says.
+    /// The Plex account signed in here, for the first person: the others at home have their own.
+    var plexAccount: (name: String?, token: String)? {
+        guard viewer == nil, let token = PlexAuthManager.shared.accountContentToken else { return nil }
+        return (PlexUserProfileManager.shared.selectedUser?.displayName ?? PlexAuthManager.shared.username, token)
+    }
+
+    /// Signs in with a Plex account, as Seerr's own page does. `account` is one signed in here; without it, `ask` shows the
+    /// code to approve on plex.tv.
+    func signInWithPlex(address: String, account: String?, approval: (PlexApproval.App) -> PlexApproval = { PlexApproval(app: $0) },
+                        ask: @escaping @MainActor (PlexApproval.Code) -> Void) async throws {
+        let owner = viewer
+        let server = try await probe(address)
+        guard server.info.isForPlex else { throw SeerrError.notForPlex }
+        guard server.info.mediaServerLogin != false else { throw SeerrError.signInDisabled }
+        let app = PlexApproval.App(clientIdentifier: server.info.plexClientIdentifier ?? UUID().uuidString, name: "Seerr")
+        let token = try await approval(app).grant(from: account) { await ask($0) }
+        try finish(try await makeClient(server.baseURL, nil).signIn(plexToken: token), on: server, user: "", for: owner)
+    }
+
+    private func finish(_ signedIn: (user: SeerrUser, credential: SeerrCredential), on server: (info: SeerrServerInfo, baseURL: URL),
+                        user: String, for owner: String?) throws {
+        let account = Account(serverURL: server.baseURL, serverName: server.info.applicationTitle ?? "Seerr", userID: signedIn.user.id,
+                              userName: signedIn.user.displayName ?? user, isForPlex: server.info.isForPlex)
+        guard keep(account, signedIn.credential, for: owner) else { throw SeerrError.server(nil) }
+        if owner == nil { CloudSync.shared.accountsChanged() }
+    }
+
+    /// Every way but Plex. `user` is a user name, an email or empty, and `secret` a password or the API key, as `method` says.
     func signIn(address: String, method: SignInMethod, user: String, secret: String) async throws {
         let owner = viewer
         if method == .silo { return try await signInToSilo(address: address, user: user, password: secret, for: owner) }
@@ -121,12 +155,9 @@ final class SeerrSession {
             } catch SeerrError.signedOut {
                 throw SeerrError.wrongCredentials
             }
-        case .silo: return
+        case .plex, .silo: return
         }
-        let account = Account(serverURL: server.baseURL, serverName: server.info.applicationTitle ?? "Seerr",
-                              userID: signedIn.user.id, userName: signedIn.user.displayName ?? user)
-        guard keep(account, signedIn.credential, for: owner) else { throw SeerrError.server(nil) }
-        if owner == nil { CloudSync.shared.accountsChanged() }
+        try finish(signedIn, on: server, user: user, for: owner)
     }
 
     // MARK: - Silo

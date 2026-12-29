@@ -455,6 +455,10 @@ sidebar.
   server and never tried on another one; Plex runs its own sign-in, then `invitedServerID` picks the server.
 - **Seerr has one account per person** (`SeerrSession.use(viewer:)`), so a request carries their name; only the first
   person's syncs. Pages ask `isOffered` (the home has a Seerr), not `isSignedIn`.
+- **Seerr with a Plex account** (`SeerrSession.signInWithPlex`): Seerr keeps the token it is given, and its owner's is what it
+  checks everyone else with. So it never gets the app's own, which a sign-out of Plex revokes: `PlexApproval` has plex.tv make
+  one for Seerr's own client id, approved by the account signed in here (first person only) or with a code. Look at
+  `SeerrServerInfo` before any token leaves: a Seerr not set up yet makes its first Plex sign-in the administrator.
 - **A server whose owner takes requests elsewhere has a link** (`RequestLinks`: Discord or a web page, one per Emby
   server, never hard-coded). Pages that lead to requests ask `RequestLinks.isRequestingOffered`.
 - **A title's own page asks for what is missing** (`TitleRequest`): a catalog title no server has, or a show's seasons.

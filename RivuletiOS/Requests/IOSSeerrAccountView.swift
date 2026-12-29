@@ -11,7 +11,11 @@ struct IOSSeerrAccountView: View {
     @State private var user = ""
     @State private var secret = ""
     @State private var isSigningIn = false
+    /// Waiting for plex.tv: with a code to approve, or without while the account here approves by itself.
+    @State private var plexCode: PlexApproval.Code?
+    @State private var signingInWithPlex: Task<Void, Never>?
     @State private var failure: String?
+    @Environment(\.openURL) private var openURL
     @State private var confirmingSignOut = false
 
     /// The home's server, for anyone but the first person: they only have an account of their own to give.
@@ -44,16 +48,19 @@ struct IOSSeerrAccountView: View {
                             }
                         }
                 }
+            } else if let plexCode {
+                approval(plexCode)
             } else {
                 signInSections
             }
         }
         .navigationTitle("Requests")
-        .onAppear { 
-            guard address.isEmpty, let home = homeServer else { return }
-            address = home.absoluteString
-            method = session.homeMethod
+        .onAppear {
+            guard address.isEmpty else { return }
+            address = homeServer?.absoluteString ?? ""
+            method = session.suggestedMethod
         }
+        .onDisappear(perform: cancelPlex)
         .disabled(isSigningIn)
         .alert("Couldn't Sign In", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
             Button("OK", role: .cancel) {}
@@ -74,12 +81,15 @@ struct IOSSeerrAccountView: View {
         }
         Section {
             Picker("Sign In With", selection: $method) {
+                Text("Plex Account").tag(SeerrSession.SignInMethod.plex)
                 Text("Emby or Jellyfin Account").tag(SeerrSession.SignInMethod.mediaServer)
                 Text("Seerr Account").tag(SeerrSession.SignInMethod.seerr)
                 Text("\(MediaProviderKind.silo.displayName) Account").tag(SeerrSession.SignInMethod.silo)
                 if homeServer == nil { Text("API Key").tag(SeerrSession.SignInMethod.apiKey) }
             }
             switch method {
+            case .plex:
+                EmptyView()
             case .mediaServer, .silo:
                 IOSFormField("Username", text: $user, prompt: "Required", kind: .username)
                 IOSFormField("Password", text: $secret, prompt: "None", kind: .password)
@@ -94,25 +104,88 @@ struct IOSSeerrAccountView: View {
                 Text("In Seerr, open Settings > General. The key acts as the server's owner.")
             } else if method == .silo {
                 Text("If your account has several profiles, write the profile after the username, like name#Profile.")
+            } else if method == .plex {
+                Text("Each person signs in with their own Plex account. Seerr gets an access of its own to it, as on its web page, and no password.")
             } else if homeServer != nil {
                 Text("Sign in with your own account, so your requests are in your name.")
             }
         }
         .onChange(of: method) { secret = "" }
+        if method == .plex { plexButtons } else { signInButton }
+    }
+
+    @ViewBuilder private var plexButtons: some View {
         Section {
-            Button(action: signIn) {
-                HStack(spacing: 8) {
-                    if isSigningIn {
-                        ProgressView()
-                        Text("Signing In…")
-                    } else {
-                        Text("Sign In")
-                    }
+            if let account = session.plexAccount {
+                Button { signInWithPlex(account.token) } label: {
+                    progressLabel { if let name = account.name { Text("Continue as \(name)") } else { Text("Continue") } }
                 }
-                .frame(maxWidth: .infinity)
+                Button { signInWithPlex(nil) } label: { Text("Use Another Plex Account").frame(maxWidth: .infinity) }
+            } else {
+                Button { signInWithPlex(nil) } label: { progressLabel { Text("Sign In with Plex") } }
             }
+        }
+        .disabled(address.isEmpty)
+    }
+
+    private func approval(_ code: PlexApproval.Code) -> some View {
+        Section {
+            IOSApprovalCode(code: code.text, page: code.page)
+            Button("Open plex.tv/link") { openURL(code.page) }
+            Button("Cancel", role: .cancel, action: cancelPlex)
+        } footer: {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Scan with the phone of the person whose account it is, or open \("Plex") here if this device is theirs.")
+                Label { Text("Waiting for you to approve on \("Plex")…") } icon: { ProgressView() }
+            }
+        }
+    }
+
+    private func progressLabel(@ViewBuilder _ title: () -> some View) -> some View {
+        HStack(spacing: 8) {
+            if isSigningIn {
+                ProgressView()
+                Text("Signing In…")
+            } else {
+                title()
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .alignmentGuide(.listRowSeparatorLeading) { _ in 0 }
+    }
+
+    private var signInButton: some View {
+        Section {
+            Button(action: signIn) { progressLabel { Text("Sign In") } }
             .disabled(address.isEmpty || (method == .apiKey ? secret.isEmpty : user.isEmpty))
         }
+    }
+
+    /// `account` is the one signed in here; without it, a code is shown.
+    private func signInWithPlex(_ account: String?) {
+        isSigningIn = true
+        signingInWithPlex = Task {
+            do {
+                try await session.signInWithPlex(address: address, account: account) { code in
+                    plexCode = code
+                    isSigningIn = false
+                }
+            } catch {
+                if Task.isCancelled || isCancellationError(error) { return }
+                failure = error.localizedDescription
+            }
+            plexCode = nil
+            signingInWithPlex = nil
+            isSigningIn = false
+        }
+    }
+
+    private func cancelPlex() {
+        guard signingInWithPlex != nil else { return }
+        signingInWithPlex?.cancel()
+        signingInWithPlex = nil
+        plexCode = nil
+        isSigningIn = false
     }
 
     private func signIn() {

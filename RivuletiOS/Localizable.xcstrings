@@ -9390,6 +9390,16 @@
         }
       }
     },
+    "Continue as %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer avec %@"
+          }
+        }
+      }
+    },
     "Continue on This Device" : {
       "localizations" : {
         "fr" : {
@@ -14454,6 +14464,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Chaque personne a ses équipes, ses chaînes favorites, ses listes, ses scores masqués, ses langues et ses comptes de suivi. Donnez-lui son propre utilisateur Plex, Jellyfin ou Emby pour séparer aussi ce qu’elle regarde."
+          }
+        }
+      }
+    },
+    "Each person signs in with their own Plex account. Seerr gets an access of its own to it, as on its web page, and no password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque personne se connecte avec son propre compte Plex. Seerr y reçoit son propre accès, comme sur sa page web, et aucun mot de passe."
           }
         }
       }
@@ -32140,6 +32160,16 @@
         }
       }
     },
+    "Sign In with Plex" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter avec Plex"
+          }
+        }
+      }
+    },
     "The app may not use the camera." : {
       "localizations" : {
         "fr" : {
@@ -41137,6 +41167,16 @@
         }
       }
     },
+    "This Plex account isn't allowed on this Seerr server. Its owner has to share the Plex server with it first, and let new Plex users sign in." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte Plex n’est pas autorisé sur ce serveur Seerr. Son propriétaire doit d’abord lui partager le serveur Plex et autoriser les nouveaux utilisateurs Plex à se connecter."
+          }
+        }
+      }
+    },
     "This programme has already ended." : {
       "localizations" : {
         "de" : {
@@ -41223,6 +41263,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這會從你的伺服器中移除該播放列表，其中的影片仍保留在資料庫中。"
+          }
+        }
+      }
+    },
+    "This Seerr server isn't connected to Plex. Sign in another way." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce serveur Seerr n’est pas relié à Plex. Connectez-vous autrement."
           }
         }
       }
@@ -43964,6 +44014,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "放大"
+          }
+        }
+      }
+    },
+    "Use Another Plex Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser un autre compte Plex"
           }
         }
       }

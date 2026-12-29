@@ -902,7 +902,7 @@ enum SettingsContent {
                 id: "seerrServer", title: "Requests",
                 kind: .navigationAction(.seerr,
                                         value: { SeerrSession.shared.account?.serverName ?? "" },
-                                        prepare: { addSourceDraft = AddSourceDraft() })),
+                                        prepare: prepareSeerr)),
             SettingsRowItem(
                 id: "tmdbServer", title: "TMDB",
                 kind: .navigationAction(.tmdb, value: { tmdbStatus }, prepare: { addSourceDraft = AddSourceDraft() }))

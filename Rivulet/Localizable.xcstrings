@@ -11691,6 +11691,16 @@
         }
       }
     },
+    "Continue as %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Continuer avec %@"
+          }
+        }
+      }
+    },
     "Continue Watching" : {
       "localizations" : {
         "de" : {
@@ -42422,6 +42432,16 @@
         }
       }
     },
+    "Shows a code to approve with a phone, for the person whose Plex account it is. Each person signs in with their own." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche un code à accepter avec un téléphone, pour la personne à qui appartient le compte Plex. Chacun se connecte avec le sien."
+          }
+        }
+      }
+    },
     "Shows a code to scan with the app on a phone. It opens the right servers, ready to sign in." : {
       "localizations" : {
         "fr" : {
@@ -43276,6 +43296,16 @@
         }
       }
     },
+    "Sign In with Plex" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se connecter avec Plex"
+          }
+        }
+      }
+    },
     "Sign in with the server, username and password from your IPTV provider (an Xtream Codes login). Rivulet loads the channels and guide." : {
       "localizations" : {
         "de" : {
@@ -43774,6 +43804,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在登入…"
+          }
+        }
+      }
+    },
+    "Signs in with the Plex account of this Apple TV. Seerr gets an access of its own to it, as on its web page, and no password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecte avec le compte Plex de cette Apple TV. Seerr y reçoit son propre accès, comme sur sa page web, et aucun mot de passe."
           }
         }
       }
@@ -50930,6 +50970,16 @@
         }
       }
     },
+    "This Plex account isn't allowed on this Seerr server. Its owner has to share the Plex server with it first, and let new Plex users sign in." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte Plex n’est pas autorisé sur ce serveur Seerr. Son propriétaire doit d’abord lui partager le serveur Plex et autoriser les nouveaux utilisateurs Plex à se connecter."
+          }
+        }
+      }
+    },
     "This programme has already ended." : {
       "localizations" : {
         "de" : {
@@ -51176,6 +51226,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此要求未完成。請稍候再試。"
+          }
+        }
+      }
+    },
+    "This Seerr server isn't connected to Plex. Sign in another way." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce serveur Seerr n’est pas relié à Plex. Connectez-vous autrement."
           }
         }
       }
@@ -54691,6 +54751,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Utilise aussi un deuxième serveur %@. Un titre présent sur les deux apparaît une fois."
+          }
+        }
+      }
+    },
+    "Use Another Plex Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utiliser un autre compte Plex"
           }
         }
       }

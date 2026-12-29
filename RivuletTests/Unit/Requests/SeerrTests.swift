@@ -183,6 +183,157 @@ final class SeerrClientTests: XCTestCase {
 }
 
 @MainActor
+final class SeerrPlexSignInTests: XCTestCase {
+    private let server = FakeSeerr()
+    private var defaults: UserDefaults!
+    private var session: SeerrSession!
+    private let suite = "SeerrPlexSignInTests"
+    private let signedInHeaders = ["Set-Cookie": "connect.sid=s%3Aplex; Path=/; HttpOnly"]
+
+    override func setUp() async throws {
+        defaults = UserDefaults(suiteName: suite)
+        defaults.removePersistentDomain(forName: suite)
+        session = SeerrSession(defaults: defaults, transport: server.transport)
+    }
+
+    override func tearDown() async throws {
+        defaults.removePersistentDomain(forName: suite)
+        KeychainHelper.delete(SeerrSession.credentialKey)
+        SeerrSession.forget(viewer: "lea")
+    }
+
+    /// plex.tv, which gives Seerr's token once someone has approved, by account token or after `waits` looks at the code.
+    nonisolated final class FakePlex: @unchecked Sendable {
+        var approvesAccount = true
+        var waits = 2
+        var tries = 200
+        private(set) var app: PlexApproval.App?
+        private(set) var approvedWith: String?
+        private var looks = 0
+
+        func approval(_ app: PlexApproval.App) -> PlexApproval {
+            self.app = app
+            var approval = PlexApproval(app: app)
+            approval.requestPin = { _ in ("ABCD", 7) }
+            approval.approve = { [self] _, token in
+                guard approvesAccount else { throw PlexAPIError.authenticationFailed }
+                approvedWith = token
+            }
+            approval.token = { [self] _, _ in
+                if approvedWith != nil { return "for-seerr" }
+                looks += 1
+                if looks == 1 { throw URLError(.networkConnectionLost) }
+                return looks > waits ? "for-seerr" : nil
+            }
+            approval.pause = {}
+            approval.tries = tries
+            return approval
+        }
+    }
+
+    private func settings(_ more: String = #""mediaServerType":1,"mediaServerLogin":true,"plexClientIdentifier":"seerr-id""#) {
+        server.respond("GET /settings/public", "{\"initialized\":true,\"applicationTitle\":\"Home\",\(more)}")
+        server.respond("POST /auth/plex", headers: signedInHeaders, #"{"id":5,"displayName":"Ana"}"#)
+    }
+
+    /// The codes shown on the way.
+    private func signIn(_ plex: FakePlex, account: String?) async throws -> [PlexApproval.Code] {
+        var codes: [PlexApproval.Code] = []
+        try await session.signInWithPlex(address: "seerr.local:5055", account: account, approval: plex.approval) { codes.append($0) }
+        return codes
+    }
+
+    private func assertThrows(_ expected: SeerrError, plex: FakePlex = FakePlex()) async {
+        do {
+            _ = try await signIn(plex, account: "mine")
+            XCTFail("expected \(expected)")
+        } catch { XCTAssertEqual(error as? SeerrError, expected) }
+        XCTAssertFalse(session.isSignedIn)
+    }
+
+    func test_theAccountHereApprovesAndItsTokenStaysHere() async throws {
+        settings()
+        let plex = FakePlex()
+        let codes = try await signIn(plex, account: "mine")
+        XCTAssertTrue(codes.isEmpty)
+        XCTAssertEqual(plex.app?.clientIdentifier, "seerr-id")
+        XCTAssertEqual(plex.approvedWith, "mine")
+        XCTAssertEqual(session.account?.userName, "Ana")
+        let sent = try JSONDecoder().decode([String: String].self, from: XCTUnwrap(server.requests.last?.httpBody))
+        XCTAssertEqual(sent, ["authToken": "for-seerr"])
+        XCTAssertEqual(KeychainHelper.get(SeerrSession.credentialKey), "session:s%3Aplex")
+    }
+
+    func test_anotherAccount_approvesTheCode() async throws {
+        settings()
+        let codes = try await signIn(FakePlex(), account: nil)
+        XCTAssertEqual(codes.map(\.text), ["ABCD"])
+        XCTAssertTrue(session.isSignedIn)
+    }
+
+    func test_theCodeShowsWhenPlexRefusesTheAccountHere() async throws {
+        settings()
+        let plex = FakePlex()
+        plex.approvesAccount = false
+        let codes = try await signIn(plex, account: "mine")
+        XCTAssertEqual(codes.count, 1)
+        XCTAssertTrue(session.isSignedIn)
+    }
+
+    func test_aCodeNobodyApproves_expires() async {
+        settings()
+        let plex = FakePlex()
+        (plex.waits, plex.tries) = (100, 5)
+        do {
+            _ = try await signIn(plex, account: nil)
+            XCTFail("expected an expired code")
+        } catch { XCTAssertTrue(error is PlexApproval.Failure) }
+        XCTAssertFalse(session.isSignedIn)
+    }
+
+    func test_nothingIsAskedOfPlexForAServerThatCannotTakeIt() async {
+        let plex = FakePlex()
+        settings(#""mediaServerType":3"#)
+        await assertThrows(.notForPlex, plex: plex)
+        settings(#""mediaServerType":4"#)
+        await assertThrows(.notForPlex, plex: plex)
+        settings(#""mediaServerType":1,"mediaServerLogin":false"#)
+        await assertThrows(.signInDisabled, plex: plex)
+        server.respond("GET /settings/public", #"{"initialized":false,"mediaServerType":1}"#)
+        await assertThrows(.notSeerr, plex: plex)
+        XCTAssertNil(plex.app)
+    }
+
+    func test_aPersonTheServerDoesNotKnow() async {
+        settings()
+        server.respond("POST /auth/plex", status: 403, #"{"message":"Access denied."}"#)
+        await assertThrows(.plexNotInvited)
+    }
+
+    func test_anOverseerr_isForPlexWithoutSayingSo() async throws {
+        settings(#""localLogin":true"#)
+        let plex = FakePlex()
+        _ = try await signIn(plex, account: "mine")
+        XCTAssertNotNil(plex.app.flatMap { UUID(uuidString: $0.clientIdentifier) })
+        XCTAssertTrue(session.isSignedIn)
+    }
+
+    func test_theOthersAtHomeAreLedToPlexWithTheirOwnAccount() async throws {
+        settings()
+        _ = try await signIn(FakePlex(), account: "mine")
+        session.use(viewer: "lea")
+        XCTAssertEqual(session.suggestedMethod, .plex)
+        XCTAssertNil(session.plexAccount)
+        XCTAssertFalse(session.isSignedIn)
+    }
+
+    func test_anAccountStoredBefore_stillReads() throws {
+        let old = #"{"serverURL":"http://seerr.local:5055","serverName":"Home","userID":4,"userName":"Ana"}"#
+        XCTAssertNil(try JSONDecoder().decode(SeerrSession.Account.self, from: Data(old.utf8)).isForPlex)
+    }
+}
+
+@MainActor
 final class SeerrFeedTests: XCTestCase {
     private let server = FakeSeerr()
     private var defaults: UserDefaults!

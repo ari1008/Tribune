@@ -129,24 +129,7 @@ private struct IOSTrackingServiceView: View {
 
     private func approval(_ code: TrackingDeviceCode) -> some View {
         Section {
-            VStack(spacing: 16) {
-                if let image = QRCode.image(code.page.absoluteString, side: 600) {
-                    Image(decorative: image, scale: 1)
-                        .resizable()
-                        .interpolation(.none)
-                        .scaledToFit()
-                        .frame(width: 200, height: 200)
-                        .padding(12)
-                        .background(.white, in: .rect(cornerRadius: 16))
-                }
-                Text(verbatim: code.userCode)
-                    .font(.title.monospaced().bold())
-                    .textSelection(.enabled)
-                    .speechSpellsOutCharacters()
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 8)
-            .listRowSeparator(.hidden)
+            IOSApprovalCode(code: code.userCode, page: code.page)
             if service.pageHasCode {
                 Button("Open \(service.name)") { openURL(code.page) }
             } else {

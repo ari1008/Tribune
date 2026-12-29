@@ -317,16 +317,16 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
 
     // MARK: - Authentication
 
-    /// Request a PIN code for authentication
-    func requestPin() async throws -> (pinCode: String, pinId: Int) {
+    /// Request a PIN code for authentication, for this app or for another one (`PlexApproval`)
+    func requestPin(for app: PlexApproval.App? = nil) async throws -> (pinCode: String, pinId: Int) {
         let url = URL(string: "https://plex.tv/api/v2/pins")!
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
         request.addValue("application/json", forHTTPHeaderField: "Accept")
-        request.addValue(PlexAPI.clientIdentifier, forHTTPHeaderField: "X-Plex-Client-Identifier")
-        request.addValue(PlexAPI.productName, forHTTPHeaderField: "X-Plex-Product")
+        request.addValue(app?.clientIdentifier ?? PlexAPI.clientIdentifier, forHTTPHeaderField: "X-Plex-Client-Identifier")
+        request.addValue(app?.name ?? PlexAPI.productName, forHTTPHeaderField: "X-Plex-Product")
         request.addValue(PlexAPI.platform, forHTTPHeaderField: "X-Plex-Platform")
-        request.addValue(PlexAPI.playerTitle, forHTTPHeaderField: "X-Plex-Device-Name")
+        request.addValue(app?.name ?? PlexAPI.playerTitle, forHTTPHeaderField: "X-Plex-Device-Name")
 
         let (data, response) = try await session.data(for: request)
 
@@ -344,13 +344,33 @@ class PlexNetworkManager: NSObject, @unchecked Sendable {
         return (pinCode, pinId)
     }
 
+    /// Approves a PIN with an account already signed in, as plex.tv/link does once the code is typed.
+    func approvePin(code: String, authToken: String) async throws {
+        var request = URLRequest(url: URL(string: "https://plex.tv/api/v2/pins/link")!)
+        request.httpMethod = "PUT"
+        request.addValue("application/json", forHTTPHeaderField: "Accept")
+        request.addValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        request.addValue(PlexAPI.clientIdentifier, forHTTPHeaderField: "X-Plex-Client-Identifier")
+        request.addValue(authToken, forHTTPHeaderField: "X-Plex-Token")
+        // What plex.tv's own link page says it is.
+        request.addValue("Plex SSO", forHTTPHeaderField: "X-Plex-Product")
+        var form = URLComponents()
+        form.queryItems = [URLQueryItem(name: "code", value: code)]
+        request.httpBody = Data((form.percentEncodedQuery ?? "").utf8)
+
+        let (_, response) = try await session.data(for: request)
+        guard let status = (response as? HTTPURLResponse)?.statusCode, 200..<300 ~= status else {
+            throw PlexAPIError.authenticationFailed
+        }
+    }
+
     /// Check if PIN has been authenticated
-    func checkPinAuthentication(pinId: Int) async throws -> String? {
+    func checkPinAuthentication(pinId: Int, for app: PlexApproval.App? = nil) async throws -> String? {
         let url = URL(string: "https://plex.tv/api/v2/pins/\(pinId)")!
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.addValue("application/json", forHTTPHeaderField: "Accept")
-        request.addValue(PlexAPI.clientIdentifier, forHTTPHeaderField: "X-Plex-Client-Identifier")
+        request.addValue(app?.clientIdentifier ?? PlexAPI.clientIdentifier, forHTTPHeaderField: "X-Plex-Client-Identifier")
 
         let (data, response) = try await session.data(for: request)
 

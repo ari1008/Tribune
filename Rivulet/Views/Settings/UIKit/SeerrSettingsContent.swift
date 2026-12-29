@@ -3,7 +3,7 @@
 
 import UIKit
 
-/// Settings > Servers > Seerr. Signed out: the address, then the account to use.
+/// Settings > Servers > Requests. Signed out: the address, then the account to use.
 /// Signed in: the server, the user and Sign Out.
 extension SettingsContent {
 
@@ -13,11 +13,11 @@ extension SettingsContent {
     /// The home's server, for anyone but the first person: they only have an account of their own to give.
     private static var seerrHome: URL? { ViewerStore.shared.isManager ? nil : SeerrSession.shared.homeServer }
 
-    /// Before the page opens outside of Settings, for someone who has no Servers page.
+    /// Before the page opens, from Servers or from Requests, for someone who has no Servers page.
     static func prepareSeerr() {
         let draft = AddSourceDraft()
         draft.serverURL = seerrHome?.absoluteString ?? ""
-        seerrMethod = SeerrSession.shared.homeMethod
+        seerrMethod = SeerrSession.shared.suggestedMethod
         addSourceDraft = draft
     }
 
@@ -41,10 +41,41 @@ extension SettingsContent {
             ]
         }
         guard let draft = addSourceDraft else { return [] }
-        return (seerrHome == nil ? [seerrAddress(draft).row] : []) + [.header("Sign In With")] + seerrMethods(draft) + seerrAccount(draft).map(\.row) + [
-            SettingsRowItem(id: "seerrSignIn", title: draft.status == .checking ? "Signing In…" : "Sign In",
-                            kind: .action(destructive: false, handler: { vc in signInSeerr(draft, on: vc) }))
+        return (seerrHome == nil ? [seerrAddress(draft).row] : []) + [.header("Sign In With")] + seerrMethods(draft)
+            + (seerrMethod == .plex ? seerrPlex(draft) : seerrAccount(draft).map(\.row) + [seerrSignIn(draft)])
+    }
+
+    private static func seerrSignIn(_ draft: AddSourceDraft) -> SettingsRowItem {
+        SettingsRowItem(id: "seerrSignIn", title: draft.status == .checking ? "Signing In…" : "Sign In",
+                        kind: .action(destructive: false, handler: { vc in signInSeerr(draft, on: vc) }))
+    }
+
+    /// One press with the Plex account signed in here, or a code to approve on a phone.
+    private static func seerrPlex(_ draft: AddSourceDraft) -> [SettingsRowItem] {
+        func row(_ id: String, _ title: String.LocalizationValue, account: String?) -> SettingsRowItem {
+            SettingsRowItem(id: id, title: title, kind: .action(destructive: false, handler: { vc in signInSeerrWithPlex(draft, account: account, on: vc) }))
+        }
+        guard let account = SeerrSession.shared.plexAccount else { return [row("seerrPlex", "Sign In with Plex", account: nil)] }
+        return [
+            account.name.map { row("seerrPlexHere", "Continue as \($0)", account: account.token) } ?? row("seerrPlexHere", "Continue", account: account.token),
+            row("seerrPlex", "Use Another Plex Account", account: nil),
         ]
+    }
+
+    private static func signInSeerrWithPlex(_ draft: AddSourceDraft, account: String?, on vc: UIViewController) {
+        let settings = vc as? SettingsPageViewController
+        guard !draft.serverURL.isEmpty else {
+            return fail(draft, page: settings, title: String(localized: "Couldn't Sign In"), message: String(localized: "Enter your server's address."))
+        }
+        let page = SeerrPlexSignInViewController(address: draft.serverURL, account: account)
+        page.onClose = { [weak settings, weak page] in
+            if let failure = page?.failure {
+                fail(draft, page: settings, title: String(localized: "Couldn't Sign In"), message: failure)
+            } else if page?.isDone == true {
+                finish(settings, draft: draft)
+            }
+        }
+        vc.present(page, animated: true)
     }
 
     private static func seerrMethods(_ draft: AddSourceDraft) -> [SettingsRowItem] {
@@ -57,6 +88,7 @@ extension SettingsContent {
                 }))
         }
         return [
+            row("seerrWithPlex", "Plex Account", .plex),
             row("seerrWithMediaServer", "Emby or Jellyfin Account", .mediaServer),
             row("seerrWithAccount", "Seerr Account", .seerr),
             row("seerrWithSilo", "\(MediaProviderKind.silo.displayName) Account", .silo),
@@ -84,6 +116,7 @@ extension SettingsContent {
         }
         let silo = MediaProviderKind.silo.displayName
         return switch seerrMethod {
+        case .plex: []
         case .mediaServer: [user("Username", "Enter your Emby or Jellyfin username."),
                             secret("Password", "Enter your Emby or Jellyfin password. Leave it empty if you have none.", placeholder: "None")]
         case .seerr: [user("Email", "Enter the email of your Seerr account."),
@@ -112,5 +145,34 @@ extension SettingsContent {
                 fail(draft, page: page, title: String(localized: "Couldn't Sign In"), message: error.localizedDescription)
             }
         }
+    }
+}
+
+/// The Plex account's approval: at once with the account signed in here, else on the phone of the person whose account it is.
+private final class SeerrPlexSignInViewController: PhoneSignInViewController {
+    private let address: String
+    private let account: String?
+    private(set) var failure: String?
+    private(set) var isDone = false
+
+    init(address: String, account: String?) {
+        self.address = address
+        self.account = account
+        super.init(service: "Plex")
+    }
+
+    override func follow() async {
+        do {
+            try await SeerrSession.shared.signInWithPlex(address: address, account: account) { [weak self] code in
+                self?.show(Step(link: code.page.absoluteString,
+                                message: String(localized: "Scan with the phone of the person whose account it is, then approve."),
+                                detail: "plex.tv/link", code: code.text))
+            }
+            isDone = true
+        } catch {
+            if Task.isCancelled || isCancellationError(error) { return }
+            failure = error.localizedDescription
+        }
+        dismiss(animated: true)
     }
 }

@@ -543,6 +543,14 @@ enum SettingsDescriptorStore {
             icon: "key",
             description: "Used once, to sign in. Rivulet keeps the session the server returns, not the password. An API key is kept in the Keychain."
         ),
+        "seerrPlexHere": SettingDescriptor(
+            icon: "person.crop.circle.badge.checkmark",
+            description: "Signs in with the Plex account of this Apple TV. Seerr gets an access of its own to it, as on its web page, and no password."
+        ),
+        "seerrPlex": SettingDescriptor(
+            icon: "qrcode",
+            description: "Shows a code to approve with a phone, for the person whose Plex account it is. Each person signs in with their own."
+        ),
         "seerrSignIn": SettingDescriptor(
             icon: "link",
             description: "Check the server and sign in."
