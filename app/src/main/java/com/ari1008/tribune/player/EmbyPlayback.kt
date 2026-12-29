@@ -119,13 +119,21 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
                 opening = ready
                 if (first) {
                     audioIndex = ready.source.defaultAudioStreamIndex ?: ready.source.mediaStreams.firstOrNull { it.type == "Audio" }?.index
-                    subtitleIndex = ready.source.defaultSubtitleStreamIndex?.takeIf { it >= 0 && beside.chosen == null }
                 }
                 sounds = ready.source.mediaStreams.filter { it.type == "Audio" && !it.isExternal }
                 audioTracks = sounds.map { it.track() }
                 // A picture subtitle beside the file cannot be fetched on its own.
                 texts = ready.source.mediaStreams.filter { it.type == "Subtitle" && (it.isTextSubtitleStream || !it.isExternal) }
                 subtitles = texts.map { it.track() }
+                if (first) {
+                    val usual = ready.source.defaultSubtitleStreamIndex?.takeIf { it >= 0 && beside.chosen == null }
+                    subtitleIndex = firstSubtitle(usual)
+                    // The server is drawing another one on the picture.
+                    if (ready.converted && subtitleIndex != usual && (drawnByServer(usual) || drawnByServer(subtitleIndex))) {
+                        player.playWhenReady = true
+                        return@launch load(startMs, convert = true)
+                    }
+                }
                 show(ready, startMs, play = first || player.playWhenReady)
             } catch (e: CancellationException) {
                 throw e
@@ -150,7 +158,10 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
         return Opening(server.resolve(url), source, info.playSessionId, true)
     }
 
-    private fun EmbyStream.track() = Track(index, displayTitle ?: title ?: language)
+    private fun EmbyStream.track() = Track(
+        index, displayTitle ?: title ?: language, language, isForced || SubtitleChoice.saysForced(title, displayTitle),
+        SubtitleChoice.saysForHardOfHearing(title, displayTitle), isText = isTextSubtitleStream,
+    )
     private var pictureFailed = false
 
     private fun show(ready: Opening, startMs: Long, play: Boolean) {
@@ -184,9 +195,10 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
         if (opening?.converted == true) load(player.currentPosition, convert = true) else applyTracks(player.currentTracks)
     }
 
+    private fun drawnByServer(i: Int?) = texts.firstOrNull { it.index == i }?.isTextSubtitleStream == false
+
     override fun chooseSubtitle(index: Int?) {
         if (index == subtitleIndex) return
-        fun drawnByServer(i: Int?) = texts.firstOrNull { it.index == i }?.isTextSubtitleStream == false
         val before = subtitleIndex
         subtitleIndex = index
         val ready = opening ?: return

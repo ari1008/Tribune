@@ -26,11 +26,14 @@ import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.stutter.StallLog
 import com.ari1008.tribune.stutter.StutterFacts
 import com.ari1008.tribune.stutter.StutterSubject
+import com.ari1008.tribune.subtitles.Languages
+import com.ari1008.tribune.subtitles.RankedSubtitle
 import com.ari1008.tribune.subtitles.SubtitleFile
 import com.ari1008.tribune.subtitles.SubtitleQuery
 import com.ari1008.tribune.subtitles.SubtitleSearch
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
@@ -38,7 +41,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** A sound track or a subtitle, as the player's list shows it. */
-data class Track(val index: Int, val name: String?)
+data class Track(
+    val index: Int, val name: String?, val language: String? = null,
+    /** Only the lines in a foreign language. */ val isForced: Boolean = false, val isForHardOfHearing: Boolean = false,
+    /** Words, and not pictures of them. */ val isText: Boolean = true,
+)
 
 /** Plays one title after another. What the player's page shows and presses is here; each source says how a title is opened and what it is told. */
 @OptIn(UnstableApi::class)
@@ -117,16 +124,114 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
 
     /** One subtitle at a time, from the title or from this device. */
     fun pickSubtitle(index: Int?) {
+        search?.leave(); notice = null
+        asked = index != null
+        subtitles.firstOrNull { it.index == index }?.let { t -> Languages.alpha2(t.language)?.let { askedLanguage = it } }
+        turnOn(index)
+    }
+    fun pickBeside(id: String) {
+        search?.leave(); notice = null
+        asked = true
+        beside.files.firstOrNull { it.id == id }?.let { f -> Languages.alpha2(f.language)?.let { askedLanguage = it } }
+        turnOnBeside(id)
+    }
+    private fun turnOn(index: Int?) {
         beside.choose(null); chooseSubtitle(index)
         key?.let { app.added.select(it, null) }
         applyDelay()
     }
-    fun pickBeside(id: String) {
+    private fun turnOnBeside(id: String) {
         if (subtitleIndex != null) chooseSubtitle(null)
         beside.choose(id)
         key?.let { app.added.select(it, id) }
         applyDelay()
     }
+
+    // Subtitles without looking for them
+
+    /** What the person asked for here, on or off. It lasts for the episodes that follow. */
+    private var asked: Boolean? = null
+    private var askedLanguage: String? = null
+    private val language get() = askedLanguage ?: app.tastes.state.value.wanted
+
+    /** What the page says of a subtitle that was looked for. */
+    enum class Notice { SEARCHING, FOUND, NOTHING, NO_SOURCE, FAILED }
+    var notice by mutableStateOf<Notice?>(null); private set
+    /** In whose language it was looked for. */
+    var noticeLanguage by mutableStateOf(""); private set
+    private var noticeEnd: Job? = null
+    private fun say(what: Notice) {
+        notice = what; noticeLanguage = language
+        noticeEnd?.cancel()
+        if (what != Notice.SEARCHING) noticeEnd = scope.launch { delay(6_000); notice = null }
+    }
+
+    /** The dialogue is written on screen; a few foreign lines are not that. */
+    val hasSubtitles: Boolean get() = beside.chosen != null || subtitleIndex?.let { i -> subtitles.firstOrNull { it.index == i }?.isForced != true } ?: false
+    /** Some can be turned on, or looked for. */
+    val mayHaveSubtitles: Boolean get() = search != null || subtitles.isNotEmpty() || beside.files.isNotEmpty()
+    /** The one on screen came from a service, which may have others in better time. */
+    val isFromOnline: Boolean get() = onlineId != null
+    private val onlineId: String? get() = beside.chosen?.let { id -> key?.let { k -> app.added.of(k).files.firstOrNull { it.id == id }?.onlineId } }
+
+    /** One press: on, whatever that takes, or off. */
+    fun toggleSubtitles() {
+        if (search?.isBringing == true) { search?.leave(); notice = null; asked = false; return }
+        if (hasSubtitles) return pickSubtitle(null)
+        asked = true
+        val own = SubtitleChoice.best(subtitles, language)
+        if (own != null) turnOn(own) else lookElsewhere(byHand = true)
+    }
+
+    /** Those on screen are out of time: others are tried, one after the other. */
+    fun nextOnline() = bring(byHand = true)
+
+    /** The subtitle a title starts with, once its tracks are known. [usual] is the server's choice. */
+    protected fun firstSubtitle(usual: Int?): Int? {
+        // One was picked for this very title.
+        if (beside.chosen != null) return null
+        val spoken = audioTracks.firstOrNull { it.index == audioIndex }?.language
+        return when (SubtitleChoice.wants(app.tastes.state.value.mode, asked, spoken, language)) {
+            null -> usual
+            false -> SubtitleChoice.forced(subtitles, language)
+            true -> SubtitleChoice.best(subtitles, language, usual) ?: run { lookElsewhere(byHand = false); null }
+        }
+    }
+
+    /** The title has none of its own in the language. */
+    private fun lookElsewhere(byHand: Boolean) {
+        beside.files.firstOrNull { Languages.alpha2(it.language) == language && !SubtitleChoice.saysForced(it.name) }?.let { return turnOnBeside(it.id) }
+        if (byHand || app.tastes.state.value.looksOnline) bring(byHand)
+    }
+
+    private fun bring(byHand: Boolean) {
+        val playing = title ?: return
+        val search = search ?: return nothingFound(byHand, Notice.NOTHING)
+        say(Notice.SEARCHING)
+        scope.launch {
+            val may = mayBeNamed(playing)
+            if (title != playing || notice != Notice.SEARCHING) return@launch
+            if (!may) return@launch nothingFound(byHand, Notice.NOTHING)
+            // Alone, only one that should be in time: a late one is worse than none for who did not ask.
+            search.bring(language, { byHand || it.match != RankedSubtitle.Match.OTHER_RELEASE && !it.subtitle.isMachineMade }) { outcome ->
+                when (outcome) {
+                    SubtitleSearch.Outcome.FOUND -> say(Notice.FOUND)
+                    SubtitleSearch.Outcome.NOTHING -> nothingFound(byHand, Notice.NOTHING)
+                    // Who did not ask has no account to add.
+                    SubtitleSearch.Outcome.NO_SOURCE -> nothingFound(byHand, if (byHand) Notice.NO_SOURCE else Notice.NOTHING)
+                    SubtitleSearch.Outcome.FAILED -> nothingFound(byHand, Notice.FAILED)
+                }
+            }
+        }
+    }
+
+    private fun nothingFound(byHand: Boolean, why: Notice) {
+        val nameless = if (hasSubtitles) null else SubtitleChoice.nameless(subtitles)
+        if (byHand && nameless != null) { notice = null; turnOn(nameless) } else say(why)
+    }
+
+    /** Whether the services may hear of this title without the person asking for a search. */
+    protected open suspend fun mayBeNamed(title: Title): Boolean = true
 
     // The delay belongs to one subtitle: another file has its own timing.
     private val track get() = beside.chosen ?: subtitleIndex?.let { "own:$it" }
@@ -154,7 +259,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
         val key = key ?: return
         val added = app.added.add(key, file, name, language, onlineId)
         beside.also(listOf(BesideFile(added.id, app.added.file(key, added), added.name, added.language, isAdded = true)))
-        pickBeside(added.id)
+        turnOnBeside(added.id)
     }
 
     fun removeSubtitle(id: String) { beside.remove(id); key?.let { app.added.remove(it, id) }; applyDelay() }
@@ -169,11 +274,13 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
 
     protected fun begin(title: Title) {
         scrobbler.stop(positionMs, durationMs)
+        search?.stop(); noticeEnd?.cancel(); notice = null
         beside.clear(); shift.ms = 0; stalls.begin()
+        audioTracks = emptyList(); subtitles = emptyList()
         this.title = title
         val key = owner(title)?.let { "$it|${title.id}" }.also { key = it }
         // Nobody makes subtitles for a recording.
-        search = if (key == null) null else SubtitleSearch(scope, app.subtitles.languages, { app.subtitles.sources }, ::subtitleQuery, { file, from, name -> addSubtitle(file, name, from.language, from.id) })
+        search = if (key == null) null else SubtitleSearch(scope, (listOf(language) + app.subtitles.languages).distinct().take(2), { app.subtitles.sources }, ::subtitleQuery, { file, from, name -> addSubtitle(file, name, from.language, from.id) }, { onlineId })
         audioIndex = null; subtitleIndex = null; next = null; skips = emptyList(); finished = false; isSilent = false
         durationMs = title.runtimeMs
         if (key != null) {

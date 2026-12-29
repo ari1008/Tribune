@@ -96,6 +96,7 @@ import com.ari1008.tribune.sport.SportsHub
 import com.ari1008.tribune.subtitles.AddedSubtitles
 import com.ari1008.tribune.subtitles.SubtitleAccounts
 import com.ari1008.tribune.subtitles.SubtitleHttp
+import com.ari1008.tribune.subtitles.SubtitleTastes
 import com.ari1008.tribune.tailnet.Tailnet
 import com.ari1008.tribune.tracking.Scrobbler
 import com.ari1008.tribune.tracking.TokenStore
@@ -137,7 +138,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** Who shares the app. */
     val people: PeopleStore by lazy {
         PeopleStore(getSharedPreferences("people", Context.MODE_PRIVATE), { LockCode(vault, "code_$it") }, ::personChanged) { who ->
-            sport.forget(who); homeStore.forget(who); home.live.forget(who); home.films.forget(who); hub(who).forget(); hubs.remove(who)
+            sport.forget(who); homeStore.forget(who); tastes.forget(who); home.live.forget(who); home.films.forget(who); hub(who).forget(); hubs.remove(who)
             requests(who).signOut(); centers.remove(who); ready.forget(who)
             background.launch { teamRecorder.teams.forget(who) }; recordings.removeAll(who); subscriptions.remove(who)?.discard()
             accounts.keepOwn(who, emptyList())
@@ -146,7 +147,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private fun personChanged() {
         adults.shut(); folderLock.shut(); music.stop(); ready.leave()
         _subscription.value = theirs()
-        sport.reload(); homeStore.reload(); subscriptions.values.forEach { it.live.reload(); it.films.reload() }; tracking.retryPending()
+        sport.reload(); homeStore.reload(); tastes.reload(); subscriptions.values.forEach { it.live.reload(); it.films.reload() }; tracking.retryPending()
         gather()
     }
     private val viewer get() = people.state.value.suffix
@@ -198,6 +199,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         SubtitleHttp(http.newBuilder().callTimeout(15, TimeUnit.SECONDS).followSslRedirects(false).testServices(this).build())
     }
     val subtitles by lazy { SubtitleAccounts(vault, services) }
+    /** How the person here likes them. */
+    val tastes by lazy { SubtitleTastes(getSharedPreferences("tastes", Context.MODE_PRIVATE)) { viewer } }
     val added by lazy { AddedSubtitles(filesDir.resolve("subtitles")) }
 
     private val serviceHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(25, TimeUnit.SECONDS).testServices(this).build()) }

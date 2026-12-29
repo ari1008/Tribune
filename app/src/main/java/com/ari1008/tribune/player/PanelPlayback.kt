@@ -86,6 +86,8 @@ class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFi
     }
 
     override fun owner(title: Title) = films.owner
+    // Never a film kept behind the lock, nor one known by a loose name alone.
+    override suspend fun mayBeNamed(title: Title) = app.tracked(title) != null
 
     override fun retry() = load(positionMs)
 

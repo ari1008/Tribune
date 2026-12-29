@@ -24,6 +24,8 @@ class SubtitleSearch(
     private val query: suspend (List<String>) -> SubtitleQuery?,
     /** Keeps the file and turns it on. */
     private val install: suspend (SubtitleFile, OnlineSubtitle, String) -> Unit,
+    /** The one on screen: "next" is another one. */
+    private val current: () -> String? = { null },
     private val limitMs: Long = 15_000,
 ) {
     var isSearching by mutableStateOf(false); private set
@@ -41,6 +43,8 @@ class SubtitleSearch(
     /** Why the last pick failed. */
     var failure by mutableStateOf<SubtitleError?>(null); private set
     var nothingLeft by mutableStateOf(false); private set
+    /** Looking for one to turn on by itself, from the search to the file. */
+    var isBringing by mutableStateOf(false); private set
     private var known: SubtitleQuery? = null
     private var asked: Set<SubtitleService> = emptySet()
     /** Given to the person already, or impossible to open: "next" moves past them. */
@@ -91,17 +95,38 @@ class SubtitleSearch(
     fun takeNext() = pick {
         // A few in a row can be broken; more than that is the services' trouble, not the files'.
         repeat(4) {
-            val next = SubtitleRanking.best(results, languages.first(), tried) ?: run { nothingLeft = failure == null; return@pick }
+            val next = SubtitleRanking.best(results, languages.first(), tried + inUse()) ?: run { nothingLeft = failure == null; return@pick }
             fetch(next)
             if (failure == null) return@pick
         }
     }
 
-    private fun pick(what: suspend () -> Unit) {
+    private fun pick(bringing: Boolean = false, what: suspend () -> Unit) {
         pick?.cancel()
+        isBringing = bringing
         failure = null; nothingLeft = false
-        pick = scope.launch { try { what() } finally { if (isActive) fetching = null } }
+        pick = scope.launch { try { what() } finally { if (isActive) { fetching = null; isBringing = false } } }
     }
+
+    enum class Outcome { FOUND, NOTHING, NO_SOURCE, FAILED }
+
+    /** Searches, then turns on the best one that [fits], or the next best when one is on already. */
+    fun bring(language: String, fits: (RankedSubtitle) -> Boolean = { true }, done: (Outcome) -> Unit) = pick(bringing = true) {
+        if (language != languages.first()) change(language) else start()
+        search?.join()
+        if (!hasSources) return@pick done(Outcome.NO_SOURCE)
+        repeat(4) {
+            val next = SubtitleRanking.best(results.filter(fits), language, tried + inUse())
+                ?: return@pick done(if (failure != null || results.isEmpty() && problems.isNotEmpty()) Outcome.FAILED else Outcome.NOTHING)
+            fetch(next)
+            if (failure == null) return@pick done(Outcome.FOUND)
+        }
+        done(Outcome.FAILED)
+    }
+    /** The person chose otherwise, or the title is over: nothing more is turned on. */
+    fun leave() { pick?.cancel(); fetching = null; isBringing = false }
+    fun stop() { leave(); search?.cancel(); isSearching = false }
+    private fun inUse(): Set<String> { val id = current() ?: return emptySet(); return results.filter { row -> row.copies.any { it.id == id } }.mapTo(HashSet()) { it.id } }
 
     /** From another service when its own refuses. */
     private suspend fun fetch(item: RankedSubtitle) {
