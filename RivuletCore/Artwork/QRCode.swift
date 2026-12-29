@@ -13,6 +13,7 @@ nonisolated enum QRCode {
         guard let code = generator.outputImage else { return nil }
         let factor = max(floor(side / code.extent.width), 1)
         let scaled = code.samplingNearest().transformed(by: CGAffineTransform(scaleX: factor, y: factor))
-        return CIContext().createCGImage(scaled, from: scaled.extent)
+        // Drawn by the processor: the first use of the graphics chip compiles shaders, which froze the page for seconds.
+        return CIContext(options: [.useSoftwareRenderer: true]).createCGImage(scaled, from: scaled.extent)
     }
 }
