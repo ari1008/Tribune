@@ -98,7 +98,7 @@ final class TailnetNode {
         let name = "tribune-" + model.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }
         Self.start(folder: folder.path, name: name, control: control,
                    keys: KeychainHelper.get(Self.keysName, service: Self.keysService) ?? "")
-        TailnetRoutes.shared.use { Self.openDoor($0, $1, $2) }
+        TailnetRoutes.shared.use({ Self.openDoor($0, $1, $2) }, isHome: { Self.isHome($0) })
         followKeys()
         // What the settings say of it, until it is in.
         Task {
@@ -167,12 +167,14 @@ final class TailnetNode {
         return given == 0 ? nil : Int(given)
     }
 
+    nonisolated private static func isHome(_ door: Int) -> Bool { TailnetIsHome(Int32(door)) != 0 }
     nonisolated private static func wake() { TailnetWake() }
     nonisolated private static func signOut() { _ = text(TailnetSignOut()); TailnetStop() }
     #else
     nonisolated private static func start(folder: String, name: String, control: String, keys: String) {}
     nonisolated private static func readStatus() -> Status { Status() }
     nonisolated private static func openDoor(_ host: String, _ port: Int, _ wanted: Int) -> Int? { nil }
+    nonisolated private static func isHome(_ door: Int) -> Bool { false }
     nonisolated private static func wake() {}
     nonisolated private static func signOut() {}
     #endif

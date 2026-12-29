@@ -48,6 +48,22 @@ final class TailnetRoutesTests: XCTestCase {
         XCTAssertFalse(routes.isDoor("http://nas:5055"))
     }
 
+    /// At home, Tailscale stays inside the home network: such a server is not a distant one.
+    func testAServerBehindADoorIsAtHomeWhenTheNodeSaysSo() {
+        let routes = routes()
+        let door = routes.route(URL(string: "http://nas:5055/api/v1")!)
+        XCTAssertFalse(routes.isHome(door))
+        var isHome = true
+        routes.use({ _, port, _ in 20000 + port }, isHome: { port in port == 25055 && isHome })
+        XCTAssertTrue(routes.isHome(door))
+        XCTAssertFalse(routes.isHome(URL(string: "http://127.0.0.1:8096")!))
+        XCTAssertFalse(routes.isHome(URL(string: "http://nas:5055")!))
+        isHome = false
+        XCTAssertFalse(routes.isHome(door))
+        routes.use(nil)
+        XCTAssertFalse(routes.isHome(door))
+    }
+
     func testTheNextRunAsksForTheSameDoors() {
         _ = routes().route(URL(string: "http://nas:5055")!)
         var asked: [[Int]] = []

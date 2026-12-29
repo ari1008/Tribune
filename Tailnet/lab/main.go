@@ -5,6 +5,7 @@
 // which sends as many zeros as asked: /zeros?mb=500.
 //
 //	go run . -sign-in    a new device waits until its sign-in page is opened, or GET /approve?url= on the helper port
+//	GET /cut on the helper port    the internet is down: no control server and no relay any more
 package main
 
 import (
@@ -25,6 +26,7 @@ import (
 
 	"tailscale.com/envknob"
 	"tailscale.com/tailcfg"
+	"tailscale.com/tailcfg/nodecap"
 	"tailscale.com/tsnet"
 	"tailscale.com/tstest/integration"
 	"tailscale.com/tstest/integration/testcontrol"
@@ -33,9 +35,46 @@ import (
 
 type bench struct{ testing.TB }
 
+// What stops the relay.
+var cleanups []func()
+
+// cuttable is a listener whose connections can all be cut, and no other taken, as when the internet is down.
+type cuttable struct {
+	net.Listener
+	mu    sync.Mutex
+	conns []net.Conn
+	isCut bool
+}
+
+func (c *cuttable) Accept() (net.Conn, error) {
+	for {
+		conn, err := c.Listener.Accept()
+		if err != nil {
+			return nil, err
+		}
+		c.mu.Lock()
+		if !c.isCut {
+			c.conns = append(c.conns, conn)
+			c.mu.Unlock()
+			return conn, nil
+		}
+		c.mu.Unlock()
+		conn.Close()
+	}
+}
+
+func (c *cuttable) cut() {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.isCut = true
+	for _, conn := range c.conns {
+		conn.Close()
+	}
+}
+
 func (bench) Helper()                   {}
 func (bench) Logf(string, ...any)       {}
-func (bench) Cleanup(func())            {}
+func (bench) Cleanup(f func())          { cleanups = append(cleanups, f) }
 func (bench) Fatal(a ...any)            { log.Fatal(a...) }
 func (bench) Fatalf(f string, a ...any) { log.Fatalf(f, a...) }
 
@@ -44,6 +83,7 @@ func main() {
 	ports := flag.String("ports", "32400", "ports of nas, answered by the same ports here")
 	base := flag.Int("base", 8300, "control server here, helper on the next port")
 	relayOnly := flag.Bool("relay-only", false, "no direct path")
+	forget := flag.Bool("forget", false, "devices do not keep the list of machines, as a network may ask")
 	flag.Parse()
 	envknob.SetNoLogsNoSupport()
 	if *relayOnly {
@@ -55,10 +95,15 @@ func main() {
 		MagicDNSDomain: "essai.ts.net", AllNodesSameUser: true, AllOnline: true,
 		DNSConfig: &tailcfg.DNSConfig{Proxied: true},
 	}
-	front, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *base))
+	if !*forget {
+		// As Tailscale's own control server does since October 2026.
+		control.DefaultNodeCapabilities = &tailcfg.NodeCapMap{nodecap.CacheNetworkMaps: nil}
+	}
+	listener, err := net.Listen("tcp", fmt.Sprintf("127.0.0.1:%d", *base))
 	if err != nil {
 		log.Fatal(err)
 	}
+	front := &cuttable{Listener: listener}
 	control.HTTPTestServer = httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// The sign-in page: opening it is enough.
 		if strings.HasPrefix(r.URL.Path, "/auth/") {
@@ -111,6 +156,14 @@ func main() {
 	})
 	helper.HandleFunc("/expire", func(w http.ResponseWriter, r *http.Request) {
 		control.SetExpireAllNodes(r.FormValue("on") == "1")
+	})
+	// For good: the control server and the relay are gone, the machines are still on the same network.
+	helper.HandleFunc("/cut", func(w http.ResponseWriter, r *http.Request) {
+		front.cut()
+		for _, f := range cleanups {
+			f()
+		}
+		cleanups = nil
 	})
 	go func() { log.Fatal(http.ListenAndServe(fmt.Sprintf("127.0.0.1:%d", *base+1), helper)) }()
 

@@ -39,6 +39,16 @@ func TailnetOpen(host *C.char, port, wanted C.int) C.int {
 	return C.int(p)
 }
 
+// TailnetIsHome is 1 while the machine behind this door answers over the home network, without leaving it.
+//
+//export TailnetIsHome
+func TailnetIsHome(port C.int) C.int {
+	if theNode.isHome(int(port)) {
+		return 1
+	}
+	return 0
+}
+
 // TailnetNextKeys waits for the keys to be other than at version *seen, which it moves on. NULL once the node stopped.
 //
 //export TailnetNextKeys

@@ -32,6 +32,8 @@ nonisolated final class TailnetRoutes: @unchecked Sendable {
     /// Set while the node runs: the machine's address, its port and the door wanted, for the door given.
     private var openDoor: ((String, Int, Int) -> Int?)?
     private var opened: Set<String> = []
+    /// Set while the node runs: whether the machine behind this door answers over the home network.
+    private var isHomeDoor: ((Int) -> Bool)?
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -61,9 +63,10 @@ nonisolated final class TailnetRoutes: @unchecked Sendable {
     }
 
     /// The node started (or stopped, with nil).
-    func use(_ open: ((String, Int, Int) -> Int?)?) {
+    func use(_ open: ((String, Int, Int) -> Int?)?, isHome: ((Int) -> Bool)? = nil) {
         lock.withLock {
             openDoor = open
+            isHomeDoor = isHome
             opened = []
             // The addresses saved by the last run work from the first request on.
             for (target, _) in doors { _ = door(target) }
@@ -95,6 +98,12 @@ nonisolated final class TailnetRoutes: @unchecked Sendable {
 
     func isDoor(_ url: URL) -> Bool { target(of: url) != nil }
     func isDoor(_ url: String) -> Bool { URL(string: url).map(isDoor) ?? false }
+
+    /// The door leads to a machine of the network this device is on, so nothing leaves the home.
+    func isHome(_ url: URL) -> Bool {
+        guard isDoor(url), let port = url.port, let isHome = lock.withLock({ isHomeDoor }) else { return false }
+        return isHome(port)
+    }
 
     /// Where a chosen machine may serve Plex.
     var plexCandidates: [String] {

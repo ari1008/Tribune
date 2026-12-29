@@ -10,6 +10,7 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"testing"
@@ -77,6 +78,15 @@ func TestDoor(t *testing.T) {
 		t.Logf("%d MB in %v: %.0f Mbit/s", mb, took, float64(size)*8/1e6/took.Seconds())
 	}
 	t.Logf("%+v", n.status(context.Background()).Machines)
+	for range 50 {
+		if n.isHome(port) {
+			break
+		}
+		time.Sleep(100 * time.Millisecond)
+	}
+	if !n.isHome(port) || n.isHome(port+1) {
+		t.Fatal("the machine is on this very network")
+	}
 
 	// A public address must never go through, and nor may one of the home network.
 	for _, host := range []string{"1.1.1.1", "192.168.1.1", "example.com", "127.0.0.1"} {
@@ -90,6 +100,9 @@ func TestDoor(t *testing.T) {
 	}
 
 	n.wake()
+	if n.isHome(port) {
+		t.Fatal("nothing is known yet of the network after a change")
+	}
 	http.DefaultClient.CloseIdleConnections()
 	if size, _, err := get(url + "1"); err != nil || size != 1<<20 {
 		t.Fatal("after waking", size, err)
@@ -160,6 +173,65 @@ func TestSignIn(t *testing.T) {
 	n.start(dir, "tribune-essai", control, "")
 	defer n.stop()
 	waitFor(t, n, "NeedsLogin")
+}
+
+// The internet is down at home: the app that runs goes on. One that starts then does not get through, as the machine has
+// never heard of its new session: known and accepted, only logged here. Needs a lab of its own, as it cuts it: TAILNET_LAB_CUT and TAILNET_LAB_CUT_HELPER.
+func TestInternetDown(t *testing.T) {
+	control, helper := os.Getenv("TAILNET_LAB_CUT"), os.Getenv("TAILNET_LAB_CUT_HELPER")
+	if control == "" {
+		t.Skip("no lab to cut")
+	}
+	dir, n := t.TempDir(), &node{}
+	n.start(dir, "tribune-essai", control, "")
+	waitFor(t, n, "Running")
+	port, _ := n.open("nas", 9000, 28124)
+	ask := func(when string) error {
+		http.DefaultClient.CloseIdleConnections()
+		size, took, err := get(fmt.Sprintf("http://127.0.0.1:%d/zeros?mb=50", port))
+		t.Logf("%s: %d bytes in %v, %v, %+v", when, size, took, err, n.status(context.Background()))
+		return err
+	}
+	if err := ask("before"); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3 * time.Second)
+	if _, _, err := get(helper + "/cut"); err != nil {
+		t.Fatal(err)
+	}
+	if err := ask("just cut"); err != nil {
+		t.Error(err)
+	}
+	time.Sleep(20 * time.Second)
+	if err := ask("cut for 20 s"); err != nil {
+		t.Error(err)
+	}
+	n.wake()
+	if err := ask("after waking"); err != nil {
+		t.Error(err)
+	}
+	keys := n.keys
+	n.stop()
+	saved, _, _ := keys.next(0)
+	n.start(dir, "tribune-essai", control, saved)
+	defer n.stop()
+	port, _ = n.open("nas", 9000, 28124)
+	ask("started without internet")
+	filepath.Walk(dir, func(f string, _ os.FileInfo, _ error) error {
+		if b, _ := os.ReadFile(f); bytes.Contains(b, []byte("privkey:")) || bytes.Contains(b, []byte("PrivateNodeKey")) {
+			t.Error("a key in a file: ", f)
+		}
+		return nil
+	})
+}
+
+func TestNear(t *testing.T) {
+	for text, want := range map[string]bool{"192.168.1.20": true, "10.0.0.4": true, "172.20.1.1": true, "fd12::1": true, "fe80::1": true,
+		"::ffff:192.168.1.20": true, "82.64.1.1": false, "2a01:e0a::1": false, "100.64.0.1": false} {
+		if isNear(netip.MustParseAddr(text)) != want {
+			t.Error(text)
+		}
+	}
 }
 
 func TestNamesInPlainLetters(t *testing.T) {

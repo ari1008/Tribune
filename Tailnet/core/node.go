@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -51,6 +52,9 @@ type door struct {
 	target string
 	port   int
 	ln     net.Listener
+	// home is true while the machine answers over the network this device is on, with nothing in between.
+	home   bool
+	looked time.Time
 }
 
 type node struct {
@@ -235,7 +239,7 @@ func (n *node) serve(s *tsnet.Server, d *door, ln net.Listener) {
 		if err != nil {
 			return
 		}
-		go n.carry(s, d.target, c)
+		go n.carry(s, d, c)
 	}
 }
 
@@ -256,7 +260,58 @@ func (n *node) drop(c net.Conn) {
 	c.Close()
 }
 
-func (n *node) carry(s *tsnet.Server, target string, near net.Conn) {
+// look finds out by which way the machine answers. The first packets go through a relay until the direct way is found.
+func (n *node) look(s *tsnet.Server, d *door, ip netip.Addr) {
+	n.mu.Lock()
+	client := n.client
+	if n.server != s || client == nil || time.Since(d.looked) < 10*time.Second {
+		n.mu.Unlock()
+		return
+	}
+	d.looked = time.Now()
+	n.mu.Unlock()
+	for range 10 {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		st, err := client.Status(ctx)
+		cancel()
+		if err != nil {
+			return
+		}
+		for _, p := range st.Peer {
+			if p.CurAddr == "" || !slices.Contains(p.TailscaleIPs, ip) {
+				continue
+			}
+			way, err := netip.ParseAddrPort(p.CurAddr)
+			n.mu.Lock()
+			d.home = err == nil && isNear(way.Addr())
+			n.mu.Unlock()
+			return
+		}
+		time.Sleep(500 * time.Millisecond)
+	}
+	n.mu.Lock()
+	d.home = false
+	n.mu.Unlock()
+}
+
+func isNear(ip netip.Addr) bool {
+	ip = ip.Unmap()
+	return ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLoopback()
+}
+
+// isHome says whether the machine behind a door was last reached over the home network.
+func (n *node) isHome(port int) bool {
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	for _, d := range n.doors {
+		if d.port == port {
+			return d.home
+		}
+	}
+	return false
+}
+
+func (n *node) carry(s *tsnet.Server, d *door, near net.Conn) {
 	if !n.keep(near) {
 		near.Close()
 		return
@@ -264,7 +319,7 @@ func (n *node) carry(s *tsnet.Server, target string, near net.Conn) {
 	defer n.drop(near)
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
-	host, port, _ := net.SplitHostPort(target)
+	host, port, _ := net.SplitHostPort(d.target)
 	ip, err := n.address(ctx, host)
 	if err != nil {
 		return
@@ -278,6 +333,7 @@ func (n *node) carry(s *tsnet.Server, target string, near net.Conn) {
 		return
 	}
 	defer n.drop(far)
+	go n.look(s, d, ip)
 	done := make(chan struct{}, 2)
 	pipe := func(to, from net.Conn) {
 		io.CopyBuffer(struct{ io.Writer }{to}, struct{ io.Reader }{from}, make([]byte, 128<<10))
@@ -304,6 +360,8 @@ func (n *node) wake() {
 		return
 	}
 	for _, d := range n.doors {
+		// Maybe on another network by now.
+		d.home, d.looked = false, time.Time{}
 		d.ln.Close()
 		ln, err := net.Listen("tcp4", net.JoinHostPort("127.0.0.1", strconv.Itoa(d.port)))
 		if err != nil {

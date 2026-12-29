@@ -1147,7 +1147,7 @@ class PlexAuthManager: ObservableObject {
     /// A URL a better connection may replace: relay, raw HTTPS, HTTP where TLS is preferred, or remote.
     static func mayUpgrade(_ url: String) -> Bool {
         !isPlayableDirectURL(url) || (prefersSecureLocalConnections && url.hasPrefix("http://"))
-            || ServerLocation.classify(url) == .remote
+            || ServerLocation.classify(url) == .remote || TailnetRoutes.shared.isDoor(url)
     }
 
     // MARK: - Private Methods

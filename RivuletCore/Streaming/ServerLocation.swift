@@ -12,8 +12,8 @@ nonisolated enum ServerLocation: Equatable, Sendable {
 
     static func classify(_ url: URL) -> ServerLocation {
         if PlexRelay.isRelayURL(url) { return .relay }
-        // The door is on this device, the server behind it may be anywhere.
-        if TailnetRoutes.shared.isDoor(url) { return .remote }
+        // The door is on this device, the server behind it may be anywhere: at home, Tailscale stays inside the home network.
+        if TailnetRoutes.shared.isDoor(url) { return TailnetRoutes.shared.isHome(url) ? .local : .remote }
         guard let host = url.host?.lowercased() else { return .remote }
         if host == "localhost" || host.hasSuffix(".local") { return .local }
         return isPrivateAddress(plexDirectAddress(host) ?? host) ? .local : .remote
