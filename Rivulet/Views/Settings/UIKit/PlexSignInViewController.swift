@@ -5,7 +5,6 @@
 //  Renders `PlexAuthManager.state`; Menu cancels. `onFinish` runs after it closes.
 
 import Combine
-import CoreImage.CIFilterBuiltins
 import UIKit
 
 final class PlexSignInViewController: UIViewController {
@@ -338,18 +337,9 @@ private extension UIColor {
     static let secondaryText = UIColor.white.withAlphaComponent(0.7)
 }
 
-/// A QR code from CoreImage's generator, scaled by a whole number with nearest
-/// sampling so every module lands on pixels. The generator's extent includes a
-/// one-module quiet zone, so the image is at most `side` across.
+/// `QRCode` as the televisions' pages draw it, at most `side` points across.
 enum QRCodeImage {
     static func make(_ text: String, side: CGFloat, scale: CGFloat) -> UIImage? {
-        let generator = CIFilter.qrCodeGenerator()
-        generator.message = Data(text.utf8)
-        generator.correctionLevel = "M"
-        guard let code = generator.outputImage else { return nil }
-        let factor = floor(side * scale / code.extent.width)
-        let scaled = code.samplingNearest().transformed(by: CGAffineTransform(scaleX: factor, y: factor))
-        guard let image = CIContext().createCGImage(scaled, from: scaled.extent) else { return nil }
-        return UIImage(cgImage: image, scale: scale, orientation: .up)
+        QRCode.image(text, side: side * scale).map { UIImage(cgImage: $0, scale: scale, orientation: .up) }
     }
 }

@@ -496,6 +496,16 @@
         }
       }
     },
+    "%@ isn't set up yet. The first person of this app does it once, then you only approve a code." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n'est pas encore configuré. La première personne de l'app le fait une seule fois, ensuite il vous suffit de valider un code."
+          }
+        }
+      }
+    },
     "%@ isn’t reachable right now." : {
       "localizations" : {
         "de" : {
@@ -6730,6 +6740,16 @@
         }
       }
     },
+    "Before someone else connects, invite their Trakt account on your app's page. Trakt allows 16 people." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avant qu'une autre personne se connecte, invitez son compte Trakt sur la page de votre app. Trakt en autorise 16."
+          }
+        }
+      }
+    },
     "Behind the Scenes" : {
       "localizations" : {
         "de" : {
@@ -7524,6 +7544,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changer de chaîne"
+          }
+        }
+      }
+    },
+    "Change Client ID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changer le Client ID"
           }
         }
       }
@@ -9060,6 +9090,16 @@
         }
       }
     },
+    "Connect %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connecter %@"
+          }
+        }
+      }
+    },
     "Connect Plex Live TV, Dispatcharr, or a playlist from your provider." : {
       "localizations" : {
         "de" : {
@@ -9446,6 +9486,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiez son « client ID » et collez-le ci-dessous."
+          }
+        }
+      }
+    },
+    "Copy the Code and Open %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Copier le code et ouvrir %@"
           }
         }
       }
@@ -14338,6 +14388,16 @@
         }
       }
     },
+    "Each person connects their own %@ account. An account is free." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque personne connecte son propre compte %@. Un compte est gratuit."
+          }
+        }
+      }
+    },
     "Each person has their own teams, favorite channels, channel lists, hidden scores and tracking accounts. What you have watched depends on the user or profile of your Plex, Jellyfin or Emby server." : {
       "localizations" : {
         "fr" : {
@@ -16516,6 +16576,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "失敗：%@"
+          }
+        }
+      }
+    },
+    "Family" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Famille"
           }
         }
       }
@@ -19928,6 +19998,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "無效的 URL"
+          }
+        }
+      }
+    },
+    "Invite Someone on Trakt" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter quelqu'un sur Trakt"
           }
         }
       }
@@ -32482,6 +32562,16 @@
         }
       }
     },
+    "Scan with the phone of the person whose account it is, or open %@ here if this device is theirs." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez avec le téléphone de la personne à qui appartient le compte, ou ouvrez %@ ici si cet appareil est le sien."
+          }
+        }
+      }
+    },
     "Scene" : {
       "localizations" : {
         "de" : {
@@ -40597,6 +40687,16 @@
         }
       }
     },
+    "This is done once for the whole family." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À faire une seule fois pour toute la famille."
+          }
+        }
+      }
+    },
     "This item has no downloadable file" : {
       "localizations" : {
         "de" : {
@@ -42104,6 +42204,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "預告片"
+          }
+        }
+      }
+    },
+    "Trakt refused this account. If you approved it, the account has to be invited first, on the app's page on Trakt's developer site." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trakt a refusé ce compte. Si vous aviez accepté, il faut d'abord inviter ce compte sur la page de l'app, sur le site développeur de Trakt."
           }
         }
       }

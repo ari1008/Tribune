@@ -10323,6 +10323,16 @@
         }
       }
     },
+    "Client ID" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Client ID"
+          }
+        }
+      }
+    },
     "Close" : {
       "localizations" : {
         "fr" : {
@@ -20109,6 +20119,16 @@
         }
       }
     },
+    "From an app you create on the service's developer site. It isn't a password, and one is enough for the whole family." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il vient d'une app à créer sur le site développeur du service. Ce n'est pas un mot de passe, et un seul suffit pour toute la famille."
+          }
+        }
+      }
+    },
     "From Beginning" : {
       "localizations" : {
         "de" : {
@@ -28748,6 +28768,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "未設定"
+          }
+        }
+      }
+    },
+    "Not Set Up Yet" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas encore configuré"
           }
         }
       }
@@ -39266,6 +39296,26 @@
         }
       }
     },
+    "Scan with the phone of the person whose account it is, then approve." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez avec le téléphone de la personne à qui appartient le compte, puis acceptez."
+          }
+        }
+      }
+    },
+    "Scan with the phone of the person whose account it is, then type this code." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Scannez avec le téléphone de la personne à qui appartient le compte, puis saisissez ce code."
+          }
+        }
+      }
+    },
     "Scan with your phone" : {
       "localizations" : {
         "de" : {
@@ -41116,6 +41166,16 @@
         }
       }
     },
+    "Sends what you watch to your own Trakt or Simkl account. Each person connects theirs." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoie ce que vous regardez sur votre compte Trakt ou Simkl. Chaque personne connecte le sien."
+          }
+        }
+      }
+    },
     "Sent to %@ under your name. It is about the copy on %@." : {
       "localizations" : {
         "fr" : {
@@ -42102,6 +42162,16 @@
         }
       }
     },
+    "Shows a code to approve on your phone, with your own account. Rivulet uses Trakt but is not endorsed or certified by Trakt." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche un code à valider sur votre téléphone, avec votre propre compte. Rivulet utilise Trakt mais n'est ni approuvé ni certifié par Trakt."
+          }
+        }
+      }
+    },
     "Shows a message when a movie or show you asked for can be watched. It comes while Rivulet is open." : {
       "localizations" : {
         "fr" : {
@@ -42574,6 +42644,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入"
+          }
+        }
+      }
+    },
+    "Sign In Again" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se reconnecter"
+          }
+        }
+      }
+    },
+    "Sign in again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reconnectez-vous."
           }
         }
       }
@@ -45667,6 +45757,16 @@
         }
       }
     },
+    "Stop sending what you watch, and take this app's access back." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arrêter d'envoyer ce que vous regardez, et retirer l'accès de l'app."
+          }
+        }
+      }
+    },
     "Stopped" : {
       "localizations" : {
         "de" : {
@@ -47560,6 +47660,16 @@
         }
       }
     },
+    "The code has expired. Try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code a expiré. Réessayez."
+          }
+        }
+      }
+    },
     "The code must have 4 to 8 digits." : {
       "localizations" : {
         "fr" : {
@@ -47836,6 +47946,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "過濾器將不再將此詞靜音。"
+          }
+        }
+      }
+    },
+    "The first person of this Apple TV sets this service up. After that, you only approve a code." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La première personne de cette Apple TV configure ce service. Ensuite, il vous suffit de valider un code."
           }
         }
       }
@@ -49438,12 +49558,42 @@
         }
       }
     },
+    "The service doesn't know this client ID. Copy the client ID again, not the client secret." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service ne connaît pas ce « client ID ». Copiez à nouveau le « client ID », pas le « client secret »."
+          }
+        }
+      }
+    },
     "The service refused this account. Check it in Account > Subtitles." : {
       "localizations" : {
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le service a refusé ce compte. Vérifiez-le dans Compte > Sous-titres."
+          }
+        }
+      }
+    },
+    "The service refused: %@ (%lld)." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le service a refusé : %1$@ (%2$lld)."
+          }
+        }
+      }
+    },
+    "The sign-in was refused." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La connexion a été refusée."
           }
         }
       }
@@ -49772,6 +49922,16 @@
         }
       }
     },
+    "This app was created for servers and needs a secret. Create another one of the type “TV, devices & command line”." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette app a été créée pour un serveur et exige un secret. Créez-en une autre du type « TV, devices & command line »."
+          }
+        }
+      }
+    },
     "This Apple TV's place in your Tailscale network." : {
       "localizations" : {
         "fr" : {
@@ -49868,6 +50028,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "這會清除中繼資料快取，並重新載入所有伺服器上的資料庫。"
+          }
+        }
+      }
+    },
+    "This client ID is from an old AUTH V1 app. Create a new app with AUTH V2, then paste its client ID." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce « client ID » vient d’une ancienne app AUTH V1. Créez une nouvelle app avec AUTH V2, puis collez son « client ID »."
           }
         }
       }
@@ -52251,6 +52421,16 @@
         }
       }
     },
+    "Tracking" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi"
+          }
+        }
+      }
+    },
     "Trailer" : {
       "localizations" : {
         "de" : {
@@ -52327,6 +52507,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "預告片"
+          }
+        }
+      }
+    },
+    "Trakt refused this account. If you approved it, the account has to be invited first, on the app's page on Trakt's developer site." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trakt a refusé ce compte. Si vous aviez accepté, il faut d'abord inviter ce compte sur la page de l'app, sur le site développeur de Trakt."
           }
         }
       }
@@ -53151,6 +53341,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tapez son nom, puis ouvrez sa page pour choisir un code ou son utilisateur du serveur."
+          }
+        }
+      }
+    },
+    "Typed once for the whole family. It is easier to connect an iPhone or iPad first: with iCloud sync on, the client ID comes here by itself." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "À saisir une seule fois pour toute la famille. Le plus simple est de connecter d'abord un iPhone ou un iPad : avec la synchronisation iCloud, le Client ID arrive ici tout seul."
           }
         }
       }
@@ -55852,6 +56052,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "你想播放什麼？"
+          }
+        }
+      }
+    },
+    "What you watch on this Apple TV goes to this account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce que vous regardez sur cette Apple TV est envoyé sur ce compte."
           }
         }
       }

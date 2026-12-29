@@ -35,6 +35,7 @@ enum SettingsDescriptorStore {
         // so they cannot have their own entry. Fall back on the row KIND, which
         // is what the panel wants to explain anyway.
         if id.hasPrefix("tailnetMachine_") { return descriptors["tailnetMachine"] }
+        if id.hasPrefix("tracking"), let base = id.split(separator: "_").first { return descriptors[String(base)] }
         if id.hasPrefix("joined_") { return descriptors["joinedRow"] }
         if id.hasPrefix("joinedMember_") { return descriptors["joinedMember"] }
         if id.hasPrefix("joinWith_") { return descriptors["joinWith"] }
@@ -588,6 +589,30 @@ enum SettingsDescriptorStore {
             icon: "trash",
             description: "Take this Apple TV out of your Tailscale network."
         ),
+        "cat_tracking": SettingDescriptor(
+            icon: "star",
+            description: "Sends what you watch to your own Trakt or Simkl account. Each person connects theirs."
+        ),
+        "trackingAccount": SettingDescriptor(
+            icon: "person.crop.circle",
+            description: "What you watch on this Apple TV goes to this account."
+        ),
+        "trackingConnect": SettingDescriptor(
+            icon: "qrcode",
+            description: "Shows a code to approve on your phone, with your own account. Rivulet uses Trakt but is not endorsed or certified by Trakt."
+        ),
+        "trackingDisconnect": SettingDescriptor(
+            icon: "trash",
+            description: "Stop sending what you watch, and take this app's access back."
+        ),
+        "trackingClientID": SettingDescriptor(
+            icon: "key",
+            description: "From an app you create on the service's developer site. It isn't a password, and one is enough for the whole family."
+        ),
+        "trackingMissing": SettingDescriptor(
+            icon: "clock",
+            description: "The first person of this Apple TV sets this service up. After that, you only approve a code."
+        ),
         "embyAddServer": SettingDescriptor(
             icon: "plus",
             description: "Use a second \(embyName) server too. A title both have shows once."
@@ -1061,6 +1086,7 @@ enum SettingsDescriptorStore {
         case .siloAddUser, .siloRemoveUser: return ("person.2.fill", .systemTeal)
         case .seerr: return ("tray.and.arrow.down.fill", .systemIndigo)
         case .tmdb: return ("film", .systemTeal)
+        case .tracking: return ("star.fill", .systemYellow)
         case .tailnet: return ("point.3.connected.trianglepath.dotted", .systemGray)
         case .jellyfinAddUser, .jellyfinRemoveUser: return ("person.2.fill", .systemPurple)
         case .embyAddUser, .embyRemoveUser: return ("person.2.fill", .systemGreen)

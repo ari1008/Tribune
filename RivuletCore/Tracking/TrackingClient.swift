@@ -24,6 +24,9 @@ nonisolated enum TrackingService: String, CaseIterable, Codable, Identifiable, S
         }
     }
 
+    /// Whether the page of a code already has the code typed in.
+    var pageHasCode: Bool { self == .simkl }
+
     /// Simkl has no like, only scores.
     var hasLikes: Bool { self == .trakt }
 }
@@ -39,6 +42,9 @@ nonisolated enum TrackingError: Error, Equatable, LocalizedError {
     case refused(Int, String)
     case codeExpired
     case denied
+    /// Trakt gives one answer to "No" and to an account its app doesn't let in: an app in development is for its maker and
+    /// the people they invited.
+    case notInvited
     case signedOut
     /// The service doesn't know the title, so sending it again changes nothing.
     case unknownTitle
@@ -53,6 +59,7 @@ nonisolated enum TrackingError: Error, Equatable, LocalizedError {
         case .refused(let status, let reason): String(localized: "The service refused: \(reason) (\(status)).")
         case .codeExpired: String(localized: "The code has expired. Try again.")
         case .denied: String(localized: "The sign-in was refused.")
+        case .notInvited: String(localized: "Trakt refused this account. If you approved it, the account has to be invited first, on the app's page on Trakt's developer site.")
         case .signedOut: String(localized: "Sign in again.")
         case .unknownTitle: String(localized: "The service doesn't know this title.")
         case .server(let status): String(localized: "The service answered with an error (\(status)).")
@@ -173,7 +180,7 @@ nonisolated struct TrackingClient: Sendable {
             case 200: return try tokens(from: data)
             case 400: return nil
             case 429: slowDown(); return nil
-            case 418: throw TrackingError.denied
+            case 418: throw TrackingError.notInvited
             case 404, 409, 410: throw TrackingError.codeExpired
             case 500...: return nil
             default: throw Self.refusal(data, status)
@@ -187,6 +194,7 @@ nonisolated struct TrackingClient: Sendable {
             switch Failure(data)?.error {
             case "authorization_pending": return nil
             case "slow_down": slowDown(); return nil
+            case "access_denied": throw TrackingError.denied
             case "expired_token": throw TrackingError.codeExpired
             // The same client ID was good enough for the code, so only the secret is missing.
             case "invalid_client": throw TrackingError.needsSecret
@@ -207,6 +215,18 @@ nonisolated struct TrackingClient: Sendable {
         case 400, 401, 403: throw TrackingError.signedOut
         default: throw TrackingError.server(status)
         }
+    }
+
+    /// Whose account the token opens: in a family, the browser may have been signed in as someone else.
+    func accountName(token: String) async throws -> String? {
+        struct Settings: Decodable {
+            struct User: Decodable { let username: String?; let name: String? }
+            let user: User
+        }
+        let (data, status) = try await send(apiRequest("/users/settings", nil, token))
+        guard status == 200 else { throw TrackingError.server(status) }
+        let user = try? JSONDecoder().decode(Settings.self, from: data).user
+        return user?.username ?? user?.name
     }
 
     func revoke(_ tokens: TrackingTokens) async {
@@ -307,13 +327,14 @@ nonisolated struct TrackingClient: Sendable {
 
     // MARK: - Transport
 
-    private func apiRequest(_ path: String, _ body: [String: Any], _ token: String) -> URLRequest {
+    private func apiRequest(_ path: String, _ body: [String: Any]?, _ token: String) -> URLRequest {
         var url = URL(string: (service == .trakt ? "https://api.trakt.tv" : "https://api.simkl.com") + path)!
         if service == .simkl {
             url.append(queryItems: [URLQueryItem(name: "client_id", value: clientID), URLQueryItem(name: "app-name", value: "rivulet"),
                                     URLQueryItem(name: "app-version", value: Self.version)])
         }
-        var request = post(url, try? JSONSerialization.data(withJSONObject: body, options: .sortedKeys), type: "application/json")
+        var request = post(url, body.flatMap { try? JSONSerialization.data(withJSONObject: $0, options: .sortedKeys) }, type: "application/json")
+        if body == nil { request.httpMethod = "GET" }
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
         if service == .trakt {
             request.setValue("2", forHTTPHeaderField: "trakt-api-version")

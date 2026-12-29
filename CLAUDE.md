@@ -166,6 +166,8 @@ Standing exceptions:
 - "Your Movie Is Ready" is a notification on iPhone and iPad, and a message inside the app on Apple TV: tvOS shows no
   notifications, so nothing comes there while the app is closed.
 - Reporting a problem with a title needs a Seerr: Silo takes no reports.
+- Tracking (Trakt, Simkl) is on iPhone, iPad and Apple TV; the Mac app has no page and sends nothing. Giving stars or a
+  like, the question at the end and the Letterboxd file are on iPhone and iPad only.
 - The watchlist is Plex only: Jellyfin and Emby have none (`supportsWatchlist`).
 - Delete is offered on an episode in a show or season page's episode list, which animates it out. A detail page never deletes its own title (an episode's page included): it would be left showing what it deleted.
 - Holding the picture for 2x, swiping across it to change channel and renaming a channel are iOS only. The new
@@ -443,6 +445,9 @@ sidebar.
 - **Manage** (`RivuletCore/Manage`): `HomeManager` is offered to the first person only, when their Emby user is an
   administrator (`EmbyAdmin.signedIn`, one per server they administer; a change goes to the server picked only) or their Seerr account manages requests. A user's policy goes back whole
   (`AnyJSON`), read again just before: Emby takes a missing setting for its default. Never limit an administrator.
+- **Tracking: one app registration for the home, one account per person.** `TrackingApps` keeps the client IDs (Keychain, and
+  the iCloud vault), `TrackingHub` a person's tokens, which never leave the device. No client ID goes in the source, the logs
+  or an IPA. Trakt answers 418 both to a "No" and to an account not invited to an app in development (`notInvited`).
 - **Seerr has one account per person** (`SeerrSession.use(viewer:)`), so a request carries their name; only the first
   person's syncs. Pages ask `isOffered` (the home has a Seerr), not `isSignedIn`.
 - **A server whose owner takes requests elsewhere has a link** (`RequestLinks`: Discord or a web page, one per Emby

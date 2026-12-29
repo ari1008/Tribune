@@ -211,6 +211,7 @@ enum SettingsContent {
         case .seerr:       return seerr
         case .tmdb:        return tmdb
         case .tailnet:     return tailnet
+        case .tracking:    return tracking
         case .embyAddUser: return embyAddUser
         case .embyRemoveUser: return embyRemoveUser
         case .embyConnect: return embyConnect
@@ -468,6 +469,7 @@ enum SettingsContent {
             SettingsRowItem(id: "cat_playback",   title: "Playback",   kind: .navigation(.playback)),
             SettingsRowItem(id: "cat_servers",    title: "Servers",    kind: .navigation(.servers)),
         ] + manageRow + [
+            SettingsRowItem(id: "cat_tracking",   title: "Tracking",   kind: .navigationValue(.tracking, value: { trackingStatus })),
             SettingsRowItem(id: "cat_liveTV",     title: "Live TV",    kind: .navigation(.liveTV)),
             SettingsRowItem(id: "cat_music",      title: "Music",      kind: .navigation(.music)),
             SettingsRowItem(id: "cat_photos",     title: "Photos",     kind: .navigation(.photos)),

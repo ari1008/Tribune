@@ -13,6 +13,9 @@ final class TrackingHub {
 
     static func use(viewer: String?) { shared = TrackingHub(viewer: viewer) }
 
+    /// What the first person's accounts were connected with.
+    static var firstPersonClients: [TrackingService: String] { TrackingHub(viewer: nil).stored.clients }
+
     /// Signs a deleted person out of every service, and removes what was kept about them.
     static func forget(viewer: String) {
         let hub = TrackingHub(viewer: viewer)
@@ -43,6 +46,8 @@ final class TrackingHub {
     private struct Stored: Codable {
         /// The client ID each service is connected with.
         var clients: [TrackingService: String] = [:]
+        /// The account's name there. Nil in a file from before names were kept.
+        var names: [TrackingService: String]?
         /// By `TrackedTitle.key`.
         var opinions: [String: Opinion] = [:]
         var pending: [Pending] = []
@@ -81,10 +86,30 @@ final class TrackingHub {
         TrackingClient(service: service, clientID: id, transport: transport)
     }
 
+    /// The account's name on the service, when it gave one.
+    func accountName(_ service: TrackingService) -> String? { stored.names?[service] }
+
+    /// The whole sign-in: `showing` gets the code to approve, then this returns once the account is connected.
+    /// Cancelling the task gives up. A client ID that worked becomes the home's.
+    func signIn(_ service: TrackingService, clientID: String, apps: TrackingApps = .shared,
+                sleep: @escaping @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(for: .seconds($0)) },
+                showing: (TrackingDeviceCode) -> Void) async throws {
+        let client = client(service, id: clientID)
+        let code = try await client.deviceCode()
+        showing(code)
+        let tokens = try await client.tokens(for: code, sleep: sleep)
+        try connect(service, clientID: client.clientID, tokens: tokens)
+        apps.save(client.clientID, for: service)
+        guard let name = try? await client.accountName(token: tokens.access) else { return }
+        stored.names = (stored.names ?? [:]).merging([service: name]) { $1 }
+        save()
+    }
+
     /// Throws when the keychain won't keep the tokens: the account would be gone at the next launch.
     func connect(_ service: TrackingService, clientID: String, tokens: TrackingTokens) throws {
         guard secrets.save(tokens, service) else { throw TrackingError.signedOut }
         stored.clients[service] = clientID
+        stored.names?[service] = nil
         stored.expired.remove(service)
         save()
         retryPending()
@@ -95,6 +120,7 @@ final class TrackingHub {
         let tokens = secrets.load(service)
         secrets.delete(service)
         stored.clients[service] = nil
+        stored.names?[service] = nil
         stored.expired.remove(service)
         stored.pending.removeAll { $0.service == service }
         save()

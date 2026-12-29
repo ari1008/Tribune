@@ -480,6 +480,7 @@ struct TVSidebarView: View {
         .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
             guard isAway else { return }
             isAway = false
+            TrackingHub.shared.retryPending()
             if profileManager.shouldAskWhoIsWatching() {
                 presentProfilePickerOnReturn()
             }

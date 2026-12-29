@@ -797,6 +797,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         set { timeline.heartbeatInterval = newValue }
     }
     private var serverEndedPlayback = false
+    /// Tells Trakt and Simkl of what the timeline tells the server.
+    var scrobbler = PlaybackScrobbler()
     /// When this player reports to the server; the rule lives in RivuletCore.
     private lazy var timeline: PlaybackTimeline = {
         let timeline = PlaybackTimeline(reports: playbackReports, position: { [weak self] in self?.currentTime ?? 0 }) { [weak self] state, time in
@@ -7332,6 +7334,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         // A playlist pick or a skip before the credits leaves the item resumable: stopped at the playhead, not watched.
         let reachedEnd = (queueIndex == nil && !skipped) || hasTriggeredPostVideo || postVideoState != .hidden
         if case .provider = source {
+            scrobble(.stopped, at: currentTime)
             await stopProviderReporter(at: currentTime)
             guard stops == stopCount else { return }
             if reachedEnd { await markCurrentAsWatched() }
@@ -7594,6 +7597,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     }
 
     private func timelineReport(_ state: PlaybackTimeline.State, at time: TimeInterval) -> @MainActor () async -> ServerSessionChange? {
+        scrobble(state, at: time)
         if case .provider = source {
             let reportState: String
             switch state {
@@ -7620,8 +7624,17 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         return preparePlexReport(time: time, state: state.rawValue, force: true) ?? { nil }
     }
 
+    private func scrobble(_ state: PlaybackTimeline.State, at time: TimeInterval) {
+        guard !isPlayingCinemaExtra, !waitingForCinemaMovieToStart else { return }
+        var playback: ProviderPlayback?
+        if case .provider(let current) = source { playback = current }
+        scrobbler.report(state, metadata, playback: playback, at: time,
+                         of: duration > 0 ? duration : Self.metadataDuration(metadata))
+    }
+
     @discardableResult
     private func sendTimeline(time: TimeInterval, state: String, force: Bool) -> Task<Void, Never>? {
+        if state == PlaybackTimeline.State.stopped.rawValue { scrobble(.stopped, at: time) }
         guard let report = preparePlexReport(time: time, state: state, force: force) else { return playbackReports.tail }
         return timeline.enqueue(report)
     }
@@ -7793,6 +7806,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             return
         }
         if case .provider(let playback) = source {
+            scrobble(.stopped, at: time)
             await stopProviderReporter(at: time)
             if duration > 0 && time / duration > 0.9 {
                 try? await PlaybackReportTimeout.run(for: providerReportTimeout) {

@@ -167,8 +167,8 @@ final class TrackingClientTests: XCTestCase {
         let code = try await client(.trakt).deviceCode()
         do {
             _ = try await client(.trakt).tokens(for: code) { _ in }
-            XCTFail("expected denied")
-        } catch { XCTAssertEqual(error as? TrackingError, .denied) }
+            XCTFail("expected notInvited")
+        } catch { XCTAssertEqual(error as? TrackingError, .notInvited) }
     }
 }
 
@@ -286,6 +286,139 @@ final class TrackingHubTests: XCTestCase {
         XCTAssertEqual(hub.watchedMovies.map(\.title.ids.tmdb), [949])
     }
 
+    // MARK: - The Apple TV player
+
+    private func watch(_ vm: UniversalPlayerViewModel, _ hub: TrackingHub, until time: TimeInterval) async {
+        let scrobbler = PlaybackScrobbler(hub: hub)
+        vm.scrobbler = scrobbler
+        vm.reportPlaybackState(.playing)
+        vm.reportPlaybackState(.paused)
+        vm.reportPlaybackState(.playing)
+        vm.reportPlaybackProgress(time: time, force: true)
+        await vm.reportFinalProgress(time: time, duration: 100)
+        await vm.reportFinalProgress(time: time, duration: 100)
+        await scrobbler.flush()
+        await hub.flush()
+    }
+
+    private func answerScrobbles() {
+        for event in ["start", "pause", "stop"] { server.answer("/scrobble/\(event)", (201, "{}")) }
+    }
+
+    func test_theAppleTVPlayerTellsOfAPlexMovieOnce() async throws {
+        answerScrobbles()
+        let hub = try hub(connected: [.simkl])
+        var movie = PlexMetadata(ratingKey: "1", type: "movie", title: "Heat")
+        movie.Guid = [PlexGuid(id: "tmdb://949")]
+        movie.duration = 100_000
+        let vm = UniversalPlayerViewModel(metadata: movie, serverURL: "https://plex.invalid", authToken: "test",
+                                          plexProgressReporter: PlexProgressReporter(countedPlay: { _, _, _ in false },
+                                                                                     openSession: { _, _, _, _ in false }, request: { _, _ in Data() }))
+        vm.plexPlaybackRefresh = {}
+        await watch(vm, hub, until: 95)
+        XCTAssertEqual(server.paths, ["/scrobble/start", "/scrobble/pause", "/scrobble/start", "/scrobble/stop"])
+        XCTAssertEqual(server.body("/scrobble/stop")?["progress"] as? Double, 95)
+    }
+
+    func test_theAppleTVPlayerTellsOfAnotherServersMovieOnce() async throws {
+        answerScrobbles()
+        let hub = try hub(connected: [.simkl])
+        let provider = StubMediaProvider(id: "emby:test", kind: .emby)
+        let item = JellyfinFixtures.mediaItem("item", providerID: provider.id)
+        let source = MediaSource(id: "source", container: "mp4", duration: 100, bitrate: nil, fileSize: nil, fileName: nil, videoResolution: nil,
+                                 videoTracks: [], audioTracks: [], subtitleTracks: [], streamKind: .directPlay, streamURL: nil)
+        var detail = MediaItemDetail(item: item, tagline: nil, genres: [], studios: [], cast: [], directors: [], writers: [], chapters: [],
+                                     mediaSources: [source], trailerURL: nil, contentRating: nil, nextEpisode: nil, collections: [])
+        detail.externalIDs = ["tmdb": "949"]
+        let vm = UniversalPlayerViewModel(providerPlayback: ProviderPlayback(
+            provider: provider, item: item, detail: detail,
+            stream: StreamInfo(source: source, playSessionID: "session", trackInfoAvailable: true), extras: PlaybackExtras()), startOffset: nil)
+        await watch(vm, hub, until: 40)
+        XCTAssertEqual(server.paths, ["/scrobble/start", "/scrobble/pause", "/scrobble/start", "/scrobble/stop"])
+        XCTAssertEqual(server.body("/scrobble/stop")?["progress"] as? Double, 40)
+    }
+
+    // MARK: - Signing in
+
+    private func answerTrakt() {
+        server.answer("/oauth/device/code", (200, """
+        {"device_code":"D","user_code":"5055CC52","verification_url":"https://auth.trakt.tv/activate","expires_in":600,"interval":1}
+        """))
+        server.answer("/oauth/device/token", (400, ""), (200, tokenJSON))
+        server.answer("/users/settings", (200, #"{"user":{"username":"lea","name":"Léa"}}"#))
+    }
+
+    private func apps(found: [TrackingService: String] = [:]) -> TrackingApps {
+        TrackingApps().forgetAll()
+        addTeardownBlock { @MainActor in TrackingApps().forgetAll() }
+        return TrackingApps(found: found)
+    }
+
+    func test_signIn_connectsAndKeepsTheClientIDForTheHome() async throws {
+        answerTrakt()
+        let hub = try hub(), apps = apps()
+        var shown: [String] = []
+        try await hub.signIn(.trakt, clientID: " id ", apps: apps, sleep: { _ in }) { shown.append($0.userCode) }
+        XCTAssertEqual(shown, ["5055CC52"])
+        XCTAssertTrue(hub.isConnected(.trakt))
+        XCTAssertEqual(hub.accountName(.trakt), "lea")
+        XCTAssertEqual(apps.clientIDs, [.trakt: "id"])
+        XCTAssertEqual(TrackingApps().clientIDs, [.trakt: "id"], "kept for the next launch")
+        XCTAssertEqual(TrackingHub(file: file, secrets: vault.secrets, transport: server.transport).accountName(.trakt), "lea")
+        hub.disconnect(.trakt)
+        XCTAssertNil(hub.accountName(.trakt))
+        XCTAssertEqual(apps.clientIDs, [.trakt: "id"], "the others still need it")
+    }
+
+    func test_signIn_doesNotNeedTheAccountsName() async throws {
+        answerTrakt()
+        server.answer("/users/settings", (500, ""))
+        let hub = try hub()
+        try await hub.signIn(.trakt, clientID: "id", apps: apps(), sleep: { _ in }) { _ in }
+        XCTAssertTrue(hub.isConnected(.trakt))
+        XCTAssertNil(hub.accountName(.trakt))
+    }
+
+    func test_signIn_aRefusalKeepsNothing() async throws {
+        answerTrakt()
+        server.answer("/oauth/device/token", (418, ""))
+        let hub = try hub(), apps = apps()
+        do {
+            try await hub.signIn(.trakt, clientID: "id", apps: apps, sleep: { _ in }) { _ in }
+            XCTFail("expected notInvited")
+        } catch { XCTAssertEqual(error as? TrackingError, .notInvited) }
+        XCTAssertFalse(hub.isConnected(.trakt))
+        XCTAssertTrue(apps.clientIDs.isEmpty)
+    }
+
+    func test_anAccountConnectedBeforeGivesTheHomeItsClientID() {
+        XCTAssertEqual(apps(found: [.simkl: "old"]).clientIDs, [.simkl: "old"])
+        XCTAssertEqual(TrackingApps(found: [.simkl: "older"]).clientIDs, [.simkl: "old"], "what the home has wins")
+    }
+
+    func test_aFileFromBeforeNamesWereKeptStillOpens() throws {
+        _ = try hub(connected: [.simkl])
+        var stored = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: file)) as? [String: Any])
+        stored["names"] = nil
+        try JSONSerialization.data(withJSONObject: stored).write(to: file)
+        XCTAssertTrue(try hub().isConnected(.simkl))
+    }
+
+    func test_theClientIDsTravelWithoutTheTokens() async throws {
+        let apps = apps(found: [.trakt: "id"])
+        let kind = SyncedAccountKind.trackingApps(apps)
+        let exports = await kind.export()
+        XCTAssertEqual(exports.map(\.id), ["trackingApp.trakt"])
+        XCTAssertEqual(SyncBodies.decode([String: String].self, exports.first?.body), ["clientID": "id"])
+        let entry = SyncedAccounts.Entry(id: "trackingApp.simkl", kind: TrackingApps.syncKind, identity: nil, updatedAt: .now,
+                                         deleted: false, body: SyncBodies.encode(["clientID": "two"]))
+        let outcome = await kind.adopt(entry)
+        XCTAssertEqual(outcome, .adopted)
+        XCTAssertEqual(apps.clientIDs, [.trakt: "id", .simkl: "two"])
+        await kind.remove(entry)
+        XCTAssertEqual(apps.clientIDs, [.trakt: "id"])
+    }
+
     func test_letterboxd_writesOneRowPerViewing() {
         var utc = Calendar(identifier: .gregorian)
         utc.timeZone = .gmt
@@ -303,4 +436,8 @@ final class TrackingHubTests: XCTestCase {
 
         """)
     }
+}
+
+private extension TrackingApps {
+    func forgetAll() { TrackingService.allCases.forEach(forget) }
 }

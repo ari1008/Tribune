@@ -21,11 +21,13 @@ final class PlaybackScrobbler {
         guard duration > 0, time.isFinite, let title = TrackedTitle(metadata) else { return }
         let key = "\(playback?.item.ref.providerID ?? "")|\(metadata.ratingKey ?? title.key)"
         if item?.key != key {
+            // Nothing pauses or stops before it starts.
+            guard state == .playing else { return }
             item = (key, Task { await Self.identified(title, playback) })
             last = nil
         }
-        // Waiting for data is not something the person did, and nothing pauses or stops before it starts.
-        guard let item, state != .buffering, state != last, state == .playing || last != nil else { return }
+        // Waiting for data is not something the person did.
+        guard let item, state != .buffering, state != last else { return }
         last = state
         let progress = min(max(time / duration * 100, 0), 100)
         let event: TrackingEvent = switch state {

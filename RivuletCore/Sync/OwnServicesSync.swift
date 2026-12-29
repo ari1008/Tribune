@@ -4,7 +4,8 @@
 import Foundation
 
 /// The Seerr, MDBList, TMDB and subtitle accounts in the iCloud vault. Trakt and Simkl stay out: their tokens are renewed
-/// by whichever device uses them, which ends the other devices' copy. They sign in with a code, not a password.
+/// by whichever device uses them, which ends the other devices' copy. They sign in with a code, not a password; only the client ID
+/// that code needs is shared (`TrackingApps`).
 extension SyncedAccountKind {
     static var seerr: SyncedAccountKind { .seerr(.shared) }
     static var mdblist: SyncedAccountKind { .mdblist(.shared) }

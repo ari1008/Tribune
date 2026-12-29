@@ -28,7 +28,7 @@ La lecture depuis Plex, Jellyfin et Emby, la TV en direct (Dispatcharr, Xtream C
 - **Alertes et enregistrements** sur iPhone et iPad.
 - **Recherche et collections** : recherche sur l'appareil qui accepte les fautes de frappe, collections par genre, saga, personne, studio ou récompense.
 - **Demandes** de films et de séries avec Seerr.
-- **Suivi** avec Trakt et Simkl, idées avec MDBList, sur iPhone et iPad.
+- **Suivi** avec Trakt et Simkl sur iPhone, iPad et Apple TV : chacun valide un code avec son compte. Idées avec MDBList sur iPhone et iPad.
 - **Téléchargements** : série entière ou épisode suivant, taille réduite avec Emby Premiere.
 - **Envoi vers la télé** depuis l'iPhone et l'iPad, avec AirPlay ou Chromecast.
 - **Français** complété, nouvelle icône et nouvelle animation d'ouverture.
