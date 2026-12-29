@@ -3,12 +3,10 @@
 package com.ari1008.tribune.ui
 
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
@@ -17,10 +15,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.requests.Code
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.launch
 
 @Composable
@@ -69,8 +63,7 @@ private fun SignIn(link: String) {
         ActionButton(stringResource(R.string.tailnet_sign_in), { runCatching { browser.openUri(link) } }, Modifier.remembersFocus("signIn"), main = true)
         return
     }
-    val code = remember(link) { runCatching { QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 3)) }.getOrNull() }
     Text(stringResource(R.string.tailnet_scan), color = Palette.secondary)
-    if (code != null) Code(code, stringResource(R.string.tailnet_scan), Modifier.size(200.dp))
+    QrCode(link, stringResource(R.string.tailnet_scan))
     Text(link, color = Palette.secondary, style = Type.small)
 }

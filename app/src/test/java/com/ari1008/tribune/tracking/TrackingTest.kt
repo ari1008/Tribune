@@ -10,13 +10,16 @@ import com.ari1008.tribune.services.ServiceJson
 import com.ari1008.tribune.tracking.TrackingError.Reason
 import com.ari1008.tribune.tracking.TrackingService.SIMKL
 import com.ari1008.tribune.tracking.TrackingService.TRAKT
+import com.ari1008.tribune.transfer.Belongings
 import java.time.ZoneId
 import java.util.Collections
 import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.JsonElement
 import mockwebserver3.Dispatcher
@@ -112,6 +115,7 @@ class TrackingTest {
         val client = client(SIMKL, base)
         val code = client.deviceCode()
         assertEquals("https://simkl.com/pin?user_code=AB-CD", code.page)
+        assertEquals("simkl.com/pin", code.address)
         val waits = ArrayList<Long>()
         assertEquals("A2", client.tokens(code) { waits += it }.access)
         assertEquals(listOf(5_000L, 5_000L, 10_000L), waits)
@@ -131,7 +135,7 @@ class TrackingTest {
         refused(Reason.NEEDS_SECRET) { client(SIMKL, base).run { tokens(deviceCode()) {} } }
         code(TRAKT, 200, """{"device_code":"D","user_code":"X","verification_url":"https://auth.trakt.tv/activate","expires_in":600,"interval":1}""")
         answer("/oauth/device/token", 400 to "", 418 to "")
-        refused(Reason.DENIED) { client(TRAKT, base).run { tokens(deviceCode()) {} } }
+        refused(Reason.NOT_INVITED) { client(TRAKT, base).run { tokens(deviceCode()) {} } }
     }
     @Test fun `a client ID loses what a copy brings along`() = assertEquals("ab12CD", TrackingClient.cleaned(" \uFEFFab\n12\u200B\u00A0CD\t"))
 
@@ -222,6 +226,28 @@ class TrackingTest {
         assertNull(hub.toRate.value)
         watch(hasNext = false)
         assertEquals(pilot.whole, hub.toRate.value)
+    }
+
+    @Test fun `the account says whose it is`() {
+        answer("/users/settings", 200 to """{"user":{"username":"lea","name":"Léa"}}""")
+        val hub = hub(TRAKT, SIMKL)
+        runBlocking { withTimeout(5_000) { hub.state.first { it.names.size == 2 } } }
+        assertEquals(mapOf(TRAKT to "lea", SIMKL to "Léa"), hub.state.value.names)
+        assertTrue(asked.filter { it.url.encodedPath == "/users/settings" }.all { it.method == "GET" })
+        on { hub.disconnect(TRAKT) }
+        assertEquals(setOf(SIMKL), hub.state.value.names.keys)
+    }
+    @Test fun `one client ID serves the home`() {
+        val kept = HashMap<String, String>()
+        fun apps() = TrackingApps(kept::get, { name, id -> if (id == null) kept.remove(name) else kept[name] = id }) { if (it == TRAKT) "earlier-one" else null }
+        assertEquals(mapOf(TRAKT to "earlier-one"), apps().ids.value)
+        // An invitation fills a gap, and takes nothing's place.
+        val apps = apps()
+        apps.offer(TRAKT, "another-one"); apps.offer(SIMKL, "bad one"); apps.offer(SIMKL, "simkl-id_1")
+        assertEquals(mapOf(TRAKT to "earlier-one", SIMKL to "simkl-id_1"), apps.ids.value)
+        apps.keep(TRAKT, "newer-one")
+        assertEquals(mapOf(TRAKT to "newer-one", SIMKL to "simkl-id_1"), apps().ids.value)
+        assertTrue(kept.keys.all(Belongings::isSignIn))
     }
 
     @Test fun `letterboxd gets one line for each viewing`() {

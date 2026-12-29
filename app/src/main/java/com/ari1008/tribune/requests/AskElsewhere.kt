@@ -9,15 +9,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,12 +23,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
@@ -49,12 +41,9 @@ import com.ari1008.tribune.ui.Field
 import com.ari1008.tribune.ui.Icons
 import com.ari1008.tribune.ui.LocalMetrics
 import com.ari1008.tribune.ui.Palette
+import com.ari1008.tribune.ui.QrCode
 import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.remembersFocus
-import com.google.zxing.BarcodeFormat
-import com.google.zxing.EncodeHintType
-import com.google.zxing.common.BitMatrix
-import com.google.zxing.qrcode.QRCodeWriter
 
 /** The servers that take requests at a link, for whoever may ask for films: not a child. */
 @Composable
@@ -87,21 +76,13 @@ private fun open(context: Context, link: String, message: String?) {
 
 @Composable
 private fun CodeSheet(place: RequestLinks.Place, message: String?, onClose: () -> Unit) {
-    val code = remember(place.link) { runCatching { QRCodeWriter().encode(place.link, BarcodeFormat.QR_CODE, 0, 0, mapOf(EncodeHintType.MARGIN to 3)) }.getOrNull() }
     SheetFrame(place.name, stringResource(R.string.ask_scan), onClose) { focus ->
         Column(Modifier.fillMaxWidth().padding(8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterHorizontally) {
-            if (code != null) Code(code, stringResource(R.string.ask_scan), Modifier.size(200.dp))
+            QrCode(place.link, stringResource(R.string.ask_scan))
             if (message != null) Text(message.substringBefore('\n'), textAlign = TextAlign.Center, style = Type.label)
             ActionButton(stringResource(R.string.back), onClose, Modifier.focusRequester(focus))
         }
     }
-}
-
-@Composable
-internal fun Code(code: BitMatrix, says: String, modifier: Modifier) = Canvas(modifier.background(Color.White, RoundedCornerShape(8.dp)).semantics { contentDescription = says }) {
-    val side = size.minDimension / code.width
-    // A hair wider than its place, or the light shows between two dots.
-    for (y in 0 until code.height) for (x in 0 until code.width) if (code[x, y]) drawRect(Color.Black, Offset(x * side, y * side), Size(side + 0.5f, side + 0.5f))
 }
 
 /** What the first person sets for one server. */

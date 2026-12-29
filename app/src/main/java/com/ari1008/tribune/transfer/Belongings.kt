@@ -16,7 +16,8 @@ import kotlinx.serialization.Serializable
 
 /**
  * What goes from a device to another: what the person chose and, if they want, their sign-ins. Never the films, what the
- * servers can say again, nor what belongs to a device. Trakt and Simkl stay behind: their keys serve a single device.
+ * servers can say again, nor what belongs to a device. The Trakt and Simkl accounts stay behind, since their keys serve a
+ * single device; the home's client IDs come along, so that everyone only has to approve a code there.
  */
 @Serializable
 data class Belongings(val settings: Map<String, Map<String, Value>> = emptyMap(), /** Null when the sign-ins were left out. */ val signIns: Map<String, String>? = null, val files: Map<String, String> = emptyMap()) {
@@ -42,7 +43,7 @@ data class Belongings(val settings: Map<String, Map<String, Value>> = emptyMap()
         internal fun isSignIn(name: String) = !name.startsWith("tracking.")
         /** Without the accounts, which do not come along. */
         internal fun withoutAccounts(tracking: String): String? = runCatching { ServiceJson.decodeFromString<TrackingHub.State>(tracking) }.getOrNull()
-            ?.let { ServiceJson.encodeToString(TrackingHub.State.serializer(), it.copy(clients = emptyMap(), pending = emptyList(), expired = emptySet())) }
+            ?.let { ServiceJson.encodeToString(TrackingHub.State.serializer(), it.copy(clients = emptyMap(), names = emptyMap(), pending = emptyList(), expired = emptySet())) }
 
         /**
          * Another device uses the same sign-ins: leaving a server from here must not close it over there. A sign-in made

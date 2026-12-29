@@ -101,6 +101,7 @@ import com.ari1008.tribune.tailnet.Tailnet
 import com.ari1008.tribune.tracking.Scrobbler
 import com.ari1008.tribune.tracking.TokenStore
 import com.ari1008.tribune.tracking.Tracked
+import com.ari1008.tribune.tracking.TrackingApps
 import com.ari1008.tribune.tracking.TrackingHub
 import com.ari1008.tribune.tracking.TrackingService
 import com.ari1008.tribune.transfer.Belongings
@@ -227,6 +228,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         }
         TrackingHub(filesDir.resolve(Viewer.key("tracking", who) + ".json"), tokens, serviceHttp, background)
     }
+    /** What everyone here signs in to Trakt and Simkl with. */
+    val trackingApps by lazy { TrackingApps(vault::read, vault::write) { service -> (listOf<String?>(null) + people.state.value.viewers.mapNotNull { it.suffix }).firstNotNullOfOrNull { hub(it).state.value.clients[service] } } }
     fun scrobbler() = Scrobbler<Title>(tracking, background, ::tracked) { title -> runCatching { source(server.value!!, title.id).after(title) != null }.getOrDefault(true) }
     /** A title as the services outside know it. Null for what they must not hear of. */
     suspend fun tracked(title: Title): Tracked? {

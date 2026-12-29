@@ -1172,4 +1172,12 @@
     <string name="notice_found">Subtitles found online (%1$s)</string>
     <string name="notice_nothing">No subtitles found (%1$s)</string>
     <string name="notice_failed">The subtitle services can’t be reached.</string>
+    <string name="tracking_scan">Scan with the phone of the person whose account it is.</string>
+    <string name="tracking_connected_as">Connected as %1$s</string>
+    <string name="tracking_set_up">Set up %1$s</string>
+    <string name="tracking_change_id">Change the client ID</string>
+    <string name="tracking_once">To be done once for the whole home. Then each person connects their own account by scanning a code.</string>
+    <string name="tracking_not_set_up">Not set up yet</string>
+    <string name="tracking_not_set_up_about">The first person of the app has to set up %1$s once. You will then only have a code to scan.</string>
+    <string name="tracking_not_invited">Trakt refused this account. If you did accept, the account is not invited yet: whoever created the Trakt app adds its username on that app’s page (16 people at most).</string>
 </resources>

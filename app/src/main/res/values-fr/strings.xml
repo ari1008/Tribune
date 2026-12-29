@@ -1175,4 +1175,12 @@
     <string name="notice_found">Sous-titres trouvés en ligne (%1$s)</string>
     <string name="notice_nothing">Aucun sous-titre trouvé (%1$s)</string>
     <string name="notice_failed">Les services de sous-titres ne répondent pas.</string>
+    <string name="tracking_scan">Scanne avec le téléphone de la personne à qui appartient le compte.</string>
+    <string name="tracking_connected_as">Connecté au compte de %1$s</string>
+    <string name="tracking_set_up">Configurer %1$s</string>
+    <string name="tracking_change_id">Changer le client ID</string>
+    <string name="tracking_once">À faire une seule fois pour toute la maison. Ensuite, chaque personne relie son propre compte en scannant un code.</string>
+    <string name="tracking_not_set_up">Pas encore configuré</string>
+    <string name="tracking_not_set_up_about">La première personne de l’app doit configurer %1$s une fois. Tu n’auras ensuite qu’un code à scanner.</string>
+    <string name="tracking_not_invited">Trakt a refusé ce compte. Si tu as bien accepté, c’est que le compte n’est pas encore invité : la personne qui a créé l’app Trakt ajoute son pseudo sur la page de cette app (16 personnes au maximum).</string>
 </resources>

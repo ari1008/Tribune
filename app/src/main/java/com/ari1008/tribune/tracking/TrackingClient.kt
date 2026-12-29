@@ -20,9 +20,11 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.put
 import kotlinx.serialization.json.putJsonArray
 import kotlinx.serialization.json.putJsonObject
@@ -58,7 +60,10 @@ class TrackingError(val reason: Reason, val status: Int = 0, code: String = "") 
         OLD_ID(R.string.tracking_old_id),
         /** The app was made for a server, which has to send a secret this one never asks for. */
         NEEDS_SECRET(R.string.tracking_needs_secret),
-        REFUSED(R.string.tracking_refused), CODE_EXPIRED(R.string.tracking_code_expired), DENIED(R.string.tracking_denied), SIGNED_OUT(R.string.tracking_signed_out),
+        REFUSED(R.string.tracking_refused), CODE_EXPIRED(R.string.tracking_code_expired), DENIED(R.string.tracking_denied),
+        /** Trakt says the same to who refused and to who was not invited to the app. */
+        NOT_INVITED(R.string.tracking_not_invited),
+        SIGNED_OUT(R.string.tracking_signed_out),
         /** Sending it again changes nothing. */
         UNKNOWN_TITLE(R.string.tracking_unknown_title), SERVER(R.string.service_http),
     }
@@ -71,7 +76,10 @@ class TrackingError(val reason: Reason, val status: Int = 0, code: String = "") 
     fun needsRefresh(now: Long) = now > expires - 86_400_000
 }
 /** What a person types, or opens, on the service's site. */
-data class DeviceCode(val device: String, val typed: String, val page: String, val expires: Long, val intervalMs: Long)
+data class DeviceCode(val device: String, val typed: String, val page: String, val expires: Long, val intervalMs: Long) {
+    /** What to type by hand: an address that already holds the code would only be longer. */
+    val address get() = page.removePrefix("https://").substringBefore('?')
+}
 
 /** What happened, with how far in percent. A stop at 80 or more counts as watched on both services. */
 @Serializable
@@ -113,7 +121,7 @@ class TrackingClient(val service: TrackingService, typedId: String, private val 
             if (isTrakt) when (answer.status) {
                 400 -> Unit
                 429 -> every += 5_000
-                418 -> throw TrackingError(TrackingError.Reason.DENIED)
+                418 -> throw TrackingError(TrackingError.Reason.NOT_INVITED)
                 404, 409, 410 -> throw TrackingError(TrackingError.Reason.CODE_EXPIRED)
                 else -> if (answer.status < 500) throw refusal(answer)
             } else when (failure(answer)?.error) {
@@ -140,6 +148,13 @@ class TrackingClient(val service: TrackingService, typedId: String, private val 
         }
     }
     suspend fun revoke(tokens: TrackingTokens) { http.ask(auth(if (isTrakt) "/oauth/revoke" else "/oauth2/revoke", "token" to tokens.access, "client_id" to clientId)) }
+
+    /** Whose account it is: on a shared device, the browser may have been signed in to someone else's. */
+    suspend fun name(token: String): String? {
+        val answer = http.ask(api("/users/settings", null, token))
+        val user = (runCatching { answer.read<JsonElement>() }.getOrNull() as? JsonObject)?.get("user") as? JsonObject
+        return (user?.get(if (isTrakt) "username" else "name") as? JsonPrimitive)?.contentOrNull?.takeIf { answer.status == 200 && it.isNotBlank() }
+    }
 
     private fun read(answer: ServiceHttp.Answer): TrackingTokens = answer.read<TokenReply>(SnakeJson).let { TrackingTokens(it.accessToken, it.refreshToken, now() + (it.expiresIn * 1000).toLong()) }
     private fun failure(answer: ServiceHttp.Answer) = runCatching { answer.read<Failure>(SnakeJson) }.getOrNull()
@@ -202,10 +217,10 @@ class TrackingClient(val service: TrackingService, typedId: String, private val 
     private fun JsonObjectBuilder.media(title: Tracked) { put("title", title.name); title.year?.let { put("year", it) }; ids(title.ids) }
     private fun JsonObjectBuilder.ids(ids: Ids) { if (!ids.isEmpty) putJsonObject("ids") { ids.imdb?.let { put("imdb", it) }; ids.tmdb?.let { put("tmdb", it) }; ids.tvdb?.let { put("tvdb", it) } } }
 
-    private fun api(path: String, body: JsonObject, token: String): Request {
+    private fun api(path: String, body: JsonObject?, token: String): Request {
         val host = base ?: if (isTrakt) "https://api.trakt.tv" else "https://api.simkl.com"
         val url = if (isTrakt) ServiceHttp.url(host + path) else ServiceHttp.url(host + path, "client_id" to clientId, "app-name" to "tribune", "app-version" to BuildConfig.VERSION_NAME)
-        return Request.Builder().url(url).post(body.toString().toRequestBody(JSON)).header("Authorization", "Bearer $token")
+        return Request.Builder().url(url).apply { if (body != null) post(body.toString().toRequestBody(JSON)) }.header("Authorization", "Bearer $token")
             .apply { if (isTrakt) { header("trakt-api-version", "2"); header("trakt-api-key", clientId) } }.build()
     }
     private fun auth(path: String, vararg fields: Pair<String, String?>): Request {

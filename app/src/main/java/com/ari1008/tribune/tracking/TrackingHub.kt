@@ -48,6 +48,8 @@ class TrackingHub(private val file: File, private val secrets: TokenStore, priva
         val expired: Set<TrackingService> = emptySet(),
         /** Null until the person chooses. */
         val asks: Boolean? = null,
+        /** Whose accounts they are, as the services say. */
+        val names: Map<TrackingService, String> = emptyMap(),
     ) {
         fun opinion(title: Tracked) = opinions[title.key] ?: Opinion()
         /** Whether finishing a title asks for stars: only once there is somewhere to send them, unless chosen. */
@@ -70,14 +72,23 @@ class TrackingHub(private val file: File, private val secrets: TokenStore, priva
 
     fun connect(service: TrackingService, clientId: String, tokens: TrackingTokens) {
         secrets.write(service, ServiceJson.encodeToString(tokens))
-        change { it.copy(clients = it.clients + (service to clientId), expired = it.expired - service) }
+        change { it.copy(clients = it.clients + (service to clientId), names = it.names - service, expired = it.expired - service) }
+        learnNames()
         retryPending()
+    }
+    /** Asks each service whose account it is, once. */
+    fun learnNames() {
+        for ((service, id) in state.value.clients) if (service !in state.value.names && service !in state.value.expired) scope.launch {
+            val client = client(service, id)
+            val name = try { client.name(token(client)) } catch (_: ServiceError) { null } ?: return@launch
+            if (state.value.clients[service] == id) change { it.copy(names = it.names + (service to name)) }
+        }
     }
     fun disconnect(service: TrackingService) {
         val client = state.value.clients[service]?.let { client(service, it) }
         val tokens = tokens(service)
         secrets.write(service, null)
-        change { s -> s.copy(clients = s.clients - service, expired = s.expired - service, pending = s.pending.filter { it.service != service }) }
+        change { s -> s.copy(clients = s.clients - service, names = s.names - service, expired = s.expired - service, pending = s.pending.filter { it.service != service }) }
         if (client != null && tokens != null) scope.launch { runCatching { client.revoke(tokens) } }
     }
     /** For a person who leaves: signs out everywhere, and forgets what was kept. */
