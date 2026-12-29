@@ -11,7 +11,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -44,7 +43,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -108,7 +109,8 @@ fun Pressable(
     content: @Composable BoxScope.(focused: Boolean) -> Unit,
 ) {
     val touches = remember { MutableInteractionSource() }
-    val focused by touches.collectIsFocusedAsState()
+    // Not told by [touches]: a page with one button takes the remote before they are listened to, and showed it nowhere.
+    var focused by remember { mutableStateOf(false) }
     val pressed by touches.collectIsPressedAsState()
     val m = LocalMetrics.current
     val lifts = focused && grows && m.isTv
@@ -118,6 +120,7 @@ fun Pressable(
             .graphicsLayer { scaleX = scale; scaleY = scale; alpha = if (pressed) 0.7f else 1f; if (lifts) { shadowElevation = 14.dp.toPx(); this.shape = shape } }
             .then(if (focused && outlined) Modifier.border(if (m.isTv) 2.dp else 3.dp, Color.White, shape) else Modifier)
             .clip(shape)
+            .onFocusChanged { focused = it.isFocused }
             .combinedClickable(touches, indication = null, enabled = enabled, role = Role.Button, onLongClick = onLongClick, onClick = onClick)
             .then(if (label != null) Modifier.semantics { contentDescription = label } else Modifier),
         propagateMinConstraints = stretches,
