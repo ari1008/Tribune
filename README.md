@@ -21,7 +21,7 @@ Une seule application pour les smartphones, les tablettes et Android TV, à part
 - **Téléchargements** des films et des épisodes sur le téléphone et la tablette, avec pause et reprise. Ceux de l'abonnement laissent la place à ce que tu regardes.
 - **Sous-titres en ligne** (Subvault, SubDL, SubSource, OpenSubtitles.com) avec tes propres comptes, ou pris dans un fichier, et décalage réglable.
 - **Enregistrement** d'une chaîne, une fois ou chaque semaine : sur l'appareil, même écran éteint ou application fermée, ou sur ton propre [Dispatcharr](https://github.com/Dispatcharr/Dispatcharr), qui enregistre avec l'appareil éteint. On peut regarder la chaîne pendant qu'elle s'enregistre, avec une seule connexion ouverte.
-- **Collections, recherche instantanée et « Ce soir »** : sagas, recherche qui pardonne les fautes de frappe, idées selon le temps que tu as, notes de Rotten Tomatoes, IMDb et autres avec tes propres clés gratuites.
+- **Collections, recherche instantanée et « Ce soir »** : sagas, films ou séries à part, séries à commencer, en diffusion ou terminées, mini-séries, récompenses, recherche qui pardonne les fautes de frappe, idées selon le temps que tu as, notes de Rotten Tomatoes, IMDb et autres avec tes propres clés gratuites.
 - **Demandes** à ton Jellyseerr, ton Overseerr ou ton serveur Silo, sans quitter l'application.
 - **Trakt, Simkl et Letterboxd** : ce que tu regardes, tes étoiles et tes « j'aime ».
 - **Widgets** sur le téléphone et la tablette (à regarder, ajouts récents, tes équipes) et rangée « Continuer à regarder » sur l'accueil d'Android TV.
