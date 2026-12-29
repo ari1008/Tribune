@@ -384,21 +384,38 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// Subtitles the speech model writes from the dialogue (aether route only). Never in `subtitleTracks`.
     static let generatedSubtitleId = -2
     var showsGeneratedSubtitles: Bool { currentSubtitleTrackId == Self.generatedSubtitleId }
+    /// Subtitles found online for this title. Drawn by the app too, and never in `subtitleTracks`.
+    private let foundSubtitles = FoundSubtitles()
+    private var foundCueTask: Task<Void, Never>?
+    private var findTask: Task<Void, Never>?
+    /// The search running was not asked for: it stands aside for any pick.
+    private var findsUnasked = false
+    /// The item whose missing subtitles were searched already, so a reload doesn't search again.
+    private var missingSearchedGeneration: Int?
+    /// What On and the menu's first row send when the title has no subtitles in the saved language.
+    static let findSubtitleId = -3
+    /// Subtitles the app draws, which the engine and the server know nothing of.
+    static func isDrawnByApp(_ id: Int?) -> Bool { id == generatedSubtitleId || FoundSubtitles.isFound(id) }
+    var showsAppSubtitles: Bool { Self.isDrawnByApp(currentSubtitleTrackId) }
     /// The item generated subtitles were picked on; later items keep them unless they have real ones.
     private var generatedSubtitlesPickedOn: String?
     /// The subtitle menu: the title's tracks, plus generated ones on the aether route.
     var subtitleMenuTracks: [MediaTrack] {
         let generated = MediaTrack(id: Self.generatedSubtitleId, name: "English", language: "English",
                                    title: Self.generatedSubtitleStatus)
-        return subtitleTracks + (offersGeneratedSubtitles ? [generated] : [])
+        return listedSubtitleTracks + (offersGeneratedSubtitles ? [generated] : [])
     }
+    /// The title's own tracks and the ones found online.
+    var listedSubtitleTracks: [MediaTrack] { subtitleTracks + foundSubtitles.tracks }
     var offersGeneratedSubtitles: Bool { aetherPlayer != nil }
     /// What the menu's On turns on: the showing track, else the saved language's full track.
     var subtitleOnTrackId: Int? {
         if let currentSubtitleTrackId { return currentSubtitleTrackId }
         let language = TrackIntentStore.effectiveSubtitleIntent.language ?? TrackLanguage.device
         let full = SubtitleIntent.track(language: language, forced: false, hearingImpaired: false, codec: nil)
-        return TrackIntentResolver.resolveSubtitle(intent: full, in: subtitleTracks)?.id
+        let match = TrackIntentResolver.resolveSubtitle(intent: full, in: listedSubtitleTracks)
+        if match?.isForced ?? true, findsSubtitlesOnline { return Self.findSubtitleId }
+        return match?.id
             ?? subtitleTracks.first { !$0.isForced }?.id
             ?? subtitleMenuTracks.first?.id
     }
@@ -424,7 +441,10 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     /// Persistence key for this item's sticky subtitle adjustments (delay and
     /// height). Shared by both, so a title carries one identity.
-    var subtitleMediaKey: String { "plex:\(metadata.ratingKey ?? "unknown")" }
+    /// A found file has its own: another subtitle of the same title needs another delay.
+    var subtitleMediaKey: String {
+        foundSubtitles.file(currentSubtitleTrackId)?.id.uuidString ?? "plex:\(metadata.ratingKey ?? "unknown")"
+    }
 
     /// The global subtitle height in stepper units. Published so the overlay
     /// re-renders on a step.
@@ -1319,18 +1339,18 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         let wanted = !contentFilter.isEnabled || contentFilter.isPaused || !contentFilter.readsSubtitleText
             ? nil : ContentFilterSources.silentTrack(
                 in: aetherPlayer == nil ? [] : subtitleTracks,
-                shownTrackId: showsGeneratedSubtitles ? nil : currentSubtitleTrackId,
+                shownTrackId: showsAppSubtitles ? nil : currentSubtitleTrackId,
                 hasLanguageSource: contentFilter.hasLanguageSource)?.id
         guard wanted != silentSubtitleTrackId else { return }
         silentSubtitleTrackId = wanted
         // A track the user has on already holds the engine's one selection.
-        if currentSubtitleTrackId == nil || showsGeneratedSubtitles { aetherPlayer?.selectSubtitleTrack(id: wanted) }
+        if currentSubtitleTrackId == nil || showsAppSubtitles { aetherPlayer?.selectSubtitleTrack(id: wanted) }
     }
 
     /// Have the image cues around the playhead read (PGS, VobSub), ahead of
     /// time so a line's words are known before it is spoken.
     private func readSubtitleImages(at time: TimeInterval) {
-        let trackId = showsGeneratedSubtitles ? silentSubtitleTrackId : currentSubtitleTrackId ?? silentSubtitleTrackId
+        let trackId = showsAppSubtitles ? silentSubtitleTrackId : currentSubtitleTrackId ?? silentSubtitleTrackId
         guard contentFilter.isEnabled, !contentFilter.isPaused, !contentFilter.hasLanguageSource,
               contentFilter.readsSubtitleText,
               let track = subtitleTracks.first(where: { $0.id == trackId }),
@@ -1400,6 +1420,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// reload: their times are media time.
     private func startTranscodeSubtitles() {
         stopTranscodeSubtitleReader()
+        if aetherPlayer == nil, FoundSubtitles.isFound(currentSubtitleTrackId) { observeSubtitleClock() }
         let trackId = currentSubtitleTrackId
         let track = trackId.flatMap { id in plexSubtitleTracksFromMetadata().first { $0.id == id } }
         guard aetherPlayer == nil, case .plex = source, case .hls = activeRoute,
@@ -1414,13 +1435,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         }
         var request = URLRequest(url: url)
         for (key, value) in streamHeaders { request.setValue(value, forHTTPHeaderField: key) }
-        if let player {
-            transcodeSubtitleTimeObserver = player.addPeriodicTimeObserver(
-                forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
-            ) { [weak self] time in
-                MainActor.assumeIsolated { self?.aetherSubtitleModel.sourceTime = time.seconds }
-            }
-        }
+        observeSubtitleClock()
         let sessionId = plexSessionId
         transcodeSubtitleTask = Task { [weak self] in
             let gotHeader = await TranscodeSubtitleStream.read(request, onHeader: { header in
@@ -1441,6 +1456,16 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                   Date().timeIntervalSince(self.lastTranscodeSubtitleRestart) > 15 else { return }
             self.lastTranscodeSubtitleRestart = Date()
             self.reloadTranscodeForTrackChange()
+        }
+    }
+
+    /// The hls route has no engine clock to draw the overlay's cues by.
+    private func observeSubtitleClock() {
+        guard transcodeSubtitleTimeObserver == nil, let player else { return }
+        transcodeSubtitleTimeObserver = player.addPeriodicTimeObserver(
+            forInterval: CMTime(seconds: 0.1, preferredTimescale: 600), queue: .main
+        ) { [weak self] time in
+            MainActor.assumeIsolated { self?.aetherSubtitleModel.sourceTime = time.seconds }
         }
     }
 
@@ -1465,8 +1490,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         assTrack = nil
     }
 
-    /// The cues of the track the engine reads (the overlay may be showing generated ones).
-    private var filterCues: [AetherSubtitleCue] { showsGeneratedSubtitles ? engineCues : aetherSubtitleModel.cues }
+    /// The cues of the track the engine reads (the overlay may be showing the app's own).
+    private var filterCues: [AetherSubtitleCue] { showsAppSubtitles ? engineCues : aetherSubtitleModel.cues }
 
     /// Cues near the playhead from the track the engine reads, on the audio's
     /// axis, so the filter knows a muted line before it is spoken.
@@ -1681,6 +1706,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     func prepareStreamURL() async {
         guard metadata.ratingKey != nil else { return }
 
+        foundSubtitles.open(isPlayingCinemaExtra ? nil : subtitleContext.key)
         // Sticky per-item subtitle delay (OSD stepper).
         loadStoredSubtitleDelay()
         loadPictureNudge()
@@ -1976,6 +2002,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                         if dur.isFinite { self.duration = dur }
                         self.updateTrackLists()
                         self.startTranscodeSubtitles()
+                        self.startFoundSubtitles()
                     case .failed:
                         let message = item.error?.localizedDescription ?? "Playback failed"
                         DiagLog.error(.playback, "HLS item failed: \(item.error.map(DiagLog.describe) ?? message)")
@@ -2733,7 +2760,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                 // Adopts the engine's own selection, then starts the unseen read if there is none.
                 updateTrackLists()
                 preferRealSubtitlesOverGenerated()
-                fallBackToGeneratedSubtitles()
+                if !startFoundSubtitles() { fallBackToGeneratedSubtitles() }
             } catch {
                 // Cancellation is not a failure: return, since a rethrow fires a
                 // second failure event. The deadline error is not a cancellation
@@ -3086,7 +3113,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             .sink { [weak self] cues in
                 guard let self else { return }
                 self.engineCues = cues
-                if !self.showsGeneratedSubtitles { self.aetherSubtitleModel.update(cues: cues) }
+                if !self.showsAppSubtitles { self.aetherSubtitleModel.update(cues: cues) }
             }
             .store(in: &aetherCancellables)
 
@@ -3169,7 +3196,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                 // item's default after a reload. Undone, not adopted (#900).
                 guard Self.adoptsEngineSubtitle(hostSelection: self.currentSubtitleTrackId,
                                                 silentReadingActive: self.silentSubtitleTrackId != nil,
-                                                showsGenerated: self.showsGeneratedSubtitles) else {
+                                                showsGenerated: self.showsAppSubtitles) else {
                     self.aetherPlayer?.selectSubtitleTrack(id: nil)
                     return
                 }
@@ -4263,12 +4290,12 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     /// The playing picks as server stream ids, which survive a route change.
     private func currentPlexTrackIDs() -> TrackPicks {
         guard aetherPlayer != nil else {
-            return TrackPicks(audio: currentAudioTrackId, subtitle: SubtitlePick(currentSubtitleTrackId))
+            return TrackPicks(audio: currentAudioTrackId, subtitle: SubtitlePick(showsAppSubtitles ? nil : currentSubtitleTrackId))
         }
         let audio = currentAudioTrackId.flatMap {
             TrackMerge.serverID(forEngine: $0, engine: audioTracks, server: plexAudioTracksFromMetadata())
         }
-        guard let subtitleId = currentSubtitleTrackId, subtitleId != Self.generatedSubtitleId else {
+        guard let subtitleId = currentSubtitleTrackId, !Self.isDrawnByApp(subtitleId) else {
             return TrackPicks(audio: audio, subtitle: .off)
         }
         // A track the server can't name leaves its choice alone.
@@ -5032,6 +5059,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private func describeSubtitle(_ id: Int?) -> String {
         guard let id else { return "off" }
         if id == Self.generatedSubtitleId { return "generated" }
+        if FoundSubtitles.isFound(id) { return "found online" }
         return Self.describeSubtitle(subtitleTracks.first { $0.id == id }, id: id)
     }
 
@@ -5050,7 +5078,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         if systemCaptionsOnMute.isActive {
             let audio = audioTracks.first { $0.id == currentAudioTrackId }
             if let id = captionsOnMute.activate(
-                current: subtitleTracks.first { $0.id == currentSubtitleTrackId },
+                current: listedSubtitleTracks.first { $0.id == currentSubtitleTrackId },
                 tracks: subtitleTracks,
                 preferredLanguage: CaptionsOnMuteLogic.language(of: TrackIntentStore.subtitleIntent),
                 audioLanguage: audio?.languageCode ?? audio?.language
@@ -5302,6 +5330,8 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     }
 
     func selectSubtitleTrack(id: Int?) {
+        guard id != Self.findSubtitleId else { return findSubtitle() }
+        if findsUnasked { findTask?.cancel() }
         // User picked a track manually: their choice wins over any active
         // replay window (no later revert-to-prior-track).
         noteCaptions("subtitle pick: \(describeSubtitle(id))")
@@ -5314,6 +5344,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         selectSubtitleTrackWithoutSaving(id: id)
         // Off holds for this title even where the saved mode would show subtitles.
         subtitlesPickedOff = id == nil
+        foundSubtitles.select(id)
 
         // Generated subtitles save no preference; they carry on through this session's next items.
         guard id != Self.generatedSubtitleId else {
@@ -5322,7 +5353,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         }
         guard !isPlayingCinemaExtra else { return }
         TrackIntentStore.savePick(
-            id.flatMap { id in subtitleTracks.first { $0.id == id } }, audioLanguage: playingAudioLanguage)
+            id.flatMap { id in listedSubtitleTracks.first { $0.id == id } }, audioLanguage: playingAudioLanguage)
     }
 
     // MARK: - Subtitle Search
@@ -5377,6 +5408,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                 return showCompatibilityNotice(PlaybackNotice(title: String(localized: "Subtitles Didn't Arrive"), symbol: "captions.bubble"))
             }
             TrackIntentStore.savePick(arrived, audioLanguage: playingAudioLanguage)
+            foundSubtitles.select(nil)
             tracks.subtitle = .track(arrived.id)
             hideCompatibilityNotice()
             enqueueStreamWork { vm in
@@ -5471,7 +5503,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             // Only onto a selection the host already holds (#900).
             if Self.adoptsEngineSubtitle(hostSelection: currentSubtitleTrackId,
                                          silentReadingActive: silentSubtitleTrackId != nil,
-                                         showsGenerated: showsGeneratedSubtitles),
+                                         showsGenerated: showsAppSubtitles),
                let active = ap.activeSubtitleTrackId {
                 if active != currentSubtitleTrackId { noteCaptions("track list rebuilt; taking the engine's active subtitle track") }
                 currentSubtitleTrackId = active
@@ -5491,7 +5523,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
                     ?? plexAudio.first(where: { $0.isDefault })?.id
                     ?? plexAudio.first?.id
             }
-            if previousSubtitleCount == 0 {
+            if previousSubtitleCount == 0, !showsAppSubtitles {
                 if let subtitle = transcodeTrackIDs?.subtitle {
                     currentSubtitleTrackId = subtitle.trackID
                 } else {
@@ -5537,6 +5569,12 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
 
     /// Apply saved subtitle preference
     private func applySubtitlePreference() {
+        // 0. One found online, still on after a reload or picked last time. A pick of another track has unselected it.
+        if let found = shownFoundTrackID ?? foundSubtitles.selectedTrackID {
+            carriedSubtitleSelection = .auto
+            selectSubtitleTrackWithoutSaving(id: found)
+            return
+        }
         // 1. The selection a reload carried; `.auto` falls through.
         switch carriedSubtitleSelection {
         case .off:
@@ -5573,7 +5611,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         // 2. Global subtitle intent, read only: no match means off for this
         //    title, and the stored intent is kept. Only a user pick writes it.
         let match = TrackIntentResolver.resolveSubtitle(intent: TrackIntentStore.effectiveSubtitleIntent,
-                                                        in: subtitleTracks, audioLanguage: playingAudioLanguage)
+                                                        in: listedSubtitleTracks, audioLanguage: playingAudioLanguage)
         noteCaptions("saved choice \(TrackIntentStore.effectiveSubtitleIntent), audio \(playingAudioLanguage ?? "und"): "
             + (match.map { describeSubtitle($0.id) } ?? "off"))
         selectSubtitleTrackWithoutSaving(id: match?.id)
@@ -5587,9 +5625,11 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
     private func selectSubtitleTrackWithoutSaving(id: Int?, reloadsTranscode: Bool = true) {
         let generated = id == Self.generatedSubtitleId
         let wasGenerated = showsGeneratedSubtitles
-        if generated || wasGenerated && id == nil {
+        let previous = currentSubtitleTrackId
+        let byApp = Self.isDrawnByApp(id), wasByApp = Self.isDrawnByApp(previous)
+        if byApp || wasByApp && id == nil {
             // The engine's one selection stays with the filter's unseen read; only a shown track leaves it.
-            if !wasGenerated, currentSubtitleTrackId != nil { aetherPlayer?.selectSubtitleTrack(id: nil) }
+            if !wasByApp, currentSubtitleTrackId != nil { aetherPlayer?.selectSubtitleTrack(id: nil) }
         } else {
             aetherPlayer?.selectSubtitleTrack(id: id)
         }
@@ -5599,17 +5639,154 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
             SpeechModelStore.shared.prepare()
             if !wasGenerated { aetherSubtitleModel.update(cues: []) }
             refreshGeneratedCues()
-        } else if wasGenerated {
-            generatedCueTask?.cancel()
-            aetherSubtitleModel.update(cues: engineCues)
+        } else {
+            if wasGenerated { generatedCueTask?.cancel() }
+            foundCueTask?.cancel()
+            if byApp || wasByApp { aetherSubtitleModel.update(cues: byApp || aetherPlayer == nil ? [] : engineCues) }
         }
+        // A found file's delay is its own.
+        if changed, byApp || wasByApp { loadStoredSubtitleDelay() }
         syncSilentSubtitleRead()
-        if changed, reloadsTranscode, aetherPlayer == nil {
+        // Nothing of the server's changes between the app's own subtitles and none.
+        let changesStream = previous != nil && !wasByApp || id != nil && !byApp
+        if changed, changesStream, reloadsTranscode, aetherPlayer == nil {
             // The old track's captions go now, not when the reloaded transcode is ready.
             stopTranscodeSubtitleReader()
             clearTranscodeSubtitles()
             reloadTranscodeForTrackChange()
         }
+        if let id, FoundSubtitles.isFound(id) { drawFoundSubtitles(id) }
+    }
+
+    // MARK: - Subtitles found online
+
+    /// What the search knows of the playing title.
+    private var subtitleContext: SubtitleContext {
+        if case .provider(let playback) = source {
+            return SubtitleContext(item: metadata, playback: playback, headers: streamHeaders,
+                                   fileURL: playback.quality.probeURL)
+        }
+        let file = metadata.Media?.first?.Part?.first?.key.flatMap {
+            PlexSession.directPlayURL(serverURL: serverURL, token: authToken, partKey: $0)
+        }
+        return SubtitleContext(item: metadata, serverURL: serverURL, token: authToken, fileURL: file, isStacked: isStacked)
+    }
+
+    /// Whether the menu offers the online search for this title.
+    var findsSubtitlesOnline: Bool { !isPlayingCinemaExtra && !isStacked && FoundSubtitles.canFind(metadata) }
+    /// One found online is on, so "find" means the next one.
+    var showsFoundSubtitle: Bool { FoundSubtitles.isFound(chosenSubtitleTrackId) }
+
+    var onlineSubtitles: OnlineSubtitleFinder {
+        foundSubtitles.finder(for: subtitleContext) { [weak self] id in
+            guard let self else { return false }
+            if findsUnasked {
+                guard chosenSubtitleTrackId == nil || showsForcedSubtitle, !subtitlesPickedOff else {
+                    foundSubtitles.select(chosenSubtitleTrackId)
+                    return false
+                }
+                selectSubtitleTrackWithoutSaving(id: id)
+                // Nobody picked it: someone else who wants no subtitles won't get it with this title.
+                foundSubtitles.select(nil)
+            } else {
+                selectSubtitleTrack(id: id)
+            }
+            return true
+        }
+    }
+
+    /// Finds and turns on the best subtitle. When one is on already, the next best.
+    func findSubtitle() {
+        if findsUnasked { findTask?.cancel() } else if findTask != nil { return }
+        showCompatibilityNotice(PlaybackNotice(title: String(localized: "Searching for Subtitles…"), symbol: "magnifyingglass"), for: 30)
+        find { finder in await finder.takeNext() }
+    }
+
+    /// Turns on the one picked in the list.
+    func takeOnlineSubtitle(_ item: RankedSubtitle) {
+        if findsUnasked { findTask?.cancel() } else if findTask != nil { return }
+        showCompatibilityNotice(PlaybackNotice(title: String(localized: "Downloading Subtitles…"), symbol: "captions.bubble"), for: 30)
+        find { finder in await finder.take(item) }
+    }
+
+    private func find(unasked: Bool = false, _ search: @escaping (OnlineSubtitleFinder) async -> OnlineSubtitleFinder.Outcome) {
+        findsUnasked = unasked
+        let finder = onlineSubtitles, generation = itemGeneration
+        findTask = Task { [weak self] in
+            let outcome = await search(finder)
+            guard let self, !Task.isCancelled, generation == itemGeneration else { return }
+            findTask = nil
+            findsUnasked = false
+            if case .installed(let item) = outcome {
+                showCompatibilityNotice(PlaybackNotice(title: String(localized: "Subtitles On"), detail: item.summary, symbol: "captions.bubble.fill"))
+            } else if unasked {
+                fallBackToGeneratedSubtitles()
+            } else {
+                noteNothingFound(outcome, finder)
+            }
+        }
+    }
+
+    private func noteNothingFound(_ outcome: OnlineSubtitleFinder.Outcome, _ finder: OnlineSubtitleFinder) {
+        if case .failed(let error) = outcome {
+            return showCompatibilityNotice(PlaybackNotice(title: String(localized: "Search Failed"), detail: error.localizedDescription,
+                                                          symbol: "exclamationmark.triangle"))
+        }
+        let title = finder.installed == nil ? String(localized: "No Subtitles Found") : String(localized: "No Other Subtitles")
+        showCompatibilityNotice(PlaybackNotice(title: title, detail: SubtitleLanguageName.display(finder.languages.first ?? ""),
+                                               symbol: "captions.bubble"))
+    }
+
+    /// Once the title's tracks are known: the found file that was on last time, else a search for the
+    /// subtitles the saved choice asks for and the title lacks. False when there is nothing to do.
+    @discardableResult
+    private func startFoundSubtitles() -> Bool {
+        if let selected = shownFoundTrackID ?? foundSubtitles.selectedTrackID {
+            carriedSubtitleSelection = .auto
+            selectSubtitleTrackWithoutSaving(id: selected)
+            return true
+        }
+        guard FoundSubtitles.findsMissing, findsSubtitlesOnline, chosenSubtitleTrackId == nil || showsForcedSubtitle,
+              !subtitlesPickedOff, missingSearchedGeneration != itemGeneration else { return false }
+        if case .off = carriedSubtitleSelection { return false }
+        let intent = TrackIntentStore.effectiveSubtitleIntent
+        if subtitleTracks.isEmpty, let kept = TrackIntentResolver.resolveSubtitle(intent: intent, in: foundSubtitles.tracks,
+                                                                                 audioLanguage: playingAudioLanguage) {
+            selectSubtitleTrackWithoutSaving(id: kept.id)
+            return true
+        }
+        guard TrackIntentResolver.missingSubtitleLanguage(intent: intent, tracks: listedSubtitleTracks,
+                                                          audioLanguage: playingAudioLanguage) != nil else { return false }
+        missingSearchedGeneration = itemGeneration
+        noteCaptions("at start: none in the saved language, searching online")
+        find(unasked: true) { finder in await finder.takeNext() }
+        return true
+    }
+
+    private var shownFoundTrackID: Int? { FoundSubtitles.isFound(currentSubtitleTrackId) ? currentSubtitleTrackId : nil }
+
+    /// A forced track only covers the foreign lines: the saved choice asked for more.
+    private var showsForcedSubtitle: Bool {
+        subtitleTracks.first { $0.id == chosenSubtitleTrackId }?.isForced ?? false
+    }
+
+    private func drawFoundSubtitles(_ id: Int) {
+        if aetherPlayer == nil { observeSubtitleClock() }
+        foundCueTask = Task { [weak self] in
+            guard let cues = await self?.foundSubtitles.cues(id), let self, !Task.isCancelled, currentSubtitleTrackId == id else { return }
+            aetherSubtitleModel.update(cues: cues)
+        }
+    }
+
+    /// The next title starts without the last one's file.
+    private func leaveFoundSubtitles() {
+        findTask?.cancel()
+        findTask = nil
+        findsUnasked = false
+        guard FoundSubtitles.isFound(currentSubtitleTrackId) else { return }
+        foundCueTask?.cancel()
+        currentSubtitleTrackId = nil
+        aetherSubtitleModel.update(cues: [])
     }
 
     /// Whether a subtitle track the engine reports active is adopted into the host's
@@ -7396,6 +7573,7 @@ final class UniversalPlayerViewModel: ObservableObject, WatchTogetherPlayer {
         // signal), so bump this explicitly for anything that caches
         // per-item state and needs to reset across the swap.
         itemGeneration += 1
+        leaveFoundSubtitles()
         // An Off picked on the last title does not carry over (#432).
         subtitlesPickedOff = false
         if let queueIndex { playQueue?.jump(to: queueIndex) } else { playQueue?.advance() }

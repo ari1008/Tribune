@@ -18227,6 +18227,16 @@
         }
       }
     },
+    "Exact match" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correspond au fichier"
+          }
+        }
+      }
+    },
     "Exit" : {
       "localizations" : {
         "de" : {
@@ -19193,6 +19203,26 @@
         }
       }
     },
+    "Find Missing Subtitles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver les sous-titres manquants"
+          }
+        }
+      }
+    },
+    "Find the Best Subtitle" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver le meilleur sous-titre"
+          }
+        }
+      }
+    },
     "Finding the servers on your Plex account." : {
       "localizations" : {
         "de" : {
@@ -19229,6 +19259,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在尋找你 Plex 帳號上的伺服器。"
+          }
+        }
+      }
+    },
+    "Finds subtitles online when a title has none in your language. Add services on iPhone or iPad, in Account > Subtitles." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cherche des sous-titres en ligne quand un titre n’en a pas dans votre langue. Ajoutez des services sur l’iPhone ou l’iPad, dans Compte > Sous-titres."
           }
         }
       }
@@ -25018,6 +25058,16 @@
         }
       }
     },
+    "Machine translation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Traduction automatique"
+          }
+        }
+      }
+    },
     "Make Main" : {
       "localizations" : {
         "de" : {
@@ -27872,6 +27922,16 @@
         }
       }
     },
+    "No Other Subtitles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aucun autre sous-titre"
+          }
+        }
+      }
+    },
     "No photos here." : {
       "localizations" : {
         "de" : {
@@ -29752,6 +29812,16 @@
         }
       }
     },
+    "Online Subtitles" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres en ligne"
+          }
+        }
+      }
+    },
     "Only needed if your server asks for a login, and to record. Leave both empty to just watch." : {
       "localizations" : {
         "de" : {
@@ -30344,6 +30414,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "其他頻道"
+          }
+        }
+      }
+    },
+    "Other release" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autre version"
+          }
+        }
+      }
+    },
+    "Out of Sync? Try the Next One" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Décalé ? Essayer le suivant"
           }
         }
       }
@@ -39216,6 +39306,16 @@
         }
       }
     },
+    "Same release" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Même version"
+          }
+        }
+      }
+    },
     "Saved PIN is no longer valid. Please enter your PIN." : {
       "localizations" : {
         "de" : {
@@ -39856,6 +39956,16 @@
         }
       }
     },
+    "Search Online" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher en ligne"
+          }
+        }
+      }
+    },
     "Search Results" : {
       "localizations" : {
         "de" : {
@@ -39892,6 +40002,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "搜尋結果"
+          }
+        }
+      }
+    },
+    "Search with the Server" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher avec le serveur"
           }
         }
       }
@@ -39972,6 +40092,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在搜尋"
+          }
+        }
+      }
+    },
+    "Searching for Subtitles…" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recherche de sous-titres…"
           }
         }
       }
@@ -43428,6 +43558,16 @@
         }
       }
     },
+    "Similar release" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Version proche"
+          }
+        }
+      }
+    },
     "Simple Colour" : {
       "localizations" : {
         "de" : {
@@ -46128,6 +46268,16 @@
         }
       }
     },
+    "Subtitle Services" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Services de sous-titres"
+          }
+        }
+      }
+    },
     "Subtitles" : {
       "localizations" : {
         "de" : {
@@ -46364,6 +46514,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "字幕已開啟"
+          }
+        }
+      }
+    },
+    "Subtitles On" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres activés"
+          }
+        }
+      }
+    },
+    "Subtitles provided by OpenSubtitles.com" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sous-titres fournis par OpenSubtitles.com"
           }
         }
       }

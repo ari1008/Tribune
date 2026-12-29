@@ -39,11 +39,15 @@ final class OnlineSubtitleFinder: ObservableObject {
     private var searchedKinds: Set<SubtitleSourceKind> = []
     /// Given to the person already, or impossible to open: "next" moves past them.
     private var tried: Set<RankedSubtitle.ID> = []
+    private let given: Set<OnlineSubtitle.ID>
     private var search: Task<Void, Never>?
 
-    init(languages: [String], timeout: Duration = .seconds(15), sources: @escaping () -> [any SubtitleSource],
+    /// `given` are the online ids of the files this title has already, from an earlier viewing: "next" moves past them too.
+    init(languages: [String], given: Set<OnlineSubtitle.ID> = [], timeout: Duration = .seconds(15),
+         sources: @escaping () -> [any SubtitleSource],
          query: @escaping ([String]) async -> SubtitleQuery?, install: @escaping Install) {
         self.languages = languages
+        self.given = given
         self.timeout = timeout
         self.sources = sources
         makeQuery = query
@@ -82,7 +86,7 @@ final class OnlineSubtitleFinder: ObservableObject {
         var failure: SubtitleSourceError?
         // A few in a row can be broken; more than that is the services' trouble, not the files'.
         for _ in 0..<4 {
-            guard let language = languages.first,
+            guard !Task.isCancelled, let language = languages.first,
                   let next = SubtitleRanking.best(of: results, language: language, except: tried) else { break }
             switch await take(next) {
             case .failed(let error): failure = error
@@ -105,8 +109,8 @@ final class OnlineSubtitleFinder: ObservableObject {
             do {
                 let data = try await source.download(copy)
                 let file = try SubtitleFile.read([(name: item.release ?? "", data: data)], language: copy.language, for: query)
-                guard await install(file, copy, item.release ?? copy.source.name) else { return .failed(.unreadable) }
                 tried.insert(item.id)
+                guard await install(file, copy, item.release ?? copy.source.name) else { return .failed(.unreadable) }
                 installed = item.id
                 return .installed(item)
             } catch {
@@ -119,10 +123,13 @@ final class OnlineSubtitleFinder: ObservableObject {
 
     // MARK: - Searching
 
-    /// Subvault has shows only.
+    /// The sources worth asking: Subvault has shows only.
+    static func usable(_ sources: [any SubtitleSource], isEpisode: Bool) -> [any SubtitleSource] {
+        isEpisode ? sources : sources.filter { $0.kind != .subvault }
+    }
+
     private func usable(_ sources: [any SubtitleSource]) -> [any SubtitleSource] {
-        guard let query, query.episode == nil else { return sources }
-        return sources.filter { $0.kind != .subvault }
+        Self.usable(sources, isEpisode: query.map { $0.episode != nil } ?? true)
     }
 
     private func run() async {
@@ -155,6 +162,7 @@ final class OnlineSubtitleFinder: ObservableObject {
             }
         }
         results = SubtitleRanking.rank(found, for: query)
+        tried.formUnion(results.filter { $0.copies.contains { given.contains($0.id) } }.map(\.id))
         phase = .done
     }
 

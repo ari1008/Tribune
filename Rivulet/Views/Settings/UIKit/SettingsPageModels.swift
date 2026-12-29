@@ -602,6 +602,12 @@ enum SettingsContent {
                             kind: .toggle(get: { TrackIntentStore.subtitleSDH },
                                           set: { TrackIntentStore.setSubtitles(sdh: $0) }),
                             isEnabled: subtitlesOn),
+            toggle(FoundSubtitles.findsMissingKey, "Find Missing Subtitles", key: FoundSubtitles.findsMissingKey, default: true,
+                   enabledWhen: subtitlesOn),
+            SettingsRowItem(id: "subtitleServices", title: "Subtitle Services", kind: .info(value: {
+                let names = SubtitleAccounts.shared.sources.map(\.kind.name)
+                return names.count > 2 ? names.count.formatted() : names.joined(separator: ", ")
+            })),
             // Turning it on fetches the speech model that writes them; the value shows its download.
             SettingsRowItem(id: "generatedSubtitles", title: "Generated Subtitles (English)", kind: .selectable(
                 isSelected: { false },
