@@ -25,3 +25,6 @@ fun testCastDevices(context: Context): List<CastDevice> = File(context.filesDir,
 
 /** On a test device, a file named "fake-sleep" holds how many seconds the timer's half-hour lasts. */
 fun testHalfHour(context: Context): Long? = File(context.filesDir, "fake-sleep").takeIf { it.exists() }?.readText()?.trim()?.toLongOrNull()?.times(1000)
+
+/** On a test device, a file named "fake-tailnet" holds the address of the pretend private network. */
+fun testControl(context: Context): String = File(context.filesDir, "fake-tailnet").takeIf { it.exists() }?.readText()?.trim().orEmpty()

@@ -13,3 +13,5 @@ fun OkHttpClient.Builder.testServices(@Suppress("UNUSED_PARAMETER") context: Con
 fun testCastDevices(@Suppress("UNUSED_PARAMETER") context: Context): List<CastDevice> = emptyList()
 
 fun testHalfHour(@Suppress("UNUSED_PARAMETER") context: Context): Long? = null
+
+fun testControl(@Suppress("UNUSED_PARAMETER") context: Context): String = ""

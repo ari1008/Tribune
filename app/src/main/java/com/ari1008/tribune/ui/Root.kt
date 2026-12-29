@@ -185,6 +185,7 @@ sealed interface Page {
     @Serializable data object Tonight : Page
     /** The accounts with the services that rate titles or know where they stream. */
     @Serializable data object Services : Page
+    @Serializable data object Tailscale : Page
     /** What the person asks their Seerr for; [search] opens on a search. */
     @Serializable data class Requests(val search: String? = null) : Page
     @Serializable data class Wanted(val key: TitleKey) : Page
@@ -414,6 +415,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                     is Page.Saga -> SagaPage(server, page, navigator)
                     Page.Tonight -> TonightPage(app, server, navigator)
                     Page.Services -> ServicesPage(app, navigator)
+                    Page.Tailscale -> TailnetPage(app, navigator)
                     is Page.Requests -> RequestsPage(app, server, page.search, navigator)
                     is Page.Wanted -> WantedPage(app, server, page.key, navigator)
                     Page.SeerrAccount -> SeerrAccountPage(app, navigator)

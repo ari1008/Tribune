@@ -34,7 +34,7 @@ data class Access(
         Page.Adults, is Page.FolderCode -> hasLive && !isChild
         Page.LiveSettings, Page.LiveFolders -> ownsLive
         Page.Recorder, Page.Subtitles, Page.SendSettings, Page.ReceiveSettings, Page.AddServer, Page.People, is Page.OwnUser, Page.Manage, is Page.ManageUser, is Page.NewUser -> isManager
-        Page.Services -> isManager
+        Page.Services, Page.Tailscale -> isManager
         is Page.PersonSettings -> isManager || !isChild && page.id == people.activeId
         Page.OwnLive -> !isManager && !isChild && (!hasLive || ownsLive)
         Page.Alerts, is Page.Requests, is Page.Wanted, Page.SeerrAccount, Page.Tracking,

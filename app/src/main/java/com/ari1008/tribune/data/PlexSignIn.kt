@@ -32,6 +32,7 @@ sealed class PlexError : Exception() {
 class PlexSignIn(
     private val http: OkHttpClient, servers: OkHttpClient, private val device: Device,
     private val service: HttpUrl = "https://plex.tv/api/v2/".toHttpUrl(), private val waitMs: Long = 2_000,
+    /** The person's own machines that Tailscale reaches: any of them may be the server. */ private val machines: () -> List<String> = { emptyList() },
 ) {
     /** Most of a server's addresses never answer from where the device is. */
     private val quick = servers.newBuilder().callTimeout(6, TimeUnit.SECONDS).build()
@@ -80,7 +81,7 @@ class PlexSignIn(
 
     /** Asks every address at once and keeps the best that answers: at home first, Plex's own slow relay last. */
     private suspend fun reach(server: PlexDevice): HttpUrl? = coroutineScope {
-        val tries = addresses(server).map { address -> async { address.takeIf { isThere(it, server.clientIdentifier) } } }
+        val tries = addresses(server, machines()).map { address -> async { address.takeIf { isThere(it, server.clientIdentifier) } } }
         tries.firstNotNullOfOrNull { it.await() }.also { coroutineContext.cancelChildren() }
     }
 
@@ -120,10 +121,10 @@ class PlexSignIn(
         fun page(code: String) = "https://www.plex.tv/link/?pin=$code"
 
         /** The addresses to try, best first. Some routers refuse Plex's own names, so at home the bare address is tried too. */
-        fun addresses(server: PlexDevice): List<HttpUrl> {
+        fun addresses(server: PlexDevice, machines: List<String> = emptyList()): List<HttpUrl> {
             val (relayed, direct) = server.connections.partition { it.relay }
             val (home, away) = direct.partition { it.local }
-            return (home.flatMap { listOf(it.uri, "http://${it.address}:${it.port}") } + away.sortedByDescending { it.uri.startsWith("https") }.map { it.uri } + relayed.map { it.uri })
+            return (home.flatMap { listOf(it.uri, "http://${it.address}:${it.port}") } + machines.map { "http://$it:32400" } + away.sortedByDescending { it.uri.startsWith("https") }.map { it.uri } + relayed.map { it.uri })
                 .mapNotNull { it.toHttpUrlOrNull() }.distinct()
         }
     }

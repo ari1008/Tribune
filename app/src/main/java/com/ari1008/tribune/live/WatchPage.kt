@@ -113,7 +113,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
     val m = LocalMetrics.current
     val tv = m.isTv
     val context = LocalContext.current
-    val playback = remember { LivePlayback(context.applicationContext, state.source, app.http, app.line, copies = live::copies, switches = { live.state.value.choices.switches }, lineFull = app::lineFull, recorded = { c -> app.recordings.running(c.id)?.let { r -> GrowingFile.Factory(app.recordings.file(r)) { app.recordings.running(c.id)?.id == r.id } } }) }
+    val playback = remember { LivePlayback(context.applicationContext, state.source, app.direct, app.line, copies = live::copies, switches = { live.state.value.choices.switches }, lineFull = app::lineFull, recorded = { c -> app.recordings.running(c.id)?.let { r -> GrowingFile.Factory(app.recordings.file(r)) { app.recordings.running(c.id)?.id == r.id } } }) }
     // Fixed when the page opens: a star taken off must not move the channels under the remote.
     val channels = remember { live.listed(page.group).ifEmpty { state.channels } }
     var place by remember { mutableIntStateOf(channels.indexOfFirst { it.id == page.channel }.coerceAtLeast(0)) }

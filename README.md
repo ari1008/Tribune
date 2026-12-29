@@ -68,4 +68,6 @@ Required Notice: Copyright (C) 2025-2026 Bain Gurley
 
 Bibliothèques : Jetpack Compose, Media3, OkHttp, Coil, kotlinx et les icônes Material de Google, sous licence Apache 2.0. Carte : © les contributeurs d'OpenStreetMap, sous licence ODbL.
 
+Tailscale dans l'app : [Tailscale](https://github.com/tailscale/tailscale) et Go sous licence BSD à 3 clauses, [wireguard-go](https://github.com/WireGuard/wireguard-go) sous licence MIT, [gVisor](https://github.com/google/gvisor) sous licence Apache 2.0 (textes dans `native/tailnet/LICENSES.txt`). `libtailnet.so` se refait depuis le code de la version iPhone et Apple TV, avec `Tailnet/build-android.sh <dossier jniLibs>`. Tribune n'est pas un produit de Tailscale.
+
 Décodeurs de son : [FFmpeg](https://ffmpeg.org) 6.0.2, sous licence LGPL 2.1 (`native/sound/COPYING.LGPLv2.1`), sans aucune partie GPL, relié par le module FFmpeg de Media3 (Apache 2.0). `native/sound/build.sh` télécharge cette version exacte et refait les bibliothèques de `app/src/main/jniLibs` ; on peut y mettre son propre FFmpeg.

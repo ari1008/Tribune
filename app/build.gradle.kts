@@ -34,7 +34,11 @@ android {
     }
     testOptions { unitTests.isReturnDefaultValues = true }
     androidResources { generateLocaleConfig = false }
-    packaging { resources.excludes += "META-INF/{AL2.0,LGPL2.1}" }
+    packaging {
+        resources.excludes += "META-INF/{AL2.0,LGPL2.1}"
+        // Compressed: Tailscale's code alone weighs 37 MB otherwise in a file people download by hand.
+        jniLibs.useLegacyPackaging = true
+    }
 }
 
 dependencies {

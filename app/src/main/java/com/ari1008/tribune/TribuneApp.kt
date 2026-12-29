@@ -96,6 +96,7 @@ import com.ari1008.tribune.sport.SportsHub
 import com.ari1008.tribune.subtitles.AddedSubtitles
 import com.ari1008.tribune.subtitles.SubtitleAccounts
 import com.ari1008.tribune.subtitles.SubtitleHttp
+import com.ari1008.tribune.tailnet.Tailnet
 import com.ari1008.tribune.tracking.Scrobbler
 import com.ari1008.tribune.tracking.TokenStore
 import com.ari1008.tribune.tracking.Tracked
@@ -121,11 +122,15 @@ import okio.Path.Companion.toOkioPath
 @androidx.annotation.OptIn(UnstableApi::class)
 class TribuneApp : Application(), SingletonImageLoader.Factory {
     private val plexRoute = PlexRoute()
-    val http: OkHttpClient = OkHttpClient.Builder().addInterceptor(plexRoute).connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    /** Straight to the internet or the home network, whatever the person chose for Tailscale: live TV has no other. */
+    val direct: OkHttpClient = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
+    val http: OkHttpClient by lazy { direct.newBuilder().addInterceptor(plexRoute).addInterceptor(tailnet.route).build() }
     val background = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val device by lazy { thisDevice(this) }
     internal val vault by lazy { Vault(this) }
     private val accounts by lazy { AccountStore(vault) }
+    /** The app's own way to the machines the person chose, and to nothing else. */
+    val tailnet by lazy { Tailnet(this, vault) }
     val adults by lazy { AdultLock(getSharedPreferences("adult", Context.MODE_PRIVATE), LockCode(vault, "adultCode")) }
     /** The folders the person shut away, behind a code of their own. */
     val folderLock by lazy { FolderLock(getSharedPreferences("folderLock", Context.MODE_PRIVATE), LockCode(vault, "folderCode")) }
@@ -151,7 +156,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private val subscriptions = HashMap<String?, Subscription>()
     /** [who] added it for themselves; null for the home's. */
     fun subscription(who: String?): Subscription = subscriptions.getOrPut(who) {
-        val live = LiveTv(this, vault, http, background, adults, folderLock, isMetered = { getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false }, inUse = { recordings.plans.value.filter { it.who == who }.mapTo(HashSet()) { it.channel.id } }, viewer = { viewer }, own = who)
+        val live = LiveTv(this, vault, direct, background, adults, folderLock, isMetered = { getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false }, inUse = { recordings.plans.value.filter { it.who == who }.mapTo(HashSet()) { it.channel.id } }, viewer = { viewer }, own = who)
         val broadcasts = BroadcastGuide(live, background)
         Subscription(who, live, IptvFilms(this, live, adults, background, who) { viewer }, broadcasts, SportsHub(sports, broadcasts, sport))
     }
@@ -282,7 +287,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** Who a title belongs to, from its id alone. */
     fun source(server: MediaServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server
     val signIn by lazy { EmbySignIn(http, device, asking = requestHttp) }
-    val plexSignIn by lazy { PlexSignIn(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).testServices(this).build(), http, device) }
+    val plexSignIn by lazy { PlexSignIn(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).testServices(this).build(), http, device) { tailnet.chosen.value.map { it.address } } }
 
     /** A page asked for from outside the app, by a notification. */
     val asked = MutableStateFlow<Page?>(null)
@@ -298,6 +303,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         super.onCreate()
         // The player writes stream addresses in its errors, and those hold the token.
         Log.setLogLevel(Log.LOG_LEVEL_OFF)
+        // Before any server is asked.
+        tailnet.startIfOn()
         signedIn = accounts.load()
         gather()
         tracking.retryPending()

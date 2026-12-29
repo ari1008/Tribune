@@ -78,7 +78,7 @@ class ReplayPlayback(context: Context, app: TribuneApp) : FilePlayback(context, 
             val (address, from) = playing.opened(offset, System.currentTimeMillis()) ?: run { error = ServerError.NotFound(); isWaiting = false; return@launch }
             isWhole = asHls || address.substringBefore('?').endsWith(".m3u8", true)
             app.line.take(this@ReplayPlayback)
-            val files = OkHttpDataSource.Factory { app.http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).setDefaultRequestProperties(playing.channel.headers).setTransferListener(bytes)
+            val files = OkHttpDataSource.Factory { app.direct.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).setDefaultRequestProperties(playing.channel.headers).setTransferListener(bytes)
             val source = if (isWhole) files else DataSource.Factory { OneReading(files.createDataSource()) }
             val item = MediaItem.Builder().setUri(address).setMediaMetadata(MediaMetadata.Builder().setTitle(playing.title).setArtist(playing.channel.title).build())
             if (isWhole) item.setMimeType(MimeTypes.APPLICATION_M3U8)

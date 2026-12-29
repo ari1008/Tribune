@@ -141,7 +141,7 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
                     if (app.cast.source is LiveCastSource) withContext(Dispatchers.Main) { app.cast.stop() }
                     app.line.takeAlone(recording)
                 } else app.line.take(recording)
-                LiveCapture(app.http, channel.headers).record(address, file(recording), { until(plan, recording) }) { bytes -> change(recording.id) { it.copy(bytes = bytes) } }
+                LiveCapture(app.direct, channel.headers).record(address, file(recording), { until(plan, recording) }) { bytes -> change(recording.id) { it.copy(bytes = bytes) } }
                 null
             } catch (e: CancellationException) {
                 // Stopped by hand: what was recorded stays.
@@ -242,7 +242,7 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
                 val trouble = try {
                     if (freeSpace < RecordingRules.MARGIN) throw CaptureStopped(RecordingTrouble.NO_SPACE)
                     if (oneStream(recording.who)) app.line.takeAlone(recording) else app.line.take(recording)
-                    LiveCapture(app.http, replay.channel.headers).copyWhole(address, part) { bytes -> change(recording.id) { it.copy(bytes = bytes) } }
+                    LiveCapture(app.direct, replay.channel.headers).copyWhole(address, part) { bytes -> change(recording.id) { it.copy(bytes = bytes) } }
                     withContext(Dispatchers.IO) { if (!part.renameTo(file(recording))) throw CaptureStopped(RecordingTrouble.NO_SPACE) }
                     return
                 } catch (e: CaptureStopped) { e.trouble } catch (_: ServerError) { RecordingTrouble.NO_ANSWER } catch (_: IOException) { RecordingTrouble.NO_ANSWER } finally { app.line.release(recording) }

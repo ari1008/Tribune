@@ -106,6 +106,11 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
             Text(stringResource(R.string.services), Modifier.padding(top = 16.dp), style = Type.section)
             Text(stringResource(R.string.services_about), color = Palette.secondary)
             ActionButton(stringResource(R.string.services_open), { navigator.open(Page.Services) }, Modifier.remembersFocus("services"), Icons.star)
+            if (app.tailnet.isAvailable) {
+                Text("Tailscale", Modifier.padding(top = 16.dp), style = Type.section)
+                Text(stringResource(R.string.tailnet_about), color = Palette.secondary)
+                ActionButton(stringResource(R.string.tailnet_open), { navigator.open(Page.Tailscale) }, Modifier.remembersFocus("tailscale"), Icons.home)
+            }
         } else if (!access.isChild) {
             val seerr by app.requests.account.collectAsStateWithLifecycle()
             Text(stringResource(R.string.requests), Modifier.padding(top = 16.dp), style = Type.section)

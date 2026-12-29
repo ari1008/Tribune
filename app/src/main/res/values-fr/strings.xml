@@ -52,7 +52,7 @@
     <string name="sign_out_question">Se déconnecter de ce serveur sur cet appareil ?</string>
     <string name="version">Version %1$s</string>
     <string name="about">Tribune est une app non officielle et non commerciale, tirée de Rivulet de Bain Gurley, sous licence PolyForm Noncommercial 1.0.0.\nhttps://polyformproject.org/licenses/noncommercial/1.0.0\n\nRequired Notice: Copyright (C) 2025-2026 Bain Gurley</string>
-    <string name="open_source">Faite avec Jetpack Compose, Media3, OkHttp, Coil, ZXing, les bibliothèques kotlinx et les icônes Material de Google, sous licence Apache 2.0. Le son Dolby, DTS et MP2 est décodé par FFmpeg 6.0.2, sous licence LGPL 2.1 ; de quoi le reconstruire se trouve avec le code de Tribune sur GitHub.</string>
+    <string name="open_source">Faite avec Jetpack Compose, Media3, OkHttp, Coil, ZXing, les bibliothèques kotlinx et les icônes Material de Google, sous licence Apache 2.0. Le son Dolby, DTS et MP2 est décodé par FFmpeg 6.0.2, sous licence LGPL 2.1 ; de quoi le reconstruire se trouve avec le code de Tribune sur GitHub. Le réseau privé utilise Tailscale et Go (BSD 3 clauses), wireguard-go (MIT) et gVisor (Apache 2.0). Tribune n’est pas un produit de Tailscale.</string>
     <string name="pause">Pause</string>
     <string name="next_episode">Épisode suivant</string>
     <string name="skip_intro">Passer l\'intro</string>
@@ -1138,4 +1138,14 @@
     <string name="shows_airing">Séries en diffusion</string>
     <string name="shows_ended">Séries terminées</string>
     <string name="shows_miniseries">Mini-séries</string>
+    <string name="tailnet_about">Accède à tes propres serveurs hors de chez toi, sans les ouvrir sur Internet. Seule Tribune s’en sert : il n’y a pas de VPN sur l’appareil.</string>
+    <string name="tailnet_open">Régler Tailscale</string>
+    <string name="tailnet_approval">En attente d’approbation</string>
+    <string name="tailnet_sign_in_needed">Connexion à faire</string>
+    <string name="tailnet_sign_in">Se connecter à Tailscale</string>
+    <string name="tailnet_scan">Scanne avec ton téléphone, puis connecte-toi à Tailscale.</string>
+    <string name="tailnet_through">Par Tailscale</string>
+    <string name="tailnet_through_about">Active les machines dont tu veux joindre les serveurs ainsi. Tout le reste, la télé en direct comprise, passe directement par Internet comme avant.</string>
+    <string name="tailnet_offline">Hors ligne</string>
+    <string name="tailnet_direct">Direct</string>
 </resources>

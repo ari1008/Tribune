@@ -98,7 +98,7 @@ private fun CodeSheet(place: RequestLinks.Place, message: String?, onClose: () -
 }
 
 @Composable
-private fun Code(code: BitMatrix, says: String, modifier: Modifier) = Canvas(modifier.background(Color.White, RoundedCornerShape(8.dp)).semantics { contentDescription = says }) {
+internal fun Code(code: BitMatrix, says: String, modifier: Modifier) = Canvas(modifier.background(Color.White, RoundedCornerShape(8.dp)).semantics { contentDescription = says }) {
     val side = size.minDimension / code.width
     // A hair wider than its place, or the light shows between two dots.
     for (y in 0 until code.height) for (x in 0 until code.width) if (code[x, y]) drawRect(Color.Black, Offset(x * side, y * side), Size(side + 0.5f, side + 0.5f))

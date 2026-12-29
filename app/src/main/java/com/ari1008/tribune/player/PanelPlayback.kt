@@ -70,7 +70,7 @@ private object OnceWaited : DefaultLoadErrorHandlingPolicy() {
 @OptIn(UnstableApi::class)
 class PanelPlayback(context: Context, app: TribuneApp, private val films: IptvFilms, override val bytes: ByteCount = ByteCount()) : FilePlayback(
     context, app,
-    OkHttpDataSource.Factory { app.http.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).setTransferListener(bytes).let { files -> DefaultMediaSourceFactory(DataSource.Factory { PatientSource(files.createDataSource()) }).setLoadErrorHandlingPolicy(OnceWaited) },
+    OkHttpDataSource.Factory { app.direct.newCall(it) }.setUserAgent(LiveTv.USER_AGENT).setTransferListener(bytes).let { files -> DefaultMediaSourceFactory(DataSource.Factory { PatientSource(files.createDataSource()) }).setLoadErrorHandlingPolicy(OnceWaited) },
 ) {
     private var loading: Job? = null
     private var lastKept = 0L

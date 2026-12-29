@@ -74,7 +74,7 @@ class AppMatchWorld(private val app: TribuneApp) : MatchWorld {
         val found = keepers.firstOrNull { keeper ->
             val address = live.replay(ReplayId(keeper.id, now - 3 * HOUR_MS, now - 2 * HOUR_MS, ""), evenHidden = true)?.opened(0, now)?.first ?: return@firstOrNull false
             app.line.take(this)
-            try { withTimeoutOrNull(10_000) { LiveCapture(app.http, keeper.headers).answers(address) } == true } finally { app.line.release(this) }
+            try { withTimeoutOrNull(10_000) { LiveCapture(app.direct, keeper.headers).answers(address) } == true } finally { app.line.release(this) }
         }
         archives[channel.id] = found to now
         return found

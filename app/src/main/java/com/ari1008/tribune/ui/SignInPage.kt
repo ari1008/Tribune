@@ -96,13 +96,25 @@ fun SignInPage(app: TribuneApp) {
         // On a TV the remote starts here. Below the fields, each one passed on the way up would bring the keyboard.
         if (tv) {
             Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
+            PrivateNetwork(app)
             Spacer(Modifier.height(18.dp))
         }
         SignInForms(app)
         if (!tv) {
             Spacer(Modifier.height(26.dp))
             Column(Modifier.widthIn(max = 420.dp).fillMaxWidth()) { ReceiveForm(app) }
+            PrivateNetwork(app)
         }
+    }
+}
+
+/** For a server that only answers there: it is needed before the first sign-in. */
+@Composable
+private fun PrivateNetwork(app: TribuneApp) {
+    if (!app.tailnet.isAvailable) return
+    var isOpen by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(top = 14.dp), Arrangement.spacedBy(10.dp)) {
+        if (isOpen) TailnetForm(app) else ActionButton(stringResource(R.string.tailnet_open), { isOpen = true })
     }
 }
 

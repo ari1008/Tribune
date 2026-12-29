@@ -52,7 +52,7 @@
     <string name="sign_out_question">Sign out of this server on this device?</string>
     <string name="version">Version %1$s</string>
     <string name="about">Tribune is an unofficial, noncommercial app based on Rivulet by Bain Gurley, under the PolyForm Noncommercial 1.0.0 license.\nhttps://polyformproject.org/licenses/noncommercial/1.0.0\n\nRequired Notice: Copyright (C) 2025-2026 Bain Gurley</string>
-    <string name="open_source">Built with Jetpack Compose, Media3, OkHttp, Coil, ZXing and kotlinx libraries, and Google\'s Material Icons, all under the Apache License 2.0. Dolby, DTS and MP2 sound is decoded by FFmpeg 6.0.2, under the LGPL 2.1; its build script comes with Tribune’s code on GitHub.</string>
+    <string name="open_source">Built with Jetpack Compose, Media3, OkHttp, Coil, ZXing and kotlinx libraries, and Google\'s Material Icons, all under the Apache License 2.0. Dolby, DTS and MP2 sound is decoded by FFmpeg 6.0.2, under the LGPL 2.1; its build script comes with Tribune’s code on GitHub. The private network uses Tailscale and Go (BSD 3-Clause), wireguard-go (MIT) and gVisor (Apache 2.0). Tribune is not a Tailscale product.</string>
     <string name="pause">Pause</string>
     <string name="next_episode">Next Episode</string>
     <string name="skip_intro">Skip Intro</string>
@@ -1135,4 +1135,14 @@
     <string name="shows_airing">Series Still Airing</string>
     <string name="shows_ended">Ended Series</string>
     <string name="shows_miniseries">Miniseries</string>
+    <string name="tailnet_about">Reach your own servers away from home, without opening them to the internet. Only Tribune uses it: there is no VPN on the device.</string>
+    <string name="tailnet_open">Set up Tailscale</string>
+    <string name="tailnet_approval">Waiting for approval</string>
+    <string name="tailnet_sign_in_needed">Sign-in needed</string>
+    <string name="tailnet_sign_in">Sign in to Tailscale</string>
+    <string name="tailnet_scan">Scan with your phone, then sign in to Tailscale.</string>
+    <string name="tailnet_through">Through Tailscale</string>
+    <string name="tailnet_through_about">Turn on the machines whose servers you want to reach this way. Everything else, live TV included, goes straight to the internet as before.</string>
+    <string name="tailnet_offline">Offline</string>
+    <string name="tailnet_direct">Direct</string>
 </resources>
