@@ -241,6 +241,7 @@ enum SettingsContent {
         case .profilePickerPicker:    return profilePickerPicker
         case .people:                 return people
         case .person:                 return person
+        case .invite:                 return invite
         case .manage:                 return manage
         case .managedUser:            return managedUser
         case .manageAddUser:          return manageAddUser

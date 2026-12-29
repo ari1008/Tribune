@@ -12,6 +12,7 @@ struct IOSAccountView: View {
     @ObservedObject private var viewers = ViewerStore.shared
     @Environment(\.dismiss) private var dismiss
     @State private var showingSignIn = false
+    @State private var showingInvitation = false
     @State private var confirmingSignOut = false
     @State private var appIcon = AppIcon.current
     /// Bumped when the sheet shows again, so the server rows re-read their stored accounts.
@@ -35,6 +36,7 @@ struct IOSAccountView: View {
             }
         }
         .sheet(isPresented: $showingSignIn) { IOSPlexConnectionSheet().iosSessionObjects(plex) }
+        .sheet(isPresented: $showingInvitation, onDismiss: { serverRevision += 1 }) { IOSInvitationSheet().iosSessionObjects(plex) }
         .fullScreenCover(item: $yearInReview) { session in
             YearInReviewPages(session: session) { IOSPlexImage(url: $0) }
         }
@@ -249,6 +251,7 @@ struct IOSAccountView: View {
                     Label("Add Another \(another.kind.displayName) Server", systemImage: "plus")
                 }
             }
+            Button { showingInvitation = true } label: { Label("Scan an Invitation", systemImage: "qrcode.viewfinder") }
             let choices = PreferredServer.choices()
             if let current = PreferredServer.current(among: choices) {
                 Picker(selection: Binding(get: { current.id }, set: { PreferredServer.choose($0) })) {

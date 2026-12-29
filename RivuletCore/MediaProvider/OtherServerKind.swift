@@ -18,6 +18,8 @@ struct OtherServerKind: Identifiable {
     var serverID: String?
     /// The signed-in account, read without building a provider (the sidebar's first render).
     let account: () -> (providerID: String, name: String)?
+    /// Where this device reaches the signed-in server.
+    let address: () -> URL?
     /// The video provider rebuilt from the stored account; nil when signed out.
     let storedProvider: () -> (any MediaProvider)?
     let storedMusicProvider: () -> (any MusicProvider)?
@@ -131,6 +133,7 @@ struct OtherServerKind: Identifiable {
         OtherServerKind(
             kind: session.kind,
             account: { session.account.map { ($0.providerID, $0.serverName) } },
+            address: { session.account?.serverURL },
             storedProvider: { session.storedProvider() },
             storedMusicProvider: { session.storedProvider().map(JellyfinMusicProvider.init) },
             isSameMusicAccount: { ($0 as? JellyfinMusicProvider)?.client.token == ($1 as? JellyfinMusicProvider)?.client.token },
@@ -169,6 +172,7 @@ struct OtherServerKind: Identifiable {
             kind: .emby,
             serverID: server,
             account: { account().map { ($0.providerID, $0.serverName) } },
+            address: { account()?.serverURL },
             storedProvider: { account().flatMap { EmbySession.storedProvider(on: $0.providerID) } },
             storedMusicProvider: { account().flatMap { EmbySession.storedProvider(on: $0.providerID) }.map(EmbyMusicProvider.init) },
             isSameMusicAccount: { ($0 as? EmbyMusicProvider)?.client.token == ($1 as? EmbyMusicProvider)?.client.token },

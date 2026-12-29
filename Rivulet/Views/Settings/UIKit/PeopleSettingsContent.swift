@@ -32,7 +32,7 @@ extension SettingsContent {
         } + [
             // Not a .textEntry, which would show "Not set" beside a button.
             SettingsRowItem(id: "addPerson", title: "Add a Person", kind: .action(destructive: false, handler: presentNewPerson)),
-        ]
+        ] + inviteRow { InvitationDraft(for: nil) }
     }
 
     private static func presentNewPerson(on vc: UIViewController) {
@@ -79,6 +79,7 @@ extension SettingsContent {
                     store.setServerUser(choices[next % choices.count], on: server.kind, server: server.serverID, of: id)
                 }))
         }
+        rows += inviteRow { InvitationDraft(for: current()) }
         rows.append(SettingsRowItem(id: "deletePerson", title: "Delete This Person", kind: .action(destructive: true) { vc in
             presentConfirm(on: vc, title: "Delete this person?",
                            message: "The teams, favorites, lists and tracking accounts of \(viewer.name) will be removed.",

@@ -62,6 +62,8 @@ enum SettingsDescriptorStore {
         if id.hasPrefix("plexServer_") { return descriptors["plexServerOption"] }
         if id.hasPrefix("lib_") { return descriptors["libraryRow"] }
         if id.hasPrefix("personUser_") { return descriptors["personUserRow"] }
+        if id.hasPrefix("inviteUser_") { return descriptors["inviteUserRow"] }
+        if id.hasPrefix("inviteAddress_") { return descriptors["inviteAddressRow"] }
         if id.hasPrefix("managedUser_") { return descriptors["managedUserRow"] }
         if id.hasPrefix("managedRequest_") { return descriptors["managedRequestRow"] }
         if id.hasPrefix("sb_#livetv") { return descriptors["sidebarLiveTVRow"] }
@@ -821,6 +823,30 @@ enum SettingsDescriptorStore {
             icon: "person.crop.circle",
             description: "The server account that keeps what this person watched. Add accounts in Settings > Servers first."
         ),
+        "invitePerson": SettingDescriptor(
+            icon: "qrcode",
+            description: "Shows a code to scan with the app on a phone. It opens the right servers, ready to sign in."
+        ),
+        "inviteShow": SettingDescriptor(
+            icon: "qrcode",
+            description: "It holds the servers and names below, never a password."
+        ),
+        "invitePlex": SettingDescriptor(
+            icon: "play.rectangle",
+            description: "Share your libraries with this person in Plex first. They sign in with their own Plex account."
+        ),
+        "invitePlexTailscale": SettingDescriptor(
+            icon: "point.3.connected.trianglepath.dotted",
+            description: "The machine Plex runs on, if it is reached through Tailscale away from home."
+        ),
+        "inviteUserRow": SettingDescriptor(
+            icon: "person.crop.circle",
+            description: "The name this person signs in with on this server. Without a name, the server is left out."
+        ),
+        "inviteAddressRow": SettingDescriptor(
+            icon: "network",
+            description: "The address their phone will use. For someone who lives elsewhere, type the one that works from outside."
+        ),
         "personLiveTV": SettingDescriptor(
             icon: "tv",
             description: "Off, Live TV and IPTV movies are not shown to this person. They can still add their own subscription."
@@ -1101,6 +1127,7 @@ enum SettingsDescriptorStore {
         case .detailRatingPicker: return ("star.leadinghalf.filled", .systemYellow)
         case .autoplayCountdownPicker: return ("forward.end.alt", .systemPurple)
         case .profilePickerPicker: return ("person.2.circle", .systemBlue)
+        case .invite: return ("qrcode", .systemBlue)
         case .people, .person: return ("person.2.circle", .systemBlue)
         case .manage, .managedUser, .manageAddUser: return ("person.badge.key.fill", .systemIndigo)
         case .skipModePicker: return ("forward.end", .systemBlue)

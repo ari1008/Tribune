@@ -448,6 +448,10 @@ sidebar.
 - **Tracking: one app registration for the home, one account per person.** `TrackingApps` keeps the client IDs (Keychain, and
   the iCloud vault), `TrackingHub` a person's tokens, which never leave the device. No client ID goes in the source, the logs
   or an IPA. Trakt answers 418 both to a "No" and to an account not invited to an app in development (`notInvited`).
+- **Invitations** (`RivuletCore/Invitations`, format in `Docs/INVITATION_FORMAT.md`, shared with Android): a QR code with the
+  home's servers, a username, and the home's Trakt and Simkl client IDs, never a secret. Offered to the first person only; the
+  address given out can differ from this device's own and is remembered per server. On arrival a password is asked server by
+  server and never tried on another one; Plex runs its own sign-in, then `invitedServerID` picks the server.
 - **Seerr has one account per person** (`SeerrSession.use(viewer:)`), so a request carries their name; only the first
   person's syncs. Pages ask `isOffered` (the home has a Seerr), not `isSignedIn`.
 - **A server whose owner takes requests elsewhere has a link** (`RequestLinks`: Discord or a web page, one per Emby

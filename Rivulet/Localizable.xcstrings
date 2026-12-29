@@ -5609,6 +5609,16 @@
         }
       }
     },
+    "Address" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adresse"
+          }
+        }
+      }
+    },
     "Adds a For You row to What's On, with channels picked from what you watch. It learns on this Apple TV only." : {
       "localizations" : {
         "de" : {
@@ -22631,6 +22641,16 @@
         }
       }
     },
+    "In the Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dans le code"
+          }
+        }
+      }
+    },
     "Include Sign-Ins" : {
       "localizations" : {
         "de" : {
@@ -23299,6 +23319,56 @@
         }
       }
     },
+    "Invitation" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation"
+          }
+        }
+      }
+    },
+    "Invitation for %@" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitation pour %@"
+          }
+        }
+      }
+    },
+    "Invitation QR code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "QR code d’invitation"
+          }
+        }
+      }
+    },
+    "Invite" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter"
+          }
+        }
+      }
+    },
+    "Invite With a QR Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter avec un QR code"
+          }
+        }
+      }
+    },
     "IPTV Movies & Shows" : {
       "localizations" : {
         "fr" : {
@@ -23345,6 +23415,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "隔離對白"
+          }
+        }
+      }
+    },
+    "It holds the servers and names below, never a password." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il contient les serveurs et les noms ci-dessous, jamais de mot de passe."
           }
         }
       }
@@ -28932,6 +29012,16 @@
         }
       }
     },
+    "Nothing to put in the code yet. Check the username and the address." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien à mettre dans le code pour l’instant. Vérifiez l’identifiant et l’adresse."
+          }
+        }
+      }
+    },
     "Nothing Unwatched" : {
       "localizations" : {
         "de" : {
@@ -29704,6 +29794,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Séparées"
+          }
+        }
+      }
+    },
+    "On their phone: open the app, then Account, then Scan an Invitation." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur son téléphone : ouvrir l’app, puis Compte, puis Scanner une invitation."
           }
         }
       }
@@ -41790,6 +41890,16 @@
         }
       }
     },
+    "Share your libraries with this person in Plex first. They sign in with their own Plex account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partagez d’abord vos bibliothèques avec cette personne dans Plex. Elle se connecte avec son propre compte Plex."
+          }
+        }
+      }
+    },
     "Shared" : {
       "localizations" : {
         "de" : {
@@ -42072,6 +42182,16 @@
         }
       }
     },
+    "Show the QR Code" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Afficher le QR code"
+          }
+        }
+      }
+    },
     "Shown" : {
       "localizations" : {
         "fr" : {
@@ -42168,6 +42288,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Affiche un code à valider sur votre téléphone, avec votre propre compte. Rivulet utilise Trakt mais n'est ni approuvé ni certifié par Trakt."
+          }
+        }
+      }
+    },
+    "Shows a code to scan with the app on a phone. It opens the right servers, ready to sign in." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Affiche un code à scanner avec l’app sur un téléphone. Il ouvre les bons serveurs, prêts pour la connexion."
           }
         }
       }
@@ -42766,6 +42896,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在此裝置上登入 iCloud"
+          }
+        }
+      }
+    },
+    "Sign in to Plex first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous d’abord à Plex."
           }
         }
       }
@@ -47510,6 +47650,26 @@
         }
       }
     },
+    "The address the code gives. It should work away from home." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse donnée par le code. Elle devrait marcher hors de la maison."
+          }
+        }
+      }
+    },
+    "The address their phone will use. For someone who lives elsewhere, type the one that works from outside." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse que son téléphone utilisera. Pour quelqu’un qui habite ailleurs, tapez celle qui marche de l’extérieur."
+          }
+        }
+      }
+    },
     "The address your server gives for Jellyfin apps, usually with port 8096." : {
       "localizations" : {
         "fr" : {
@@ -48218,6 +48378,16 @@
         }
       }
     },
+    "The machine Plex runs on, if it is reached through Tailscale away from home." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La machine où tourne Plex, si on y accède par Tailscale hors de la maison."
+          }
+        }
+      }
+    },
     "The mobile connection is too slow for this video: %@, and it takes %@ to play well." : {
       "localizations" : {
         "fr" : {
@@ -48274,6 +48444,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Le nom affiché quand l’app demande qui regarde. La photo se choisit sur iPhone ou iPad."
+          }
+        }
+      }
+    },
+    "The name this person signs in with on this server. Without a name, the server is left out." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le nom de connexion de cette personne sur ce serveur. Sans nom, le serveur n’est pas inclus."
           }
         }
       }
@@ -49922,6 +50102,26 @@
         }
       }
     },
+    "This address goes through Tailscale. Share the machine with this person in Tailscale too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette adresse passe par Tailscale. Partagez aussi la machine avec cette personne dans Tailscale."
+          }
+        }
+      }
+    },
+    "This address only works at home. For someone who lives elsewhere, type the one that works from outside." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette adresse ne marche qu’à la maison. Pour quelqu’un qui habite ailleurs, tapez celle qui marche de l’extérieur."
+          }
+        }
+      }
+    },
     "This app was created for servers and needs a secret. Create another one of the type “TV, devices & command line”." : {
       "localizations" : {
         "fr" : {
@@ -50122,6 +50322,16 @@
         }
       }
     },
+    "This device already has another %@ server. Sign out of it first, under Account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil a déjà un autre serveur %@. Déconnectez-le d’abord, dans Compte."
+          }
+        }
+      }
+    },
     "This device is recording %@, and the subscription gives one stream at a time. Watching %@ may stop it." : {
       "localizations" : {
         "fr" : {
@@ -50272,6 +50482,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此資料夾為空"
+          }
+        }
+      }
+    },
+    "This isn't an address someone else's phone can use." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette adresse ne peut pas servir sur le téléphone de quelqu’un d’autre."
           }
         }
       }
@@ -50526,6 +50746,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此播放列表為空。"
+          }
+        }
+      }
+    },
+    "This Plex account can't see %@ yet. Accept the invitation Plex sent by email, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte Plex ne voit pas encore %@. Acceptez l’invitation envoyée par Plex par e-mail, puis réessayez."
           }
         }
       }

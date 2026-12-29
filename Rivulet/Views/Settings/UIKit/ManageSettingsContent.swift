@@ -88,10 +88,11 @@ extension SettingsContent {
     static var managedUser: [SettingsRowItem] {
         guard let manager = openManager, let id = openedUserID, let user = manager.users.first(where: { $0.id == id }) else { return [] }
         let current = { manager.users.first { $0.id == id } ?? user }
+        let invite = user.isDisabled ? [] : inviteRow { InvitationDraft(user: user.name, on: manager.serverID) }
         guard manager.canLimit(user) else {
             // Selectable for the same reason: it is the page's only row.
             return [SettingsRowItem(id: "managedAdministrator", title: "Administrator", kind: .selectable(
-                isSelected: { false }, value: { String(localized: "No Limit") }, handler: { _ in }))]
+                isSelected: { false }, value: { String(localized: "No Limit") }, handler: { _ in }))] + invite
         }
         func toggle(_ id: String, _ title: String, get: @escaping (ManagedUser) -> Bool,
                     set: @escaping (HomeManager, Bool) async throws -> Void) -> SettingsRowItem {
@@ -112,7 +113,7 @@ extension SettingsContent {
             toggle("managed_\(permission.rawValue)", permission.title, get: { $0.allows(permission) }) {
                 try await $0.set(permission, $1, for: current())
             }
-        }
+        } + invite
     }
 
     /// Runs a change on the server, then shows what the server now has.

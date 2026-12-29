@@ -51,6 +51,8 @@ struct IOSRootView: View {
     @State private var homePath = NavigationPath()
     /// A `rivulet://` link, held until a profile is entered and a server is there to ask.
     @State private var pendingLink: RivuletLink?
+    /// An invitation opened from the camera or a message, held until the splash has gone.
+    @State private var invitationLink: String?
     /// The Library tab's selection, column and detail path, so "Go to Downloads" can open it from any tab.
     @State private var librarySelection: IOSLibrarySelection?
     @State private var libraryColumn = NavigationSplitViewColumn.sidebar
@@ -175,6 +177,9 @@ struct IOSRootView: View {
         .sheet(isPresented: $showingAccount) { IOSAccountView().iosSessionObjects(plex) }
         .sheet(isPresented: $showingWhatsNew) { IOSWhatsNewSheet(versions: whatsNewVersions) }
         .sheet(isPresented: $choosingProfile) { IOSProfilePickerSheet() }
+        .sheet(isPresented: Binding(get: { splashGone && invitationLink != nil }, set: { if !$0 { invitationLink = nil } })) {
+            IOSInvitationSheet(link: invitationLink).iosSessionObjects(plex)
+        }
         // Content is withheld until a profile is entered: ask who is watching,
         // and nothing of the locked profile's keeps playing.
         .onChange(of: profiles.needsProfileSelection, initial: true) { _, needed in
@@ -200,6 +205,9 @@ struct IOSRootView: View {
         .onOpenURL { url in
             if url.scheme == RivuletLink.scheme, url.host() == "sport" {
                 openSport()
+            } else if Invitation.isInvitation(url) {
+                showingAccount = false
+                invitationLink = url.absoluteString
             } else if let link = RivuletLink(url: url) {
                 pendingLink = link
             }

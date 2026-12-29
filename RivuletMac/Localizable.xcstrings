@@ -29956,6 +29956,16 @@
         }
       }
     },
+    "Share your libraries with this person in Plex first. They sign in with their own Plex account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partagez d’abord vos bibliothèques avec cette personne dans Plex. Elle se connecte avec son propre compte Plex."
+          }
+        }
+      }
+    },
     "Shared by %@" : {
       "localizations" : {
         "de" : {
@@ -30692,6 +30702,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入 Plex"
+          }
+        }
+      }
+    },
+    "Sign in to Plex first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous d’abord à Plex."
           }
         }
       }
@@ -33983,6 +34003,16 @@
         }
       }
     },
+    "The address the code gives. It should work away from home." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’adresse donnée par le code. Elle devrait marcher hors de la maison."
+          }
+        }
+      }
+    },
     "The address your server gives for Jellyfin apps, usually with port 8096. If your account has several profiles, write the profile after the username, like name#Profile." : {
       "localizations" : {
         "fr" : {
@@ -36035,6 +36065,26 @@
         }
       }
     },
+    "This address goes through Tailscale. Share the machine with this person in Tailscale too." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette adresse passe par Tailscale. Partagez aussi la machine avec cette personne dans Tailscale."
+          }
+        }
+      }
+    },
+    "This address only works at home. For someone who lives elsewhere, type the one that works from outside." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette adresse ne marche qu’à la maison. Pour quelqu’un qui habite ailleurs, tapez celle qui marche de l’extérieur."
+          }
+        }
+      }
+    },
     "This channel has no stream." : {
       "localizations" : {
         "de" : {
@@ -36111,6 +36161,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此頻道目前沒有回應。"
+          }
+        }
+      }
+    },
+    "This device already has another %@ server. Sign out of it first, under Account." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet appareil a déjà un autre serveur %@. Déconnectez-le d’abord, dans Compte."
           }
         }
       }
@@ -36229,6 +36289,16 @@
         }
       }
     },
+    "This isn't an address someone else's phone can use." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette adresse ne peut pas servir sur le téléphone de quelqu’un d’autre."
+          }
+        }
+      }
+    },
     "This item has no downloadable file" : {
       "localizations" : {
         "de" : {
@@ -36315,6 +36385,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cela vient très probablement du fournisseur. Choisissez une autre qualité de cette chaîne, ou une autre chaîne."
+          }
+        }
+      }
+    },
+    "This Plex account can't see %@ yet. Accept the invitation Plex sent by email, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce compte Plex ne voit pas encore %@. Acceptez l’invitation envoyée par Plex par e-mail, puis réessayez."
           }
         }
       }

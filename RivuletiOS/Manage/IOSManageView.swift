@@ -148,6 +148,9 @@ private struct IOSManagedUserPage: View {
                 if let seen = user.lastActivity {
                     LabeledContent("Last Seen") { Text(seen, format: .relative(presentation: .named)) }
                 }
+                if !user.isDisabled {
+                    NavigationLink { IOSInviteView(InvitationDraft(user: user.name, on: manager.serverID)) } label: { Label("Invite With a QR Code", systemImage: "qrcode") }
+                }
                 if manager.canLimit(user) {
                     limits(user)
                 } else {

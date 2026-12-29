@@ -22,6 +22,9 @@ struct IOSViewersView: View {
                     name = ""
                     isAdding = true
                 }
+                if InvitationDraft.isOffered {
+                    NavigationLink { IOSInviteView(InvitationDraft(for: nil)) } label: { Label("Invite With a QR Code", systemImage: "qrcode") }
+                }
             } footer: {
                 Text("Each person has their own teams, favorite channels, channel lists, hidden scores, languages and tracking accounts. Give them their own Plex, Jellyfin or Emby user to keep what they watch apart too.")
             }
@@ -87,6 +90,7 @@ struct IOSViewerPage: View {
                 if store.isManager {
                     accessSection(viewer)
                     serverSection(viewer)
+                    inviteSection(viewer)
                 }
                 if store.isManager, !viewer.isFirst {
                     Section { Button("Delete This Person", role: .destructive) { isDeleting = true } }
@@ -172,6 +176,18 @@ struct IOSViewerPage: View {
                 Text(viewer.isChild
                      ? "Channels have no age rating: a child sees all of them but the adult ones, and no IPTV movies."
                      : "Off, Live TV and the IPTV movies are not shown to this person. They can still add a subscription of their own.")
+            }
+        }
+    }
+
+    @ViewBuilder private func inviteSection(_ viewer: Viewer) -> some View {
+        if !viewer.isFirst, InvitationDraft.isOffered {
+            Section {
+                NavigationLink { IOSInviteView(InvitationDraft(for: viewer)) } label: { Label("Invite With a QR Code", systemImage: "qrcode") }
+            } footer: {
+                Text(viewer.isChild
+                     ? "For the app on their own phone. The age chosen here stays on this device: set the limits of their account on the server too."
+                     : "For the app on their own phone: they scan the code and sign in.")
             }
         }
     }

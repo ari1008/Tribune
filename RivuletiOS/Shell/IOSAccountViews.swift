@@ -10,6 +10,7 @@ struct IOSPlexConnectView: View {
     @EnvironmentObject private var plex: PlexSession
     @ObservedObject private var profiles = PlexUserProfileManager.shared
     @State private var showingSignIn = false
+    @State private var showingInvitation = false
     @State private var choosingProfile = false
 
     var body: some View {
@@ -34,7 +35,9 @@ struct IOSPlexConnectView: View {
             } actions: {
                 Button("Sign In") { showingSignIn = true }
                     .buttonStyle(.appProminent)
+                Button("Scan an Invitation", systemImage: "qrcode.viewfinder") { showingInvitation = true }
             }
+            .sheet(isPresented: $showingInvitation) { IOSInvitationSheet().iosSessionObjects(plex) }
             .sheet(isPresented: $showingSignIn) { IOSPlexConnectionSheet().iosSessionObjects(plex) }
         }
     }

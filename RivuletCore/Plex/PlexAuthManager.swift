@@ -80,6 +80,8 @@ class PlexAuthManager: ObservableObject {
     private var serverSelectionTask: Task<Bool, Never>?
     /// The server a synced sign-in prefers, used while that sign-in picks its first server.
     private var syncedPreferredServerID: String?
+    /// The same for a sign-in that answers an invitation (`InvitationSignIn`).
+    var invitedServerID: String?
     private let userDefaults = UserDefaults.standard
 
     // UserDefaults keys (non-sensitive data only)
@@ -1216,7 +1218,7 @@ class PlexAuthManager: ObservableObject {
             if servers.isEmpty {
                 state = .error(message: String(localized: "No Plex servers found on your account"))
                 scheduleErrorDismissal()
-            } else if let wanted = syncedPreferredServerID, let preferred = servers.first(where: { $0.machineIdentifier == wanted }) {
+            } else if let wanted = syncedPreferredServerID ?? invitedServerID, let preferred = servers.first(where: { $0.machineIdentifier == wanted }) {
                 await selectServer(preferred)
             } else if servers.count == 1 {
                 // Auto-select if only one server - await to ensure connection is established
