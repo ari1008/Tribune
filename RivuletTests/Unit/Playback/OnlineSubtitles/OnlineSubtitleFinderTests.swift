@@ -87,4 +87,23 @@ final class OnlineSubtitleFinderTests: XCTestCase {
         XCTAssertEqual(finder.languages, ["es", "en"])
         XCTAssertEqual(finder.phase, .done)
     }
+
+    func test_takeNext_goesPastOneThePlayerRefuses() async {
+        let source = FakeSource(kind: .subdl, found: .success([subtitle(.subdl, "refused", downloads: 5000), subtitle(.subdl, "good")]))
+        let finder = OnlineSubtitleFinder(languages: ["fr"], timeout: .milliseconds(300), sources: { [source] }, query: { _ in .movie() },
+                                          install: { [weak self] _, online, _ in
+            self?.installed.append(online.id)
+            return online.fileID == "good"
+        })
+        _ = await finder.takeNext()
+        XCTAssertEqual(installed, ["subdl:refused", "subdl:good"])
+    }
+
+    func test_takeNext_goesPastTheOnesFromAnEarlierViewing() async {
+        let source = FakeSource(kind: .subdl, found: .success([subtitle(.subdl, "had", downloads: 5000), subtitle(.subdl, "new")]))
+        let finder = OnlineSubtitleFinder(languages: ["fr"], given: ["subdl:had"], sources: { [source] }, query: { _ in .movie() },
+                                          install: { [weak self] _, online, _ in self?.installed.append(online.id); return true })
+        _ = await finder.takeNext()
+        XCTAssertEqual(installed, ["subdl:new"])
+    }
 }

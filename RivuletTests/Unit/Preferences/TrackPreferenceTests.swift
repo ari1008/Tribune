@@ -978,4 +978,20 @@ final class TrackPreferenceTests: XCTestCase {
         XCTAssertEqual(TrackIntentResolver.engineAudio(opened: opened, in: tracks, carried: true,
                                                        intent: AudioIntent(language: "eng"))?.id, 2)
     }
+
+    // MARK: - Subtitles to look for online
+
+    func test_missingSubtitleLanguage() {
+        let always = SubtitleIntent.track(language: "fra", forced: false, hearingImpaired: false, codec: nil)
+        let foreign = SubtitleIntent.foreignAudio(language: "fra", hearingImpaired: false, codec: nil)
+        func missing(_ intent: SubtitleIntent, _ tracks: [MediaTrack] = [], audio: String? = "eng") -> String? {
+            TrackIntentResolver.missingSubtitleLanguage(intent: intent, tracks: tracks, audioLanguage: audio)
+        }
+        XCTAssertEqual(missing(always), "fra")
+        XCTAssertEqual(missing(always, [sub(1, lang: "eng"), sub(2, lang: "fre", forced: true)]), "fra", "forced lines are not enough")
+        XCTAssertNil(missing(always, [sub(1, lang: "fr")]), "the title has them")
+        XCTAssertEqual(missing(foreign), "fra")
+        XCTAssertNil(missing(foreign, audio: "fre"), "the audio is understood")
+        XCTAssertNil(missing(.off))
+    }
 }

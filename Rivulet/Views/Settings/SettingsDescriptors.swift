@@ -281,6 +281,10 @@ enum SettingsDescriptorStore {
             icon: "ear",
             description: "Subtitles that also describe sounds and name who is speaking."
         ),
+        "findsMissingSubtitles": SettingDescriptor(
+            icon: "sparkles",
+            description: "Finds subtitles online when a title has none in your language. Add services on iPhone or iPad, in Account > Subtitles."
+        ),
         "generatedSubtitles": SettingDescriptor(
             icon: "captions.bubble",
             description: "English only for now. With Subtitles set to Always, a title with no subtitles in your language gets them written from its dialogue. Downloads 230 MB."

@@ -183,7 +183,8 @@ Standing exceptions:
   app list what is to come.
 - The adult lock (`AdultLock`) is on iPhone, iPad and Apple TV: the Mac app has no page to open it, so it hides
   nothing (`isActive` stays false there).
-- Online subtitle search and picking a subtitle file are iOS only for now (see "Added subtitles").
+- Online subtitle search is on iPhone, iPad and Apple TV: the Mac app has none yet. Picking a subtitle file is iOS only, as Apple TV
+  has no Files app. Searching by itself when a title lacks the saved language is Apple TV only for now (see "Added subtitles").
 - The pause screen is tvOS only: iOS and the Mac app keep their controls up while paused, as the system player does.
 - CarPlay and Apple HomeView are iPhone only, and video only: Apple allows one CarPlay category per app, so music is not offered there.
 - Start from Beginning on Live TV is Plex only: Jellyfin, Emby and IPTV have no recorder session to join.
@@ -869,11 +870,12 @@ Rules that look wrong until you know them:
 - **The rail button pauses filtering for the current title only.** It shows only
   while filtering is on in Settings, and `reset()` clears the pause on every item.
 
-### Added subtitles (iOS)
+### Added subtitles (iOS and tvOS)
 
 A subtitle found online or picked in Files, played from this device. The search, ranking, file
 reading and storage are in `RivuletCore/Playback/Subtitles/Online/`; the player's side is
-`IOSPlexPlayback+Subtitles.swift`.
+`IOSPlexPlayback+Subtitles.swift` on iOS, and `FoundSubtitles` with `UniversalPlayerViewModel` on tvOS.
+Both describe the playing title with a `SubtitleContext`.
 
 - **One source is one `SubtitleSource`** (`Sources/`): search and download, nothing else. Adding one is
   a `SubtitleSourceKind` case plus its lines in `SubtitleAccounts`. `OnlineSubtitleFinder` asks them all at
@@ -884,7 +886,13 @@ reading and storage are in `RivuletCore/Playback/Subtitles/Online/`; the player'
 - **An added track's id is negative in the iOS `AetherPlayer`**, so it can never match a server stream id.
   Over HLS it is added after the load, because AVPlayer draws a declared one itself, without the delay;
   only an AirPlay TV gets it in the stream.
-- `AddedSubtitleStore` keeps the files per title, streamed or downloaded, and reopens the one last used.
+- `AddedSubtitleStore` keeps the files per title, streamed or downloaded, and reopens the one last used. An Apple TV
+  lets the app write in Caches only, so a file can go away there and is then found again.
+- **On tvOS the app draws a found file itself**, like generated subtitles, so it works on the engine and on a server's
+  conversion alike. Its track id is -100 and below, never in `subtitleTracks`; anything sent to the engine or the
+  server checks `isDrawnByApp` first.
+- **A title without full subtitles in the saved language searches by itself** (`TrackIntentResolver.missingSubtitleLanguage`,
+  "Find Missing Subtitles"). It gives way to any pick or Off, and generated subtitles come only when it finds nothing.
 
 ### Watch Together (#494)
 

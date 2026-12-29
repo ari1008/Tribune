@@ -704,7 +704,7 @@ class PlayerContainerViewController: UIViewController {
             .combineLatest(vm.$currentSubtitleTrackId)
             .receive(on: DispatchQueue.main)
             .sink { [weak self] silent, shown in
-                self?.captionOverlay?.isHidden = silent != nil && shown != UniversalPlayerViewModel.generatedSubtitleId
+                self?.captionOverlay?.isHidden = silent != nil && !UniversalPlayerViewModel.isDrawnByApp(shown)
             }
             .store(in: &cancellables)
 
@@ -806,7 +806,7 @@ class PlayerContainerViewController: UIViewController {
             .sink { [weak rail, weak vm] tracks in
                 // Port of the old card binding: same enabled-look, applied
                 // to the rail's subtitles button now.
-                rail?.subtitlesButton.alpha = tracks.isEmpty && !(vm?.offersGeneratedSubtitles ?? false) ? 0.4 : 1
+                rail?.subtitlesButton.alpha = tracks.isEmpty && !(vm?.offersGeneratedSubtitles ?? false) && !(vm?.findsSubtitlesOnline ?? false) ? 0.4 : 1
             }
             .store(in: &cancellables)
 
@@ -892,11 +892,7 @@ class PlayerContainerViewController: UIViewController {
             let list = CardTrackListView.subtitleMenu(
                     tracks: vm.subtitleMenuTracks,
                     selectedTrackId: vm.chosenSubtitleTrackId, onTrackId: vm.subtitleOnTrackId,
-                    actions: vm.subtitleSearchAvailable ? [
-                        CardActionConfig(title: String(localized: "Search for Subtitles")) { [weak self] row in
-                            self?.searchSubtitles(from: row)
-                        },
-                    ] : [],
+                    actions: self.subtitleActions(vm),
                     steppers: [
                         // Delay: sticky per movie/episode (ratingKey).
                         CardStepperConfig(
@@ -939,7 +935,8 @@ class PlayerContainerViewController: UIViewController {
                       // A hold never starts the generated model's download.
                       id != UniversalPlayerViewModel.generatedSubtitleId || SpeechModelStore.shared.state == .ready {
                 vm.selectSubtitleTrack(id: id)
-                self.rail?.showNote(String(localized: "Subtitles on"))
+                // A search says itself how it ends.
+                if id != UniversalPlayerViewModel.findSubtitleId { self.rail?.showNote(String(localized: "Subtitles on")) }
             }
         }
         rail.onAudio = { [weak self] in
@@ -1122,6 +1119,58 @@ class PlayerContainerViewController: UIViewController {
 
     // MARK: - Subtitle search
 
+    /// The best one in one press, the whole list, then the server's own search.
+    private func subtitleActions(_ vm: UniversalPlayerViewModel) -> [CardActionConfig] {
+        var actions: [CardActionConfig] = []
+        let online = vm.findsSubtitlesOnline
+        if online {
+            let title = vm.showsFoundSubtitle ? String(localized: "Out of Sync? Try the Next One") : String(localized: "Find the Best Subtitle")
+            actions.append(CardActionConfig(title: title) { [weak self, weak vm] _ in
+                self?.activeRailPanel?.dismissPanel()
+                vm?.findSubtitle()
+            })
+            actions.append(CardActionConfig(title: String(localized: "Search Online")) { [weak self] row in self?.listOnlineSubtitles(from: row) })
+        }
+        if vm.subtitleSearchAvailable {
+            let title = online ? String(localized: "Search with the Server") : String(localized: "Search for Subtitles")
+            actions.append(CardActionConfig(title: title) { [weak self] row in self?.searchSubtitles(from: row) })
+        }
+        return actions
+    }
+
+    /// Every source's subtitles in one list, the likeliest to be in sync first.
+    private func listOnlineSubtitles(from row: CardTrackRowButton) {
+        guard let vm = viewModel, subtitleSearchTask == nil else { return }
+        let origin = activeRailPanel, finder = vm.onlineSubtitles
+        row.setTitle(String(localized: "Searching…"))
+        subtitleSearchTask = Task { [weak self, weak vm, weak row] in
+            await finder.start()
+            guard let self else { return }
+            self.subtitleSearchTask = nil
+            row?.setTitle(String(localized: "Search Online"))
+            guard let origin, self.activeRailPanel === origin else { return }
+            let found = finder.results
+            var rows = found.enumerated().map { index, item in
+                CardTrackListView.Row(title: item.release ?? item.subtitle.source.name,
+                                      subtitle: "\(SubtitleLanguageName.display(item.subtitle.language)) · \(item.detail)",
+                                      trackId: index, isSelected: finder.installed == item.id)
+            }
+            if rows.isEmpty {
+                rows.append(.init(title: finder.problems.isEmpty ? String(localized: "No Subtitles Found") : String(localized: "Search Failed"),
+                                  subtitle: finder.problems.values.first?.localizedDescription, trackId: nil, isSelected: false))
+            }
+            // OpenSubtitles asks for this line wherever its subtitles are listed.
+            let header = found.contains { $0.sources.contains(.openSubtitles) }
+                ? String(localized: "Subtitles provided by OpenSubtitles.com") : String(localized: "Online Subtitles")
+            _ = self.presentRailPanel(
+                content: CardTrackListView(header: header, rows: rows, onSelect: { [weak vm, weak self] index in
+                    self?.activeRailPanel?.dismissPanel()
+                    if let index { vm?.takeOnlineSubtitle(found[index]) }
+                }),
+                width: CardTrackListView.menuWidth, from: self.rail?.subtitlesButton ?? self.view)
+        }
+    }
+
     /// Searches while the Subtitles menu stays up, then swaps in the results,
     /// unless that menu was closed meanwhile.
     private func searchSubtitles(from row: CardTrackRowButton) {
@@ -1132,7 +1181,7 @@ class PlayerContainerViewController: UIViewController {
             let results = try? await vm?.searchSubtitles()
             guard let self else { return }
             self.subtitleSearchTask = nil
-            row?.setTitle(String(localized: "Search for Subtitles"))
+            row?.setTitle(vm?.findsSubtitlesOnline == true ? String(localized: "Search with the Server") : String(localized: "Search for Subtitles"))
             guard let vm, let origin, self.activeRailPanel === origin else { return }
             let found = results ?? []
             let rows = found.isEmpty

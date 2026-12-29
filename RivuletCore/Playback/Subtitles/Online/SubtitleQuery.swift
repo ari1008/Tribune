@@ -21,16 +21,15 @@ nonisolated struct SubtitleQuery: Equatable, Sendable {
 }
 
 extension SubtitleQuery {
-    /// Everything known about what `request` plays. Nil for what no source knows (a home video).
-    static func make(for request: PlexPlaybackRequest, languages: [String], prefersHearingImpaired: Bool) async -> SubtitleQuery? {
-        guard let title = TrackedTitle(request.item) else { return nil }
-        async let identified = identified(title, in: request)
-        async let hash = MovieHash.of(request)
-        let media = request.item.Media?.first
-        let video = media?.Part?.first?.Stream?.first { $0.streamType == 1 }
+    /// Everything known about the playing title. Nil for what no source knows (a home video).
+    static func make(for context: SubtitleContext, languages: [String], prefersHearingImpaired: Bool) async -> SubtitleQuery? {
+        guard let title = TrackedTitle(context.item) else { return nil }
+        async let identified = identified(title, in: context)
+        async let hash = MovieHash.of(context)
+        let video = context.item.Media?.first?.Part?.first?.Stream?.first { $0.streamType == 1 }
         return await SubtitleQuery(
             title: identified,
-            fileName: media?.Part?.first?.file.map { ($0 as NSString).lastPathComponent },
+            fileName: context.fileName,
             fileHash: hash,
             framesPerSecond: video?.frameRate,
             languages: languages,
@@ -38,22 +37,19 @@ extension SubtitleQuery {
     }
 
     /// The title and file names alone, which need no server: enough to choose inside a pack.
-    static func named(_ request: PlexPlaybackRequest) -> SubtitleQuery? {
-        TrackedTitle(request.item).map {
-            SubtitleQuery(title: $0, fileName: request.item.Media?.first?.Part?.first?.file.map { ($0 as NSString).lastPathComponent },
-                          languages: [])
-        }
+    static func named(_ context: SubtitleContext) -> SubtitleQuery? {
+        TrackedTitle(context.item).map { SubtitleQuery(title: $0, fileName: context.fileName, languages: []) }
     }
 
     /// An episode as the server lists it often lacks its show's ids, which most sources search by.
-    private static func identified(_ title: TrackedTitle, in request: PlexPlaybackRequest) async -> TrackedTitle {
+    private static func identified(_ title: TrackedTitle, in context: SubtitleContext) async -> TrackedTitle {
         guard title.episode != nil, title.ids.isEmpty else { return title }
-        if let playback = request.providerPlayback {
+        if let playback = context.playback {
             return await PlaybackScrobbler.identified(title, playback) ?? title
         }
-        guard !request.serverURL.isEmpty, let show = request.item.grandparentRatingKey,
+        guard !context.serverURL.isEmpty, let show = context.item.grandparentRatingKey,
               let detail = try? await PlexNetworkManager.shared.getFullMetadata(
-                serverURL: request.serverURL, authToken: request.token, ratingKey: show) else { return title }
+                serverURL: context.serverURL, authToken: context.token, ratingKey: show) else { return title }
         var found = title
         found.ids = TrackedTitle.IDs(plex: (detail.Guid ?? []).compactMap(\.id))
         return found

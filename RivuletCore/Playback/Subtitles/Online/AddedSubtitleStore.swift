@@ -29,7 +29,14 @@ final class AddedSubtitleStore {
         var selected: UUID?
     }
 
-    static let shared = AddedSubtitleStore(directory: .applicationSupportDirectory.appending(path: "Subtitles"))
+    static let shared = AddedSubtitleStore(directory: sharedDirectory)
+
+    /// Apple TV lets an app write only in Caches, which it can empty: the subtitle is then found again.
+    private static var sharedDirectory: URL {
+        let kept = URL.applicationSupportDirectory.appending(path: "Subtitles")
+        let isWritable = (try? FileManager.default.createDirectory(at: kept, withIntermediateDirectories: true)) != nil
+        return isWritable ? kept : .cachesDirectory.appending(path: "Subtitles")
+    }
 
     private let directory: URL
     /// Read once: the player asks at every tick.
@@ -103,17 +110,5 @@ final class AddedSubtitleStore {
     private func folder(_ key: String) -> URL {
         let hash = SHA256.hash(data: Data(key.utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
         return directory.appending(path: hash)
-    }
-}
-
-extension PlexPlaybackRequest {
-    /// Names the title for its added subtitles, the same streamed or downloaded. Nil when added files can't fit it:
-    /// a title in several files would need one subtitle for each.
-    var addedSubtitlesKey: String? {
-        guard !isStacked else { return nil }
-        if let ref = providerPlayback?.item.ref { return "\(ref.providerID)|\(ref.itemID)" }
-        guard let item = item.ratingKey else { return nil }
-        let server = isLocal ? downloadProviderID : nil
-        return "\(server ?? DownloadIdentity.plexProviderID(machineID: self.item.serverID ?? ClientHost.offline.currentServerID))|\(item)"
     }
 }

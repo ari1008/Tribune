@@ -259,7 +259,7 @@ final class NowPlayingService: ObservableObject {
             .sink { [weak self, weak viewModel] _ in
                 guard let self, let viewModel else { return }
                 let subtitles = SpeechModelStore.shared.state == .ready
-                    ? viewModel.subtitleMenuTracks : viewModel.subtitleTracks
+                    ? viewModel.subtitleMenuTracks : viewModel.listedSubtitleTracks
                 self.publishTracks(audio: viewModel.audioTracks, subtitles: subtitles,
                                    audioId: viewModel.currentAudioTrackId,
                                    subtitleId: viewModel.chosenSubtitleTrackId)

@@ -15,22 +15,12 @@ extension IOSPlexPlayback {
     var hasFoundSubtitle: Bool { selectedAddedSubtitle.flatMap(added)?.onlineID != nil }
 
     func makeSubtitleFinder() -> OnlineSubtitleFinder {
-        let intent = TrackIntentStore.effectiveSubtitleIntent
-        let preferred = SubtitleSearchLanguage.alpha2(preferred: intent.language, device: TrackLanguage.device)
-        let hearingImpaired = switch intent {
-        case .off: false
-        case .track(_, _, let hearingImpaired, _), .foreignAudio(_, let hearingImpaired, _): hearingImpaired
-        }
         let request = request
-        return OnlineSubtitleFinder(
-            languages: preferred == "en" ? ["en"] : [preferred, "en"],
-            sources: { SubtitleAccounts.shared.sources },
-            query: { await SubtitleQuery.make(for: request, languages: $0, prefersHearingImpaired: hearingImpaired) },
-            install: { [weak self] file, online, name in
-                // Another title may have started while this one downloaded.
-                guard let self, self.request.id == request.id else { return false }
-                return self.addSubtitle(file, name: name, language: online.language, from: online)
-            })
+        return OnlineSubtitleFinder(for: request.subtitleContext) { [weak self] file, online, name in
+            // Another title may have started while this one downloaded.
+            guard let self, self.request.id == request.id else { return false }
+            return self.addSubtitle(file, name: name, language: online.language, from: online)
+        }
     }
 
     /// Finds and turns on the best subtitle in one tap. When one is on already, the next best.
@@ -65,7 +55,7 @@ extension IOSPlexPlayback {
         guard let urls = try? picked.get(), !urls.isEmpty else { return }
         let request = request
         Task {
-            let query = SubtitleQuery.named(request)
+            let query = SubtitleQuery.named(request.subtitleContext)
             let read = await Task.detached { () -> (file: SubtitleFile, language: String?)? in
                 let files = urls.compactMap { url -> (name: String, data: Data)? in
                     let isScoped = url.startAccessingSecurityScopedResource()
@@ -175,25 +165,5 @@ extension IOSPlexPlayback {
         let isOnTV = player.screen.isElsewhere && addedURL(file.id).map(player.streamCarries) == false
         if serverDraws || isOnTV { return restartWithAddedSubtitle() }
         if let track = trackID(file.id) { player.selectSubtitleTrack(id: track) }
-    }
-}
-
-extension RankedSubtitle {
-    /// "French · SubDL · Same release", for a note or a row.
-    var summary: String {
-        [SubtitleLanguageName.display(subtitle.language), sources.map(\.name).joined(separator: ", "), match.label]
-            .compactMap { $0 }.joined(separator: " · ")
-    }
-}
-
-extension RankedSubtitle.Match {
-    var label: String? {
-        switch self {
-        case .exact: String(localized: "Exact match")
-        case .sameRelease: String(localized: "Same release")
-        case .sameOrigin: String(localized: "Similar release")
-        case .unknown: nil
-        case .differentRelease: String(localized: "Other release")
-        }
     }
 }

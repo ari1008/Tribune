@@ -322,6 +322,19 @@ enum TrackIntentResolver {
         return audioLanguage.map { TrackLanguage.normalize($0) == TrackLanguage.english } ?? true
     }
 
+    /// The language whose full subtitles the saved choice asks for and the title lacks, for a search online.
+    /// Nil when there is nothing to look for: subtitles off, forced only, or a full track in the language.
+    static func missingSubtitleLanguage(intent: SubtitleIntent, tracks: [MediaTrack], audioLanguage: String?) -> String? {
+        let wanted: String
+        switch intent {
+        case .track(let language, false, _, _): wanted = language
+        case .foreignAudio(let language, _, _) where TrackLanguage.isForeign(audioLanguage, to: language): wanted = language
+        default: return nil
+        }
+        let hasFull = tracks.contains { !$0.isForced && TrackLanguage.matches($0.languageCode ?? $0.language, wanted) }
+        return TrackLanguage.isKnown(wanted) && !hasFull ? wanted : nil
+    }
+
     // MARK: Subtitles
 
     /// Resolve the stored subtitle intent against the tracks of the current title.

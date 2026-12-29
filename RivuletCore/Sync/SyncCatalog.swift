@@ -43,7 +43,7 @@ nonisolated enum SyncCatalog {
         // Playback
         "autoplayLimit", "autoplayCountdown", "atTheCredits", "promptResumeOrRestart",
         "continueWatchingInstantResume", "pauseScreen", "hidePlaybackControlsOnStart", "themeMusic", "skipPreviewCarousel", "showPosterTitles", "useIntroDB", "cinemaTrailersCount", "playMoviePreRolls",
-        "detailRatingSource", "generatedSubtitlesFallback",
+        "detailRatingSource", "generatedSubtitlesFallback", "findsMissingSubtitles",
         "showSkipIntro", "showSkipRecap", "showSkipAds",
         "autoSkipIntro", "autoSkipRecap", "autoSkipAds",
         SkipLengthKeys.forward, SkipLengthKeys.back,

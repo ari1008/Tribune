@@ -70,7 +70,7 @@ struct IOSOnlineSubtitlesPane: View {
             HStack {
                 VStack(alignment: .leading, spacing: 2) {
                     Text(item.release ?? item.subtitle.source.name).lineLimit(2)
-                    Text(detail(item)).font(.caption).foregroundStyle(.secondary)
+                    Text(item.detail).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 0)
                 if finder.downloading == item.id {
@@ -85,14 +85,6 @@ struct IOSOnlineSubtitlesPane: View {
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(finder.installed == item.id ? .isSelected : [])
-    }
-
-    private func detail(_ item: RankedSubtitle) -> String {
-        [item.match.label, item.sources.map(\.name).joined(separator: ", "),
-         item.subtitle.isHearingImpaired ? "SDH" : nil,
-         item.subtitle.isForced ? String(localized: "Forced") : nil,
-         item.subtitle.isMachineMade ? String(localized: "Machine translation") : nil]
-            .compactMap { $0 }.joined(separator: " · ")
     }
 
     @ViewBuilder
