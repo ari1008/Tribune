@@ -28,6 +28,12 @@ sealed class PlexError : Exception() {
     class NotShared : PlexError()
     class ServerUnreachable : PlexError()
     class WrongPin : PlexError()
+    /** Someone's own account was wanted, and the one the app is signed in with approved the code. */
+    class HomeAccount(val name: String) : PlexError()
+    /** The server is not shared with this account, or no longer is. */
+    class NoAccess(val name: String, val server: String) : PlexError()
+    /** This device has no sign-in for the account of [person]. */
+    class NotLinked(val person: String) : PlexError()
 }
 
 /** The way into Plex: a code typed on plex.tv, then the servers of that account. No password is ever typed here. */
@@ -66,12 +72,16 @@ class PlexSignIn(
     suspend fun servers(token: String): List<PlexDevice> =
         ask<List<PlexDevice>>("GET", "resources", token, listOf("includeHttps" to "1", "includeRelay" to "1")).filter { it.isServer && it.accessToken != null }
 
-    suspend fun account(server: PlexDevice, token: String): Account {
-        val me: PlexMe = ask("GET", "user", token)
-        val address = reach(server) ?: throw PlexError.ServerUnreachable()
+    /** Whose token it is. */
+    suspend fun me(token: String): PlexMe = ask("GET", "user", token)
+
+    suspend fun account(server: PlexDevice, token: String): Account = account(server, token, me(token), null)
+    /** [known] is where the server was the last time, for when it does not answer now. */
+    suspend fun account(server: PlexDevice, token: String, me: PlexMe, known: String?): Account {
+        val address = reach(server) ?: known ?: throw PlexError.ServerUnreachable()
         return Account(
             address.toString(), server.clientIdentifier, server.name.ifEmpty { "Plex" }, me.uuid ?: throw PlexError.Unavailable(),
-            me.friendlyName?.ifEmpty { null } ?: me.title?.ifEmpty { null } ?: me.username.orEmpty(), server.accessToken!!, ServerKind.PLEX, token,
+            me.name, server.accessToken!!, ServerKind.PLEX, token,
         )
     }
 
@@ -116,7 +126,7 @@ class PlexSignIn(
     }
 
     /** Leaves the account's list of devices. */
-    suspend fun signOut(account: Account) { runCatching { text("DELETE", "users/signout", account.plexToken ?: return) } }
+    suspend fun signOut(token: String) { runCatching { text("DELETE", "users/signout", token) } }
 
     companion object {
         /** The page where the code goes, already filled in. */

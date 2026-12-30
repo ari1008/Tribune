@@ -6,6 +6,7 @@ package com.ari1008.tribune.people
 import android.content.SharedPreferences
 import com.ari1008.tribune.locks.LockCode
 import com.ari1008.tribune.ui.Page
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -72,16 +73,39 @@ class PeopleTest {
     private var switches = 0
     private fun store() = PeopleStore(saved, { id -> LockCode({ kept[id] }, { kept[id] = it }) }, { switches++ }, { kept.remove("things$it") })
 
+    private fun PeopleStore.enterNow(id: String, code: String? = null, ready: suspend () -> Unit = {}) = runBlocking { enter(id, code, ready = ready) }
+
+    @Test fun `someone their server refuses does not come in, and is not asked about before their code`() {
+        val store = store()
+        val id = store.add("Léa", "Me")!!
+        store.setCode(id, "1234")
+        var asked = 0
+        val refuses: suspend () -> Unit = { asked++; error("no") }
+        assertEquals(LockCode.Attempt.Wrong, store.enterNow(id, "0000", refuses))
+        assertEquals(0, asked)
+        assertThrows(IllegalStateException::class.java) { store.enterNow(id, "1234", refuses) }
+        assertEquals(Viewer.FIRST, store.state.value.activeId)
+        assertEquals(0, switches)
+        assertEquals(LockCode.Attempt.Opened, store.enterNow(id, "1234"))
+        assertEquals(id, store.state.value.activeId)
+    }
+    @Test fun `a Plex account is remembered by server, and never for the first person`() {
+        val linked = two.linkingPlex(lea, "nas", "u2").linkingPlex(lea, "other", "u2")
+        assertEquals(mapOf("nas" to "u2", "other" to "u2"), linked.viewers[1].plexUsers)
+        assertEquals(setOf("other"), linked.linkingPlex(lea, "nas", null).viewers[1].plexUsers.keys)
+        assertEquals(two, two.linkingPlex(Viewer.FIRST, "nas", "u1"))
+    }
+
     @Test fun `only the right code opens a profile`() {
         val store = store()
         val id = store.add("Léa", "Me")!!
         assertEquals("a new person does not take the app", Viewer.FIRST, store.state.value.activeId)
         assertFalse(store.setCode(id, "12345"))
         assertTrue(store.setCode(id, "1234"))
-        assertEquals(LockCode.Attempt.Wrong, store.enter(id))
-        assertEquals(LockCode.Attempt.Wrong, store.enter(id, "1235"))
+        assertEquals(LockCode.Attempt.Wrong, store.enterNow(id))
+        assertEquals(LockCode.Attempt.Wrong, store.enterNow(id, "1235"))
         assertEquals(0, switches)
-        assertEquals(LockCode.Attempt.Opened, store.enter(id, "1234"))
+        assertEquals(LockCode.Attempt.Opened, store.enterNow(id, "1234"))
         assertEquals(id, store.state.value.activeId); assertEquals(1, switches)
     }
     @Test fun `the code that keeps children in stays`() {
@@ -90,11 +114,11 @@ class PeopleTest {
         store.setChildAge(id, 8); assertFalse(store.state.value.hasChildren)
         store.setCode(Viewer.FIRST, "0000"); store.setChildAge(id, 8)
         assertFalse(store.setCode(Viewer.FIRST, null))
-        assertEquals(LockCode.Attempt.Opened, store.enter(id))
-        assertEquals(LockCode.Attempt.Wrong, store.enter(Viewer.FIRST, ""))
+        assertEquals(LockCode.Attempt.Opened, store.enterNow(id))
+        assertEquals(LockCode.Attempt.Wrong, store.enterNow(Viewer.FIRST, ""))
         store.forgetFirstCode()
         assertTrue(store.state.value.isOpenToChildren)
-        assertEquals(LockCode.Attempt.Opened, store.enter(Viewer.FIRST))
+        assertEquals(LockCode.Attempt.Opened, store.enterNow(Viewer.FIRST))
     }
     @Test fun `it asks who is there once away for long enough`() {
         val store = store()
@@ -108,7 +132,7 @@ class PeopleTest {
         store.left(0); store.came(PeopleStore.ASK_DEFAULT_MS, false)
         assertEquals(PeopleStore.Question.ASKED, store.question.value)
         store.cancel(); assertEquals(PeopleStore.Question.ASKED, store.question.value)
-        store.enter(Viewer.FIRST); assertEquals(PeopleStore.Question.NONE, store.question.value)
+        store.enterNow(Viewer.FIRST); assertEquals(PeopleStore.Question.NONE, store.question.value)
         store.offer(); store.cancel(); assertEquals(PeopleStore.Question.NONE, store.question.value)
         assertEquals("the app was closed", PeopleStore.Question.ASKED, store().question.value)
         store.askAfter(null); assertEquals(PeopleStore.Question.NONE, store().question.value)

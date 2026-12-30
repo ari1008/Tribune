@@ -96,6 +96,9 @@ class ChildSafeTest {
         val home = SignedIn(listOf(user("a", "me"), user("b", "me")))
         assertEquals(listOf("lea", "me"), home.seenBy(listOf(user("a", "lea"), user("gone", "lea"))).map { it.userId })
         assertEquals(home.accounts, home.seenBy(emptyList()))
+        // Linked, but not on this device: never the first person's account in its place.
+        assertEquals(listOf("b"), home.seenBy(emptyList(), linked = setOf("a")).map { it.serverId })
+        assertEquals(listOf("lea", "me"), home.seenBy(listOf(user("a", "lea")), linked = setOf("a")).map { it.userId })
         assertEquals("two of my users are one of theirs", 1, SignedIn(listOf(user("a", "me"), user("a", "me2"))).seenBy(listOf(user("a", "lea"))).size)
     }
 

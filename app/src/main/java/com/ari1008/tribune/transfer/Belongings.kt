@@ -6,13 +6,18 @@ package com.ari1008.tribune.transfer
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.ari1008.tribune.data.Account
+import com.ari1008.tribune.data.EmbyJson
+import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.Vault
 import com.ari1008.tribune.people.PeopleStore
+import com.ari1008.tribune.people.Viewer
 import com.ari1008.tribune.requests.RequestCenter
 import com.ari1008.tribune.services.ServiceJson
 import com.ari1008.tribune.tracking.TrackingHub
 import java.io.File
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.encodeToString
 
 /**
  * What goes from a device to another: what the person chose and, if they want, their sign-ins. Never the films, what the
@@ -41,6 +46,12 @@ data class Belongings(val settings: Map<String, Map<String, Value>> = emptyMap()
         private val TRACKING = Regex("tracking(_viewer_[0-9a-f-]{8})?\\.json")
         internal fun mayLeave(file: String, key: String) = SETTINGS[file]?.invoke(key) == true
         internal fun isSignIn(name: String) = !name.startsWith("tracking.")
+        /** The Plex accounts of the others stay on the device: each is linked over there with a code of its own. */
+        internal fun withoutPlex(name: String, text: String): String? {
+            if (!name.startsWith(Viewer.key("servers", ""))) return text
+            val left = runCatching { EmbyJson.decodeFromString<List<Account>>(text) }.getOrNull().orEmpty().filter { it.kind != ServerKind.PLEX }
+            return if (left.isEmpty()) null else EmbyJson.encodeToString(left)
+        }
         /** Without the accounts, which do not come along. */
         internal fun withoutAccounts(tracking: String): String? = runCatching { ServiceJson.decodeFromString<TrackingHub.State>(tracking) }.getOrNull()
             ?.let { ServiceJson.encodeToString(TrackingHub.State.serializer(), it.copy(clients = emptyMap(), names = emptyMap(), pending = emptyList(), expired = emptySet())) }
@@ -56,7 +67,7 @@ data class Belongings(val settings: Map<String, Map<String, Value>> = emptyMap()
 
         fun gather(context: Context, vault: Vault, withSignIns: Boolean) = Belongings(
             SETTINGS.keys.associateWith { file -> context.settings(file).all.filterKeys { mayLeave(file, it) }.mapNotNull { (key, raw) -> Value.of(raw)?.let { key to it } }.toMap() },
-            if (withSignIns) vault.names().filter(::isSignIn).mapNotNull { name -> vault.read(name)?.takeUnless { RequestCenter.isOneDevice(name, it) }?.let { name to it } }.toMap() else null,
+            if (withSignIns) vault.names().filter(::isSignIn).mapNotNull { name -> vault.read(name)?.takeUnless { RequestCenter.isOneDevice(name, it) }?.let { withoutPlex(name, it) }?.let { name to it } }.toMap() else null,
             context.filesDir.listFiles().orEmpty().filter { TRACKING.matches(it.name) }.mapNotNull { file -> runCatching { withoutAccounts(file.readText()) }.getOrNull()?.let { file.name to it } }.toMap(),
         )
 

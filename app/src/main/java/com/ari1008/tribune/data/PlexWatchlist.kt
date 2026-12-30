@@ -91,6 +91,8 @@ class MyList(private val plex: PlexWatchlist, private val token: () -> String?) 
         if (token == null) return
         try { val all = plex.all(token); if (of == token) _titles.value = all } catch (e: CancellationException) { throw e } catch (_: Exception) {}
     }
+    /** Someone else is here: neither the list nor an answer on its way is theirs. */
+    fun forget() { of = null; _titles.value = null }
     fun has(title: Title): Boolean = _titles.value.orEmpty().any { TitleCopies.isSame(it.title, title) }
 
     /** Shown at once, and put back when plex.tv refuses. */

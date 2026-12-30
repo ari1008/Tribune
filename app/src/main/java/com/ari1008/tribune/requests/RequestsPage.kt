@@ -358,7 +358,7 @@ fun SeerrAccountPage(app: TribuneApp, navigator: Navigator) {
     val center = app.requests
     val account by center.account.collectAsStateWithLifecycle()
     val home = remember { app.requests(null).account.value }
-    val plex = remember { app.homePlex }
+    val plex = remember { app.myPlex }
     var method by rememberSaveable { mutableStateOf(when {
         home?.credential?.isSilo == true -> RequestCenter.Method.SILO
         home?.isForPlex ?: (plex != null) -> RequestCenter.Method.PLEX

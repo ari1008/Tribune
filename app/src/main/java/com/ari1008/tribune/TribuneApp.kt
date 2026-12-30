@@ -6,6 +6,8 @@ package com.ari1008.tribune
 import com.ari1008.tribune.catalog.PlatformLogos
 import com.ari1008.tribune.player.Shuffle
 import com.ari1008.tribune.data.MyList
+import com.ari1008.tribune.data.PlexError
+import com.ari1008.tribune.data.PlexPeople
 import com.ari1008.tribune.data.PlexWatchlist
 import com.ari1008.tribune.home.HomeStore
 import com.ari1008.tribune.home.Trending
@@ -144,11 +146,12 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
             sport.forget(who); homeStore.forget(who); tastes.forget(who); home.live.forget(who); home.films.forget(who); hub(who).forget(); hubs.remove(who)
             requests(who).signOut(); centers.remove(who); ready.forget(who)
             background.launch { teamRecorder.teams.forget(who) }; recordings.removeAll(who); subscriptions.remove(who)?.discard()
-            accounts.keepOwn(who, emptyList())
+            val theirs = accounts.own(who)
+            accounts.keepOwn(who, emptyList()); revokeUnused(theirs)
         }
     }
     private fun personChanged() {
-        adults.shut(); folderLock.shut(); music.stop(); ready.leave()
+        adults.shut(); folderLock.shut(); music.stop(); ready.leave(); myList.forget()
         _subscription.value = theirs()
         sport.reload(); homeStore.reload(); tastes.reload(); subscriptions.values.forEach { it.live.reload(); it.films.reload() }; tracking.retryPending()
         gather()
@@ -217,8 +220,13 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private val centers = HashMap<String?, RequestCenter>()
     private val requestHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()) }
     val plexApproval by lazy { PlexApproval(ServiceHttp(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).followRedirects(false).testServices(this).build()), device) }
-    /** The Plex account signed in here, for the first person: the others at home have their own. */
-    val homePlex get() = _server.value?.parts.orEmpty().map { it.account }.firstOrNull { it.plexToken != null }?.takeIf { requests === requests(null) }
+    /** The Plex account of whoever is here, before the one they share with the first person. */
+    private val plexHere: Account? get() {
+        val own = accounts.own(viewer).mapTo(HashSet()) { it.owner }
+        return _server.value?.parts.orEmpty().map { it.account }.filter { it.plexToken != null }.sortedBy { it.owner !in own }.firstOrNull()
+    }
+    /** The one that may ask for films in their name: the first person's is no one else's. */
+    val myPlex: Account? get() = plexHere?.takeIf { one -> viewer == null || accounts.own(viewer).any { it.owner == one.owner } }
     fun requests(who: String?) = centers.getOrPut(who) { RequestCenter(vault, requestHttp, background, { keys.mdbList }, { Belongings.isShared(this) }, who) }
     val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.seerr) } }
 
@@ -258,7 +266,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     }
 
     /** The person's Plex list. A child has none. */
-    val myList by lazy { MyList(PlexWatchlist(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).testServices(this).build(), device)) { if (people.state.value.childAge != null) null else _server.value?.parts.orEmpty().firstNotNullOfOrNull { it.account.plexToken } } }
+    val myList by lazy { MyList(PlexWatchlist(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).testServices(this).build(), device)) { if (people.state.value.childAge != null) null else plexHere?.plexToken } }
     val shuffle = Shuffle()
     /** How the person here arranged their Home. */
     /** The same for the whole home. */
@@ -300,6 +308,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val signIn by lazy { EmbySignIn(http, device, asking = requestHttp) }
     val plexSignIn by lazy { PlexSignIn(http.newBuilder().callTimeout(20, TimeUnit.SECONDS).testServices(this).build(), http, device) { tailnet.chosen.value.map { it.address } } }
 
+    val plexPeople by lazy { PlexPeople(plexSignIn) }
+
     /** A page asked for from outside the app, by a notification. */
     val asked = MutableStateFlow<Page?>(null)
     /** An invitation being scanned or answered, over whatever is on screen. */
@@ -319,6 +329,9 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         // Before any server is asked.
         tailnet.startIfOn()
         signedIn = accounts.load()
+        // Those linked before the people remembered it.
+        for (one in people.state.value.viewers) accounts.own(one.suffix).filter { it.kind == ServerKind.PLEX && it.serverId !in one.plexUsers }.forEach { people.linkPlex(one.id, it.serverId, it.userId) }
+        people.state.value.active?.let { if (unlinked(it) != null) people.ask() }
         gather()
         tracking.retryPending()
         downloads.start()
@@ -357,7 +370,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         val open = if (age != openedFor) emptyMap() else _server.value?.parts.orEmpty().filter { it.owner != fresh }.associateBy { it.owner }
         if (age != openedFor) refusals = Refusals()
         openedFor = age
-        val servers = signedIn.seenBy(accounts.own(viewer), people.state.value.active?.takeIf { it.isChild }?.servers).map { open[it.owner] ?: open(it, signedIn.tag(it.owner), age) }
+        val servers = signedIn.seenBy(accounts.own(viewer), people.state.value.active?.takeIf { it.isChild }?.servers, people.state.value.active?.plexUsers?.keys.orEmpty()).map { open[it.owner] ?: open(it, signedIn.tag(it.owner), age) }
         together?.cancel()
         together = null
         _server.value = if (servers.size < 2) servers.firstOrNull() else AllServers(servers, CoroutineScope(SupervisorJob(background.coroutineContext[Job]) + Dispatchers.Main.immediate).also { together = it }, known = catalog, refusals = refusals.takeIf { age != null }, choices = groups.choices)
@@ -387,8 +400,52 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val homeAccounts: List<Account> get() = signedIn.accounts
     /** The server users someone has of their own; the first person's serve for the rest. */
     fun ownAccounts(who: String): List<Account> = accounts.own(who)
-    fun giveAccount(who: String, account: Account) = accounts.keepOwn(who, accounts.own(who).filter { it.serverId != account.serverId } + account)
-    fun takeAccount(who: String, server: String) = accounts.keepOwn(who, accounts.own(who).filter { it.serverId != server })
+    fun giveAccount(who: String, account: Account) {
+        val before = accounts.own(who)
+        accounts.keepOwn(who, before.filter { it.serverId != account.serverId } + account)
+        people.linkPlex(who, account.serverId, account.userId.takeIf { account.kind == ServerKind.PLEX })
+        revokeUnused(before)
+    }
+    fun takeAccount(who: String, server: String) {
+        val before = accounts.own(who)
+        accounts.keepOwn(who, before.filter { it.serverId != server })
+        people.linkPlex(who, server, null)
+        revokeUnused(before)
+    }
+
+    // The Plex accounts of the others
+
+    /** Everyone's, the first person's included. */
+    private val allPlex get() = (signedIn.accounts + people.state.value.viewers.flatMap { accounts.own(it.suffix) }).filter { it.kind == ServerKind.PLEX }
+    /** Links the account that approved a code to [who], on [server] and wherever else at home they were still on the first person's. */
+    suspend fun linkPlex(who: String, server: String, token: String) {
+        val found = plexPeople.link(token, server, homeAccounts, allPlex.mapTo(HashSet()) { it.userId })
+        val own = accounts.own(who).mapTo(HashSet()) { it.serverId }
+        for (one in found) if (one.serverId == server || one.serverId !in own) giveAccount(who, one)
+    }
+    /** A Plex server of the home where [viewer] has an account this device has no sign-in for. */
+    fun unlinked(viewer: Viewer): String? {
+        val own = accounts.own(viewer.suffix).mapTo(HashSet()) { it.serverId }
+        return homeAccounts.map { it.serverId }.firstOrNull { it in viewer.plexUsers && it !in own && (!viewer.isChild || viewer.servers?.contains(it) != false) }
+    }
+    /** Before [who] comes in: throws when Plex would not have them. Whoever is here already stays on what is known. */
+    suspend fun letIn(who: String) {
+        val viewer = people.state.value.viewers.firstOrNull { it.id == who } ?: return
+        if (unlinked(viewer) != null) throw PlexError.NotLinked(viewer.name)
+        if (who == people.state.value.activeId) return
+        for (theirs in accounts.own(viewer.suffix)) {
+            if (theirs.kind != ServerKind.PLEX || homeAccounts.none { it.serverId == theirs.serverId }) continue
+            if (viewer.isChild && viewer.servers?.contains(theirs.serverId) == false) continue
+            val now = plexPeople.renewed(theirs) ?: throw PlexError.NotLinked(viewer.name)
+            if (now != theirs) accounts.keepOwn(who, accounts.own(who).map { if (it.owner == now.owner) now else it })
+        }
+    }
+    /** Closes on plex.tv the accounts among [gone] that nobody here uses any more. */
+    private fun revokeUnused(gone: List<Account>) {
+        if (Belongings.isShared(this)) return
+        val used = allPlex.mapTo(HashSet()) { it.userId }
+        for (one in gone.filter { it.kind == ServerKind.PLEX && it.userId !in used }.distinctBy { it.userId }) one.plexToken?.let { background.launch { plexSignIn.signOut(it) } }
+    }
 
     /** Signs in again to one of the home's servers, which proves it is the first person. False for any other account. */
     fun provedFirst(account: Account): Boolean {
@@ -418,7 +475,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
         // The server may be off: the device is signed out either way.
         if (!Belongings.isShared(this)) background.launch { runCatching { 
             // Two Plex servers may share the one sign-in to plex.tv.
-            if (leaving.account.kind != ServerKind.PLEX) leaving.signOut() else if (signedIn.accounts.none { it.kind == ServerKind.PLEX }) plexSignIn.signOut(leaving.account)
+            if (leaving.account.kind != ServerKind.PLEX) leaving.signOut() else if (signedIn.accounts.none { it.kind == ServerKind.PLEX }) leaving.account.plexToken?.let { plexSignIn.signOut(it) }
          } }
     }
 

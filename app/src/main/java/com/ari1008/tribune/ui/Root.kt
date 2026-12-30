@@ -92,6 +92,7 @@ import com.ari1008.tribune.catalog.CollectionPage
 import com.ari1008.tribune.catalog.CollectionsPage
 import com.ari1008.tribune.catalog.SagaPage
 import com.ari1008.tribune.data.MediaServer
+import com.ari1008.tribune.data.PlexError
 import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.live.CatchUpPage
 import com.ari1008.tribune.live.ReplayPage
@@ -271,10 +272,10 @@ fun TribuneRoot(app: TribuneApp) = TribuneTheme {
     Box(Modifier.fillMaxSize().background(Palette.background)) {
         val current = server
         val here by app.people.state.collectAsStateWithLifecycle()
-        // A child whose servers were all taken back must not be offered to sign in to one.
-        if (current == null && here.childAge != null && app.homeAccounts.isNotEmpty()) {
+        // Neither a child whose servers were all taken back nor someone whose account is not linked here is offered to sign in.
+        if (current == null && !here.isManager && app.homeAccounts.isNotEmpty()) {
             val question by app.people.question.collectAsStateWithLifecycle()
-            if (question != PeopleStore.Question.NONE) WhoPage(app) else Message(stringResource(R.string.child_no_server), action = stringResource(R.string.people_change), onAction = app.people::offer)
+            if (question != PeopleStore.Question.NONE) WhoPage(app) else Message(if (here.childAge != null) stringResource(R.string.child_no_server) else explain(PlexError.NotLinked(here.active?.name.orEmpty())), action = stringResource(R.string.people_change), onAction = app.people::offer)
         } else if (current == null) SignInPage(app)
         else {
             val people by app.people.state.collectAsStateWithLifecycle()

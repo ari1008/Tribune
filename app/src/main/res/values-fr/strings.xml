@@ -644,7 +644,7 @@
     <string name="transfer_send">Envoyer à un autre appareil</string>
     <string name="transfer_send_about">Sur l’autre appareil, ouvre Tribune et choisis « Copier depuis un autre appareil ».</string>
     <string name="transfer_accounts">Avec mes connexions</string>
-    <string name="transfer_accounts_about">Ton serveur, ton abonnement et tes services, pour ne rien avoir à taper là-bas. Trakt et Simkl sont à reconnecter.</string>
+    <string name="transfer_accounts_about">Ton serveur, ton abonnement et tes services, pour ne rien avoir à taper là-bas. Trakt, Simkl et les comptes Plex des autres personnes sont à relier là-bas.</string>
     <string name="transfer_devices">Appareils en attente</string>
     <string name="transfer_looking">Recherche sur ton réseau…</string>
     <string name="transfer_type">Taper l’adresse à la place</string>
@@ -1225,4 +1225,14 @@
     <string name="seerr_plex_about">Chaque personne se connecte avec son propre compte Plex. Seerr y reçoit son propre accès, comme sur sa page web, et aucun mot de passe.</string>
     <string name="seerr_not_for_plex">Ce serveur Seerr n’est pas relié à Plex. Connecte-toi autrement.</string>
     <string name="seerr_plex_not_invited">Ce compte Plex n’est pas autorisé sur ce serveur Seerr. Son propriétaire doit d’abord lui partager le serveur Plex et autoriser les nouveaux utilisateurs Plex à se connecter.</string>
+    <string name="error_plex_home_account">%1$s est le compte que l’app utilise déjà. Valide le code avec le compte Plex de cette personne : déconnecte-toi d’abord de plex.tv dans le navigateur s’il le faut.</string>
+    <string name="error_plex_no_access">%1$s n’a pas accès à %2$s. Partage ses bibliothèques avec ce compte dans Plex, puis réessaie.</string>
+    <string name="error_plex_not_linked">Le compte Plex de %1$s n’est pas relié sur cet appareil. La personne qui a réglé l’app le relie sur la page de %1$s, dans Compte.</string>
+    <string name="people_opening">Ouverture pour %1$s…</string>
+    <string name="people_plex_link">Relier son compte Plex</string>
+    <string name="people_plex_other">Relier un autre compte Plex</string>
+    <string name="people_plex_again">Relier son compte ici</string>
+    <string name="people_plex_missing">compte à relier sur cet appareil</string>
+    <string name="people_plex_about">Ses reprises, ses titres vus et sa liste Plex à elle. La personne valide un code, une seule fois sur chaque appareil.</string>
+    <string name="people_plex_child">Un enfant n’a pas de compte Plex à lui ici : il regarde avec le tien, limité à son âge.</string>
 </resources>

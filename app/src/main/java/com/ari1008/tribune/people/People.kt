@@ -24,6 +24,8 @@ data class Viewer(
     val watchesLive: Boolean? = null,
     /** The servers a child was given. Null for all there were when they came; one added after that waits to be given. */
     val servers: Set<String>? = null,
+    /** The Plex account they have of their own, by server. Its sign-in is on this device, or is still to be made here. */
+    val plexUsers: Map<String, String> = emptyMap(),
 ) {
     val isFirst get() = id == FIRST
     val isChild get() = !isFirst && childAge != null
@@ -74,6 +76,8 @@ data class People(
     fun watchingLive(id: String, watches: Boolean) = if (!isManager || id == Viewer.FIRST) this else changing(id) { it.copy(watchesLive = watches) }
 
     fun givingServers(id: String, servers: Set<String>) = if (!isManager || id == Viewer.FIRST) this else changing(id) { it.copy(servers = servers) }
+    /** Null takes the account away: they are then on the first person's again. */
+    fun linkingPlex(id: String, server: String, user: String?) = if (id == Viewer.FIRST) this else changing(id) { it.copy(plexUsers = if (user == null) it.plexUsers - server else it.plexUsers + (server to user)) }
     /** A server is about to be added to those [there] were: the children keep what they had. */
     fun beforeNewServer(there: Set<String>) = copy(viewers = viewers.map { if (it.isChild && it.servers == null) it.copy(servers = there) else it })
 
@@ -124,6 +128,7 @@ class PeopleStore(
     fun setChildAge(id: String, age: Int?) = keep(_state.value.aged(id, age))
     fun setWatchesLive(id: String, watches: Boolean) = keep(_state.value.watchingLive(id, watches))
     fun giveServers(id: String, servers: Set<String>) = keep(_state.value.givingServers(id, servers))
+    fun linkPlex(id: String, server: String, user: String?) = keep(_state.value.linkingPlex(id, server, user))
     fun beforeNewServer(there: Set<String>) = keep(_state.value.beforeNewServer(there))
     /** Removes a person and all they had. */
     fun delete(id: String) {
@@ -145,11 +150,14 @@ class PeopleStore(
     /** The first person proved who they are another way: their code is no longer asked for, and one has to be chosen again. */
     fun forgetFirstCode() { lock(Viewer.FIRST).forget(); locks.remove(Viewer.FIRST); _state.value = withCodes(_state.value) }
 
-    /** The only way into a profile: checks the code when there is one, then gives the app to the person. */
-    fun enter(id: String, code: String? = null, now: Long = System.currentTimeMillis()): LockCode.Attempt {
-        val people = _state.value
-        people.codeHolder(id)?.let { holder -> val attempt = lock(holder).attempt(code.orEmpty(), now); if (attempt != LockCode.Attempt.Opened) return attempt }
-        keep(people.using(id))
+    /**
+     * The only way into a profile: checks the code when there is one, then gives the app to the person. [ready] comes in
+     * between, and throws when their servers would not have them: nothing changes then.
+     */
+    suspend fun enter(id: String, code: String? = null, now: Long = System.currentTimeMillis(), ready: suspend () -> Unit = {}): LockCode.Attempt {
+        _state.value.codeHolder(id)?.let { holder -> val attempt = lock(holder).attempt(code.orEmpty(), now); if (attempt != LockCode.Attempt.Opened) return attempt }
+        ready()
+        keep(_state.value.using(id))
         _question.value = Question.NONE
         return LockCode.Attempt.Opened
     }
@@ -166,6 +174,8 @@ class PeopleStore(
     private val _question = MutableStateFlow(if (_state.value.isShared && _askAfter.value != null) Question.ASKED else Question.NONE)
     val question = _question.asStateFlow()
     fun offer() { if (_question.value == Question.NONE && _state.value.isShared) _question.value = Question.OFFERED }
+    /** Whoever was here cannot stay. */
+    fun ask() { if (_state.value.isShared) _question.value = Question.ASKED }
     fun cancel() { if (_question.value == Question.OFFERED) _question.value = Question.NONE }
 
     private var leftAt: Long? = null

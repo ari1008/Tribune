@@ -38,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -47,8 +49,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -73,6 +75,7 @@ import com.ari1008.tribune.data.PlexSignIn
 import com.ari1008.tribune.invite.Invited
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.requests.RequestCenter
+import com.ari1008.tribune.tracking.KeepRemote
 import com.ari1008.tribune.transfer.ReceiveForm
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -196,7 +199,9 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account wit
 
 /** Plex's own way in: a code typed on plex.tv, then who is watching and which server, when there is a choice. */
 @Composable
-internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit, /** The one server wanted, which is then never asked about. */ only: String? = null, /** Just before its server is looked for. */ prepare: () -> Unit = {}) {
+internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit, /** The one server wanted, which is then never asked about. */ only: String? = null, /** Just before its server is looked for. */ prepare: () -> Unit = {}, /** What to do with the account's token, in place of all that. */ link: (suspend (String) -> Unit)? = null) {
+    val browser = LocalUriHandler.current
+    val isTv = LocalMetrics.current.isTv
     var pin by remember { mutableStateOf<PlexPin?>(null) }
     var token by remember { mutableStateOf<String?>(null) }
     var members by remember { mutableStateOf<List<PlexMember>>(emptyList()) }
@@ -206,8 +211,6 @@ internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit, /** The one
     var error by remember { mutableStateOf<Throwable?>(null) }
     var work by remember { mutableStateOf<Job?>(null) }
     val scope = rememberCoroutineScope()
-    val browser = LocalUriHandler.current
-    val isTv = LocalMetrics.current.isTv
 
     fun attempt(what: suspend () -> Unit) {
         if (work?.isActive == true) return
@@ -216,6 +219,8 @@ internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit, /** The one
     }
     suspend fun open(server: PlexDevice) = onAccount(app.plexSignIn.account(server, token!!))
     suspend fun choose() {
+        // Another code is offered after a refusal: it was often the wrong account.
+        if (link != null) { members = emptyList(); locked = null; return link(token!!) }
         prepare()
         val found = app.plexSignIn.servers(token!!)
         members = emptyList(); locked = null
@@ -235,32 +240,37 @@ internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit, /** The one
 
     val shown = pin
     val asked = locked
+    val lead = remember { FocusRequester() }
+    val first = Modifier.focusRequester(lead)
+    KeepRemote(when { shown != null -> 1; asked != null -> 2; members.isNotEmpty() -> 3; servers.isNotEmpty() -> 4; /* The button takes the remote again once it can be pressed. */ work != null -> 5; else -> 0 }, lead)
     Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterHorizontally) {
         when {
-            shown != null -> {
+            // On their own phone, people open Plex's page right there: a code to scan would only puzzle them.
+            shown != null && !isTv && link == null -> {
                 Text(stringResource(R.string.tracking_type_code, "plex.tv/link"), color = Palette.secondary, textAlign = TextAlign.Center)
                 Text(shown.code.uppercase(), style = Type.heading)
                 Text(stringResource(R.string.tracking_waiting, "Plex"), color = Palette.secondary)
-                if (!isTv) ActionButton(stringResource(R.string.tracking_open, "Plex"), { runCatching { browser.openUri(PlexSignIn.page(shown.code)) } }, Modifier.fillMaxWidth(), main = true)
+                ActionButton(stringResource(R.string.tracking_open, "Plex"), { runCatching { browser.openUri(PlexSignIn.page(shown.code)) } }, Modifier.fillMaxWidth(), main = true)
                 ActionButton(stringResource(R.string.cancel), { work?.cancel(); pin = null }, Modifier.fillMaxWidth())
             }
+            shown != null -> ApprovalCode("Plex", PlexSignIn.page(shown.code), "plex.tv/link", shown.code.uppercase(), { work?.cancel(); pin = null }, first)
             asked != null -> {
                 Text(stringResource(R.string.plex_pin, asked.title), color = Palette.secondary, textAlign = TextAlign.Center)
-                Field(digits, { digits = it.filter(Char::isDigit).take(4) }, stringResource(R.string.plex_pin_hint), KeyboardType.NumberPassword, last = true, onDone = { enter(asked) })
+                Field(digits, { digits = it.filter(Char::isDigit).take(4) }, stringResource(R.string.plex_pin_hint), KeyboardType.NumberPassword, modifier = first, last = true, onDone = { enter(asked) })
                 ActionButton(stringResource(R.string.sign_in), { enter(asked) }, Modifier.fillMaxWidth(), main = true, enabled = digits.length == 4 && work == null)
                 ActionButton(stringResource(R.string.cancel), { locked = null; digits = ""; error = null }, Modifier.fillMaxWidth())
             }
             members.isNotEmpty() -> {
                 Text(stringResource(R.string.plex_who), style = Type.section)
-                members.forEach { member -> ActionButton(member.title, { if (member.hasPin) { digits = ""; error = null; locked = member } else enter(member) }, Modifier.fillMaxWidth(), enabled = work == null) }
+                members.forEach { member -> ActionButton(member.title, { if (member.hasPin) { digits = ""; error = null; locked = member } else enter(member) }, (if (member === members[0]) first else Modifier).fillMaxWidth(), enabled = work == null) }
             }
             servers.isNotEmpty() -> {
                 Text(stringResource(R.string.choose_server), style = Type.section)
-                servers.forEach { server -> ActionButton(server.name, { attempt { open(server) } }, Modifier.fillMaxWidth(), enabled = work == null) }
+                servers.forEach { server -> ActionButton(server.name, { attempt { open(server) } }, (if (server === servers[0]) first else Modifier).fillMaxWidth(), enabled = work == null) }
             }
             else -> {
                 Text(stringResource(R.string.plex_about), color = Palette.secondary, textAlign = TextAlign.Center)
-                ActionButton(stringResource(if (work != null) R.string.signing_in else R.string.plex_start), ::start, Modifier.fillMaxWidth(), main = true, enabled = work == null)
+                ActionButton(stringResource(if (work != null) R.string.signing_in else R.string.plex_start), ::start, first.fillMaxWidth(), main = true, enabled = work == null)
             }
         }
         error?.let { Text(explain(it), color = Palette.progress, textAlign = TextAlign.Center) }

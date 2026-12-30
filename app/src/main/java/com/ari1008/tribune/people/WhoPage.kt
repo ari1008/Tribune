@@ -31,6 +31,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,6 +52,9 @@ import com.ari1008.tribune.ui.Palette
 import com.ari1008.tribune.ui.Pressable
 import com.ari1008.tribune.ui.SignInForms
 import com.ari1008.tribune.ui.Type
+import com.ari1008.tribune.ui.explain
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
 
 /** "Who's watching?": takes the whole screen, and nothing of the app shows behind it. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -61,6 +65,18 @@ fun WhoPage(app: TribuneApp) {
     val question by store.question.collectAsStateWithLifecycle()
     var chosen by remember { mutableStateOf<Viewer?>(null) }
     var isProving by remember { mutableStateOf(false) }
+    var attempt by remember { mutableStateOf<LockCode.Attempt?>(null) }
+    /** Whose Plex account is being asked about. */
+    var opening by remember { mutableStateOf<Viewer?>(null) }
+    var refusal by remember { mutableStateOf<Throwable?>(null) }
+    val scope = rememberCoroutineScope()
+    fun enter(one: Viewer, code: String? = null) {
+        if (opening != null) return
+        opening = one; refusal = null
+        scope.launch {
+            try { attempt = store.enter(one.id, code) { app.letIn(one.id) } } catch (e: CancellationException) { throw e } catch (e: Exception) { refusal = e; chosen = null } finally { opening = null }
+        }
+    }
     val canLeave = question == PeopleStore.Question.OFFERED
     BackHandler(canLeave || chosen != null) { if (isProving) isProving = false else if (chosen != null) chosen = null else store.cancel() }
     Box(Modifier.fillMaxSize().safeDrawingPadding().imePadding(), Alignment.Center) {
@@ -73,13 +89,16 @@ fun WhoPage(app: TribuneApp) {
                     LaunchedEffect(Unit) { runCatching { here.requestFocus() } }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(20.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(18.dp)) {
                         for (one in people.viewers) Face(one, people.codeHolder(one.id) != null, if (one.id == people.activeId) Modifier.focusRequester(here) else Modifier) {
-                            if (people.codeHolder(one.id) == null) store.enter(one.id) else chosen = one
+                            if (opening != null) return@Face
+                            if (people.codeHolder(one.id) == null) enter(one) else { attempt = null; refusal = null; chosen = one }
                         }
                     }
+                    opening?.let { Text(stringResource(R.string.people_opening, it.name), color = Palette.secondary) }
+                    refusal?.let { Text(explain(it), Modifier.widthIn(max = 460.dp), Palette.progress, textAlign = TextAlign.Center) }
                     if (canLeave) ActionButton(stringResource(R.string.cancel), store::cancel)
                 }
                 isProving -> Prove(app) { isProving = false }
-                else -> key(viewer.id) { TypeCode(app, people, viewer, onForgot = { isProving = true }) { chosen = null } }
+                else -> key(viewer.id) { TypeCode(app, people, viewer, if (opening != null) stringResource(R.string.people_opening, viewer.name) else explain(attempt), onCode = { enter(viewer, it) }, onForgot = { isProving = true }) { chosen = null } }
             }
         }
     }
@@ -100,14 +119,13 @@ private fun Face(viewer: Viewer, isLocked: Boolean, modifier: Modifier, onClick:
 }
 
 @Composable
-private fun TypeCode(app: TribuneApp, people: People, viewer: Viewer, onForgot: () -> Unit, onBack: () -> Unit) {
+private fun TypeCode(app: TribuneApp, people: People, viewer: Viewer, note: String?, onCode: (String) -> Unit, onForgot: () -> Unit, onBack: () -> Unit) {
     val holder = people.viewers.firstOrNull { it.id == people.codeHolder(viewer.id) }
     // The first person's code was taken away meanwhile.
     if (holder == null) return LaunchedEffect(Unit) { onBack() }
-    var attempt by remember { mutableStateOf<LockCode.Attempt?>(null) }
     ViewerBadge(viewer, 64.dp)
     Text(if (holder.id == viewer.id) stringResource(R.string.people_code_of, viewer.name) else stringResource(R.string.people_code_first, holder.name, viewer.name), Modifier.widthIn(max = 420.dp), style = Type.section, textAlign = TextAlign.Center)
-    CodePad(explain(attempt)) { attempt = app.people.enter(viewer.id, it) }
+    CodePad(note, onCode)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton(stringResource(R.string.back), onBack)
         if (holder.isFirst && app.homeAccounts.isNotEmpty()) ActionButton(stringResource(R.string.people_code_forgot), onForgot)

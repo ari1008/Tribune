@@ -114,10 +114,14 @@ fun PersonPage(app: TribuneApp, id: String, access: Access, navigator: Navigator
         val own = remember(revision) { app.ownAccounts(id) }
         for (home in app.homeAccounts.distinctBy { it.serverId }) {
             val theirs = own.firstOrNull { it.serverId == home.serverId }
-            Text("${home.serverName} · ${theirs?.userName ?: stringResource(R.string.people_same_user, home.userName)}", style = Type.label)
-            key(theirs != null) { FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(stringResource(if (theirs == null) R.string.people_own_user else R.string.people_other_user), { navigator.open(Page.OwnUser(id, home.serverId)) }, Modifier.remembersFocus("user:${home.serverId}"), Icons.person)
-                if (theirs != null) ActionButton(stringResource(R.string.people_shared_user), { app.takeAccount(id, home.serverId); revision++ })
+            val isPlex = home.kind == ServerKind.PLEX
+            val isMissing = theirs == null && home.serverId in viewer.plexUsers
+            Text("${home.serverName} · ${theirs?.userName ?: if (isMissing) stringResource(R.string.people_plex_missing) else stringResource(R.string.people_same_user, home.userName)}", style = Type.label)
+            if (isPlex) Text(stringResource(if (viewer.isChild) R.string.people_plex_child else R.string.people_plex_about), color = Palette.secondary, style = Type.small)
+            key(theirs != null, isMissing) { FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // A child has no account to approve a code with.
+                if (!isPlex || !viewer.isChild) ActionButton(stringResource(when { isMissing -> R.string.people_plex_again; isPlex -> if (theirs == null) R.string.people_plex_link else R.string.people_plex_other; theirs == null -> R.string.people_own_user; else -> R.string.people_other_user }), { navigator.open(Page.OwnUser(id, home.serverId)) }, Modifier.remembersFocus("user:${home.serverId}"), Icons.person)
+                if (theirs != null || isMissing) ActionButton(stringResource(R.string.people_shared_user), { app.takeAccount(id, home.serverId); revision++ })
             } }
         }
 
@@ -152,7 +156,7 @@ fun OwnUserPage(app: TribuneApp, who: String, server: String, navigator: Navigat
     FormPage(home.serverName, navigator) {
         Text(stringResource(R.string.people_own_about, viewer.name, home.serverName), color = Palette.secondary)
         if (isElsewhere) Text(stringResource(R.string.people_own_elsewhere, home.serverName), color = Palette.progress)
-        if (home.kind == ServerKind.PLEX) return@FormPage PlexForm(app, ::take)
+        if (home.kind == ServerKind.PLEX) return@FormPage PlexForm(app, {}) { app.linkPlex(who, server, it); navigator.back() }
         error?.let { Text(explain(it), color = Palette.progress) }
         Field(name, { name = it }, stringResource(R.string.field_username), KeyboardType.Text, modifier = Modifier.remembersFocus("user", first = true))
         // A child's user often has none.

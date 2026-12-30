@@ -102,7 +102,9 @@ object PlexYes : KSerializer<Boolean> {
 // plex.tv
 
 @Serializable data class PlexPin(val id: Long, val code: String, val authToken: String? = null)
-@Serializable data class PlexMe(val uuid: String? = null, val title: String? = null, val username: String? = null, val friendlyName: String? = null, val authToken: String? = null)
+@Serializable data class PlexMe(val uuid: String? = null, val title: String? = null, val username: String? = null, val friendlyName: String? = null, val authToken: String? = null) {
+    val name get() = listOfNotNull(friendlyName, title, username).firstOrNull { it.isNotEmpty() }.orEmpty()
+}
 /** Someone of a Plex Home. */
 @Serializable data class PlexMember(
     val uuid: String, val title: String = "",

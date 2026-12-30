@@ -3,6 +3,9 @@
 
 package com.ari1008.tribune.transfer
 
+import com.ari1008.tribune.data.Account
+import com.ari1008.tribune.data.EmbyJson
+import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.services.ServiceJson
 import com.ari1008.tribune.tracking.Opinion
@@ -54,6 +57,11 @@ class TransferTest {
         for ((file, key) in listOf("sport" to "follows_viewer_a1b2c3d4", "live" to "choices", "live" to "favorites", "people" to "people", "adult" to "cleared", "films" to "on", "libraries" to "groups")) assertTrue("$file $key", Belongings.mayLeave(file, key))
         for ((file, key) in listOf("sport" to "log", "live" to "listRead", "live" to "folders", "films" to "source", "device" to "id", "vault" to "emby")) assertFalse("$file $key", Belongings.mayLeave(file, key))
         assertTrue(Belongings.isSignIn("emby"))
+        val plex = Account("http://a", "a", "a", "u", "u", "t", ServerKind.PLEX); val emby = plex.copy(serverId = "b", kind = ServerKind.EMBY)
+        val both = EmbyJson.encodeToString(listOf(plex, emby))
+        assertEquals("another person's Plex account is linked over there", listOf(emby), EmbyJson.decodeFromString<List<Account>>(Belongings.withoutPlex("servers_viewer_a1b2c3d4", both)!!))
+        assertNull(Belongings.withoutPlex("servers_viewer_a1b2c3d4", EmbyJson.encodeToString(listOf(plex))))
+        assertEquals(both, Belongings.withoutPlex("servers", both))
         assertFalse(Belongings.isSignIn("tracking.TRAKT_viewer_a1b2c3d4"))
     }
     @Test fun `stars come along and the accounts stay`() {

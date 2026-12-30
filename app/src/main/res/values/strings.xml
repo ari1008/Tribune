@@ -644,7 +644,7 @@
     <string name="transfer_send">Send to another device</string>
     <string name="transfer_send_about">On the other device, open Tribune and choose "Copy from another device".</string>
     <string name="transfer_accounts">With my sign-ins</string>
-    <string name="transfer_accounts_about">Your server, your subscription and your services, so nothing has to be typed there. Trakt and Simkl have to be connected again.</string>
+    <string name="transfer_accounts_about">Your server, your subscription and your services, so nothing has to be typed there. Trakt, Simkl and the Plex accounts of the other people have to be linked there.</string>
     <string name="transfer_devices">Devices waiting</string>
     <string name="transfer_looking">Looking on your network…</string>
     <string name="transfer_type">Type the address instead</string>
@@ -1222,4 +1222,14 @@
     <string name="seerr_plex_about">Each person signs in with their own Plex account. Seerr gets an access of its own to it, as on its web page, and no password.</string>
     <string name="seerr_not_for_plex">This Seerr server isn’t connected to Plex. Sign in another way.</string>
     <string name="seerr_plex_not_invited">This Plex account isn’t allowed on this Seerr server. Its owner has to share the Plex server with it first, and let new Plex users sign in.</string>
+    <string name="error_plex_home_account">%1$s is the account this app already uses. Approve the code with this person’s own Plex account: sign out of plex.tv in the browser first if needed.</string>
+    <string name="error_plex_no_access">%1$s has no access to %2$s. Share its libraries with this account in Plex, then try again.</string>
+    <string name="error_plex_not_linked">The Plex account of %1$s is not linked on this device. Whoever set up the app links it on the page of %1$s, in Account.</string>
+    <string name="people_opening">Opening for %1$s…</string>
+    <string name="people_plex_link">Link their Plex account</string>
+    <string name="people_plex_other">Link another Plex account</string>
+    <string name="people_plex_again">Link their account here</string>
+    <string name="people_plex_missing">account to link on this device</string>
+    <string name="people_plex_about">Their own resumes, watched marks and Plex list. They approve a code, a single time on each device.</string>
+    <string name="people_plex_child">A child has no Plex account of their own here: they watch with yours, limited to their age.</string>
 </resources>
