@@ -24780,6 +24780,16 @@
         }
       }
     },
+    "Not What You're Looking For?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce n’est pas ce que vous cherchez ?"
+          }
+        }
+      }
+    },
     "Nothing Here" : {
       "localizations" : {
         "de" : {
@@ -45361,6 +45371,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Où regarder"
+          }
+        }
+      }
+    },
+    "Which One?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lequel ?"
           }
         }
       }

@@ -51,7 +51,7 @@ final class TitleRequestTests: XCTestCase {
     // MARK: What can be asked for
 
     func test_onlyWhatCanBeMissingIsLookedUp() {
-        XCTAssertEqual(subject(catalog(5))?.title.id, .init(type: .movie, tmdbID: 5))
+        XCTAssertEqual(subject(catalog(5))?.title?.id, .init(type: .movie, tmdbID: 5))
         XCTAssertNil(subject(catalog(5))?.seasonsHere)
         XCTAssertEqual(subject(show, seasons: [1, 2])?.seasonsHere, [1, 2])
         XCTAssertNil(subject(show), "its seasons are not known: all of them would look missing")
@@ -207,6 +207,92 @@ final class TitleRequestTests: XCTestCase {
         manager.selectedUser = PlexHomeUser(id: 2, uuid: "u", title: "Kid", restricted: true)
         XCTAssertFalse(request.isOffered)
         XCTAssertTrue(RequestLinks.shared.places.isEmpty)
+    }
+
+    // MARK: An IPTV title
+
+    private func streamed(_ title: String, _ kind: MediaKind = .movie, tmdb: String? = nil, year: Int? = nil) -> MediaItem {
+        let map = XtreamMapper(providerID: "iptv:home")
+        return map.item(XtreamTitle(id: "1", name: title, sortName: XtreamService.withoutTag(title), year: year, poster: nil, backdrop: nil,
+                                    rating: nil, added: 0, categories: [], container: "mkv", tmdb: tmdb, isAdult: false),
+                        kind == .movie ? .films : .series)
+    }
+
+    private func respondColonies() {
+        server.respond("GET /search", #"""
+        {"page":1,"totalPages":1,"results":[
+            {"id":62858,"mediaType":"tv","name":"Colony","firstAirDate":"2016-01-14"},
+            {"id":146198,"mediaType":"movie","title":"The Colony","releaseDate":"2013-04-26"},
+            {"id":1,"mediaType":"movie","title":"Colony","releaseDate":"2015-09-01"},
+            {"id":2,"mediaType":"movie","title":"Colony","releaseDate":"2026-05-01"}]}
+        """#)
+        server.respond("GET /movie/2", #"{"id":2,"title":"Colony","releaseDate":"2026-05-01"}"#)
+    }
+
+    func test_aFilmOnlyASubscriptionHas_isAskedFor() async throws {
+        server.respond("GET /movie/5", #"{"id":5,"title":"Heat"}"#)
+        let request = try await request()
+        await request.load(subject(streamed("FR - Heat", tmdb: "5")), on: [media])
+        XCTAssertTrue(request.canRequest)
+        XCTAssertTrue(request.copies.isEmpty)
+        XCTAssertFalse(server.requests.contains { $0.url?.path().hasSuffix("/search") == true })
+    }
+
+    func test_aSubscriptionsFilmThatAServerHas_orThatWasAskedFor_isNot() async throws {
+        server.respond("GET /movie/5", #"{"id":5,"title":"Heat"}"#)
+        let request = try await request()
+        // Found by the title's real name, which the panel's is not.
+        let plex = StubMediaProvider(id: "plex:a", kind: .plex)
+        plex.searchItems = [MediaFixtures.item("1", on: "plex:a", tmdb: "5", title: "Heat")]
+        await request.load(subject(streamed("FR - Heat 4K", tmdb: "5")), on: [plex])
+        XCTAssertEqual(request.copies.map(\.ref.itemID), ["1"])
+        XCTAssertFalse(request.isRequestShown)
+
+        server.respond("GET /movie/6", #"{"id":6,"title":"Ran","mediaInfo":{"status":2}}"#)
+        await request.load(subject(streamed("Ran", tmdb: "6")), on: [media])
+        XCTAssertFalse(request.isRequestShown)
+        XCTAssertEqual(request.status, .waitingForApproval)
+    }
+
+    func test_aSubscriptionsSeasonsAreNotHere() async throws {
+        respondShow()
+        let request = try await request()
+        await request.load(subject(streamed("Lost", .show, tmdb: "7"), seasons: [1, 2, 3]), on: [media])
+        XCTAssertTrue(request.canRequest)
+        XCTAssertEqual(request.seasons.map(\.seasonNumber), [1, 2, 3, 4])
+    }
+
+    func test_withNoTMDBID_theOneTitleOfThatNameAndYearIsMeant() async throws {
+        respondColonies()
+        let request = try await request()
+        await request.load(subject(streamed("FR - Colony", year: 2026)), on: [media])
+        XCTAssertEqual(request.title?.id, .init(type: .movie, tmdbID: 2))
+        XCTAssertTrue(request.canRequest)
+        XCTAssertTrue(request.choices.isEmpty)
+    }
+
+    func test_whenSeveralTitlesShareTheName_thePersonPicks() async throws {
+        respondColonies()
+        let request = try await request()
+        await request.load(subject(streamed("FR - Colony")), on: [media])
+        XCTAssertEqual(request.choices.map(\.nameAndYear), ["Colony (2015)", "Colony (2026)", "The Colony (2013)"])
+        XCTAssertTrue(request.isRequestShown)
+        XCTAssertFalse(request.canRequest, "nothing is asked for before the pick")
+        XCTAssertTrue(media.ownedRequests.isEmpty)
+
+        await request.choose(request.choices[1])
+        XCTAssertTrue(request.choices.isEmpty)
+        XCTAssertTrue(request.canRequest)
+        try await request.request()
+        let sent = try XCTUnwrap(server.requests.last { $0.httpMethod == "POST" }?.httpBody)
+        XCTAssertEqual((try JSONSerialization.jsonObject(with: sent) as? [String: Any])?["mediaId"] as? Int, 2)
+    }
+
+    func test_whatAPanelSaysOfTheFile_isNotPartOfTheName() {
+        XCTAssertEqual(TitleFinder.withoutQuality("Colony [MULTI] 4K"), "Colony")
+        XCTAssertEqual(TitleFinder.withoutQuality("Colony - VOSTFR"), "Colony")
+        XCTAssertEqual(TitleFinder.withoutQuality("Mission: Impossible"), "Mission: Impossible")
+        XCTAssertEqual(TitleFinder.withoutQuality("4K"), "4K")
     }
 
     // MARK: A show that is here

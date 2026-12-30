@@ -56810,6 +56810,16 @@
         }
       }
     },
+    "Which One?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lequel ?"
+          }
+        }
+      }
+    },
     "While paused, dims the picture and shows the title's details, then its artwork." : {
       "localizations" : {
         "de" : {

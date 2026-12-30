@@ -4,7 +4,8 @@
 import UIKit
 
 /// Asking for a title from its own page: reads where it stands, and gives the action row the one button that fits. A catalog
-/// title gets a pill (Request, where the request stands, or the server that has it), a show that lacks seasons an icon over its word.
+/// title and an IPTV one get a pill (Request, where the request stands, or the server that has it), a show that lacks seasons an
+/// icon over its word.
 @MainActor
 final class DetailRequestButton {
     private let request = TitleRequest()
@@ -15,6 +16,13 @@ final class DetailRequestButton {
     private let show: (FocusableActionButton?) -> Void
     private var work: Task<Void, Never>?
     private var button: (view: FocusableActionButton, label: UILabel?, icon: UIImageView?)?
+
+    /// On no server as far as its page knows: asked for as a whole, with a pill beside the page's main button.
+    static func asksForWhole(_ item: MediaItem) -> Bool {
+        item.isMetadataOnly || MediaProviderKind(providerID: item.ref.providerID) == .iptv
+    }
+
+    private var isWhole: Bool { Self.asksForWhole(item) }
 
     init(_ detail: MediaItemDetail, host: @escaping () -> UIViewController?, show: @escaping (FocusableActionButton?) -> Void) {
         item = detail.item
@@ -27,10 +35,10 @@ final class DetailRequestButton {
     deinit { work?.cancel() }
 
     private func load() {
-        guard request.isOffered, item.isMetadataOnly || item.kind == .show else { return }
-        work = Task { [weak self, item, externalIDs, request] in
+        guard request.isOffered, isWhole || item.kind == .show else { return }
+        work = Task { [weak self, item, externalIDs, isWhole, request] in
             var seasons: [MediaItem] = []
-            if !item.isMetadataOnly {
+            if !isWhole {
                 let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID)
                 seasons = ((try? await provider?.children(of: item.ref)) ?? []).filter { $0.kind == .season }
             }
@@ -54,10 +62,10 @@ final class DetailRequestButton {
             return
         }
         let view: FocusableActionButton
-        if item.isMetadataOnly {
+        if isWhole {
             let pill = FocusableActionButton.pill(title: face.title, systemImage: face.symbol)
             view = pill.button
-            // My List is the page's white button already.
+            // My List, or Play, is the page's white button already.
             view.isProminent = false
             button = (view, pill.title, pill.icon)
         } else {
@@ -80,11 +88,11 @@ final class DetailRequestButton {
         }
         // A show that is here says it with its symbol, and its menu with words.
         if let label = request.status.label, let symbol = request.status.symbol {
-            return (label, item.isMetadataOnly ? symbol : "clock")
+            return (label, isWhole ? symbol : "clock")
         }
         if let unanswered = request.unanswered { return (unanswered, "exclamationmark.triangle") }
-        if request.canRequest || !request.places.isEmpty {
-            return item.isMetadataOnly ? (String(localized: "Request"), "tray.and.arrow.down")
+        if request.isRequestShown || !request.places.isEmpty {
+            return isWhole ? (String(localized: "Request"), "tray.and.arrow.down")
                 : (String(localized: "Request More Seasons"), "rectangle.stack.badge.plus")
         }
         return nil
@@ -93,6 +101,7 @@ final class DetailRequestButton {
     // MARK: Press
 
     private func press() {
+        guard request.choices.isEmpty else { return askWhich() }
         guard let host = host(), let title = request.title, let look = request.look, !request.isRequesting, !request.isLooking else { return }
         if let copy = request.copies.first {
             return host.present(PreviewCarouselViewController(items: [copy], selectedIndex: 0, sourceFrame: .zero, sourceTarget: nil,
@@ -109,6 +118,27 @@ final class DetailRequestButton {
                                            sourceFrame: button.map { $0.view.convert($0.view.bounds, to: nil) },
                                            watch: nil,
                                            request: { [weak self] in self?.send(seasons: $0) }, cancel: nil), animated: false)
+    }
+
+    /// The name could stand for several titles. The picked one opens the usual menu, or the button says where it stands.
+    private func askWhich() {
+        guard let host = host(), !request.isLooking else { return }
+        let rows = request.choices.map { title in
+            TileMenuAction(verbatim: title.nameAndYear, systemImage: title.id.type == .movie ? "film" : "tv") { [weak self] in
+                self?.choose(title)
+            }
+        }
+        host.present(TileMenuPopupViewController(sections: [rows], sourceFrame: button.map { $0.view.convert($0.view.bounds, to: nil) },
+                                                 header: TileMenuHeader(title: String(localized: "Which One?"))), animated: false)
+    }
+
+    private func choose(_ title: SeerrTitle) {
+        work = Task { [weak self, request] in
+            await request.choose(title)
+            guard !Task.isCancelled, let self else { return }
+            render()
+            if request.canRequest, host()?.presentedViewController == nil { press() }
+        }
     }
 
     private func lookAgain() {

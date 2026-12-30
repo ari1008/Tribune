@@ -79,6 +79,17 @@ struct IOSPlexSearchView: View {
                         }
                     }
                 }
+                // A result can be another title of that name, or one that only a subscription streams.
+                if RequestLinks.isRequestingOffered {
+                    Section("Not What You're Looking For?") {
+                        if SeerrSession.shared.isOffered {
+                            NavigationLink(value: IOSRequestSearch(query: trimmedQuery)) {
+                                Label("Request a Movie or TV Show", systemImage: "tray.and.arrow.down")
+                            }
+                        }
+                        ForEach(RequestLinks.shared.places) { IOSRequestPlaceButton(place: $0, message: trimmedQuery) }
+                    }
+                }
             }
             .listStyle(.plain)
         }

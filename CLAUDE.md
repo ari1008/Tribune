@@ -467,6 +467,10 @@ sidebar.
   Title pages and the Requests pages both go by `SeerrTitle.Look`: what a server has is not asked for, and one that is off
   may have it, so the page names it (`unanswered`) and offers nothing until it answers. Requests are for whoever
   `RequestLinks.isForWhoIsHere` says: no child, no managed Plex profile.
+- **An IPTV subscription is no server for requests**: its films and series can be asked for like a catalog title, with Request
+  beside Play, unless a media server has them. Never pass an `.iptv` provider to `SeerrTitle.look`, nor hide a way to request because a
+  search found something. A panel often gives no TMDB id: `TitleFinder` takes the one title of that name and year, else the
+  person picks (`TitleRequest.choices`). Never guess: "Colony" is several films and a series.
 - **Requests that have arrived** (`ReadyRequests`): no server sends this to the app, so it looks, for whoever is here and at
   their own requests only. The first look at an account tells nothing; an arrival is marked told by whoever showed it. iOS
   looks when the app opens and in its background refresh, first of all (`IOSAlertCenter`), at a moment iOS picks; tvOS while

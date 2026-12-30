@@ -132,7 +132,16 @@ struct IOSPlexDetailView: View {
         IOSDetailMainActions(item: shown, playTarget: playTarget, season: currentSeason, isLoading: detail == nil && error == nil,
                              nothingToPlay: isSeries && playTarget == nil && listing?.episodes.isEmpty == true && episodesSeasonKey == seasonKey,
                              request: request)
-        if request.canRequest, !shown.isMetadataOnly {
+        // An IPTV title one of the servers has too: that copy is the one to keep.
+        if !shown.isMetadataOnly, let copy = request.copies.first {
+            NavigationLink(value: copy) {
+                Label("Watch on \(browse.provider(for: copy.ref.providerID)?.displayName ?? "")", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.appRaised)
+            .frame(maxWidth: 620)
+        }
+        if request.isRequestShown, !shown.isMetadataOnly {
             IOSTitleRequestButton(request: request).buttonStyle(.appRaised).frame(maxWidth: 620)
         }
         IOSTitleRequestStatus(request: request)

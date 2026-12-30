@@ -849,7 +849,7 @@ final class MediaDetailChromeView: UIView {
             guard let self, let button else { return }
             // Beside the pill, or after a show's own buttons. Nothing already there moves out from under the focus.
             let stack = actionButtonsStack
-            stack.insertArrangedSubview(button, at: detail.item.isMetadataOnly ? min(1, stack.arrangedSubviews.count) : stack.arrangedSubviews.count)
+            stack.insertArrangedSubview(button, at: DetailRequestButton.asksForWhole(detail.item) ? min(1, stack.arrangedSubviews.count) : stack.arrangedSubviews.count)
         })
     }
 

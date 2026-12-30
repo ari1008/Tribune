@@ -45,6 +45,9 @@ extension SeerrClient.Shelf {
 }
 
 extension SeerrTitle {
+    /// "Colony (2016)", to tell titles of one name apart.
+    var nameAndYear: String { year.map { "\(title) (\($0))" } ?? title }
+
     /// "2021 · 2h 35m · Drama, Crime".
     var facts: String {
         let length = runtime.flatMap { $0 > 0 ? Duration.seconds($0 * 60).formatted(.units(allowed: [.hours, .minutes], width: .narrow)) : nil }

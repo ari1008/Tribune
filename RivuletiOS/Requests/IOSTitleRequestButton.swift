@@ -3,22 +3,32 @@
 
 import SwiftUI
 
-/// Request on a title's own page: the film or show that no server has, or the seasons a show lacks.
+/// Request on a title's own page: the film or show that no server has, or the seasons a show lacks. When a subscription's
+/// name could stand for several titles, it asks which one first.
 struct IOSTitleRequestButton: View {
     let request: TitleRequest
     @State private var choosingSeasons = false
     @State private var failure: String?
 
     var body: some View {
-        Button {
-            if request.title?.id.type == .tv { choosingSeasons = true } else { send() }
-        } label: {
-            Label(isMore ? "Request More Seasons" : "Request", systemImage: isMore ? "plus" : "tray.and.arrow.down")
-                .opacity(request.isRequesting ? 0 : 1)
-                .overlay { if request.isRequesting { ProgressView() } }
-                .frame(maxWidth: .infinity)
+        Group {
+            if request.choices.isEmpty {
+                Button(action: ask) { label }
+            } else {
+                Menu {
+                    Section("Which One?") {
+                        ForEach(request.choices) { title in
+                            Button(title.nameAndYear) { choose(title) }
+                        }
+                    }
+                } label: {
+                    label
+                }
+                // Otherwise the list turns upside down when it opens upwards.
+                .menuOrder(.fixed)
+            }
         }
-        .disabled(request.isRequesting)
+        .disabled(isBusy)
         .sheet(isPresented: $choosingSeasons) {
             IOSSeasonRequestSheet(title: request.title?.title ?? "", seasons: request.seasons) { send(seasons: $0) }
         }
@@ -26,6 +36,27 @@ struct IOSTitleRequestButton: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(failure ?? "")
+        }
+    }
+
+    private var isBusy: Bool { request.isRequesting || request.isLooking }
+
+    private var label: some View {
+        Label(isMore ? "Request More Seasons" : "Request", systemImage: isMore ? "plus" : "tray.and.arrow.down")
+            .opacity(isBusy ? 0 : 1)
+            .overlay { if isBusy { ProgressView() } }
+            .frame(maxWidth: .infinity)
+    }
+
+    private func ask() {
+        if request.title?.id.type == .tv { choosingSeasons = true } else { send() }
+    }
+
+    /// Asks for the picked title at once, unless a server has it or it was asked for already: the page then says so.
+    private func choose(_ title: SeerrTitle) {
+        Task {
+            await request.choose(title)
+            if request.canRequest { ask() }
         }
     }
 
