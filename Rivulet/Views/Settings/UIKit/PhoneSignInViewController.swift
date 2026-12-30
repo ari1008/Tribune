@@ -14,6 +14,12 @@ class PhoneSignInViewController: UIViewController {
         let detail: String
         /// Typed on the page the link opens, when it doesn't have it already.
         var code: String?
+
+        /// An approval on plex.tv.
+        static func plex(_ code: PlexApproval.Code) -> Step {
+            Step(link: code.page.absoluteString, message: String(localized: "Scan with the phone of the person whose account it is, then approve."),
+                 detail: "plex.tv/link", code: code.text)
+        }
     }
 
     private let service: String

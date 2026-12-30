@@ -58,7 +58,7 @@ actor CacheManager {
     /// Drops every file written with another Home profile's token, so one
     /// profile's rows are never painted for the next.
     private func purgeIfOwnerChanged() {
-        let owner = defaults.integer(forKey: PlexProfileSession.contentUserIDKey)
+        let owner = PlexProfileSession.contentUserID(in: defaults)
         guard owner != defaults.integer(forKey: cacheOwnerKey) else { return }
         clearAllCache()
         defaults.set(owner, forKey: cacheOwnerKey)

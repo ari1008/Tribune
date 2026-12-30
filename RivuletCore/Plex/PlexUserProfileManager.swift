@@ -36,7 +36,8 @@ class PlexUserProfileManager: ObservableObject {
     @Published var selectedUser: PlexHomeUser? {
         // Kept across launches: the home-user list loads seconds after launch, or not at all offline.
         didSet {
-            guard let selectedUser else { return }
+            // A person's own account leaves the Home profile's marks alone.
+            guard let selectedUser, PlexPeople.activeID(in: userDefaults) == nil else { return }
             userDefaults.set(selectedUser.restricted, forKey: restrictedKey)
             userDefaults.set(selectedUser.hasContentLimits, forKey: contentLimitedKey)
         }
@@ -126,9 +127,10 @@ class PlexUserProfileManager: ObservableObject {
         selectedUser?.id
     }
 
-    /// Whether the Plex Home has multiple profiles to choose from
+    /// Whether the Plex Home has multiple profiles to choose from. They are the app's own sign-in's: someone here with
+    /// an account of their own has none to choose.
     var hasMultipleProfiles: Bool {
-        homeUsers.count > 1
+        homeUsers.count > 1 && PlexPeople.activeID(in: userDefaults) == nil
     }
 
     /// Whether the current user is the admin/owner
@@ -152,6 +154,7 @@ class PlexUserProfileManager: ObservableObject {
         }
 
         // Load saved user info (will be validated when fetchHomeUsers is called)
+        selectedUser = PlexPeople.shared.active?.asProfile
     }
 
     // MARK: - Public Methods
@@ -189,8 +192,9 @@ class PlexUserProfileManager: ObservableObject {
             // Without the list there is no profile switching. Content keeps the
             // token it already has: a profile's own, or none.
             homeUsers = []
-            selectedUser = nil
+            if PlexPeople.activeID(in: userDefaults) == nil { selectedUser = nil }
         }
+        if PlexPeople.activeID(in: userDefaults) != nil { return await restorePerson() }
         // Nothing learned about a saved profile this build never resolved: it runs
         // as it did before the update instead of stranding an owner who is offline.
         if homeUsers.isEmpty, PlexAuthManager.shared.useAccountTokenWhileUnresolved() {
@@ -205,7 +209,9 @@ class PlexUserProfileManager: ObservableObject {
 
     /// Enters the saved profile again, after a server change dropped its token.
     func reapplySelectedProfile() async {
-        if hasLoadedProfiles {
+        if PlexPeople.activeID(in: userDefaults) != nil {
+            await restorePerson()
+        } else if hasLoadedProfiles {
             await restoreOrSelectDefaultUser()
         } else {
             await fetchHomeUsers()
@@ -253,6 +259,9 @@ class PlexUserProfileManager: ObservableObject {
                 return .rejected
             }
 
+            // Someone came in with their own account meanwhile: it stays theirs.
+            guard PlexPeople.activeID(in: userDefaults) == nil else { return .unavailable }
+
             // Now get the server-specific access token using the user's plex.tv token
             guard let serverAccessToken = await networkManager.getServerAccessToken(
                 authToken: userPlexToken,
@@ -263,6 +272,7 @@ class PlexUserProfileManager: ObservableObject {
                 return .unavailable
             }
 
+            guard PlexPeople.activeID(in: userDefaults) == nil else { return .unavailable }
             let wasWithheld = PlexAuthManager.shared.isContentWithheld
             let contentOwnerChanged = PlexAuthManager.shared.enterProfile(
                 user, serverToken: serverAccessToken, plexToken: userPlexToken, usedPin: pin != nil)
@@ -305,6 +315,46 @@ class PlexUserProfileManager: ObservableObject {
         Task { await PlexWatchlistService.shared.fetchWatchlist(force: true) }
         await Self.onProfileChanged?()
         LiveTVDataStore.shared.plexContentTokenChanged()
+    }
+
+    // MARK: - People With Their Own Account
+
+    /// Content now loads with a person's own account (`PlexPeople`). The Home profile stays saved under it.
+    func personEntered(_ account: PlexPeople.Account) {
+        selectedUser = account.asProfile
+        needsProfileSelection = false
+    }
+
+    /// Back on the app's own sign-in, and the Home profile it was on. One that needs its PIN is asked for by `personChanged`.
+    func personLeft() {
+        let saved = userDefaults.object(forKey: selectedUserIdKey) as? Int
+        selectedUser = PlexAuthManager.shared.isContentWithheld ? nil : homeUsers.first { $0.id == saved }
+        needsProfileSelection = false
+    }
+
+    /// Loads the pages again for whoever came in.
+    func personChanged() async {
+        await contentOwnerDidChange()
+        if PlexPeople.activeID(in: userDefaults) == nil {
+            await reapplySelectedProfile()
+            guard PlexPeople.activeID(in: userDefaults) == nil else { return }
+        }
+        if let token = PlexAuthManager.shared.accountContentToken { Self.onProfileEntered?(token) }
+    }
+
+    /// The person here has no Home profile to choose: a lock asks for who is watching instead.
+    var asksForPerson: Bool { needsProfileSelection && PlexPeople.activeID(in: userDefaults) != nil }
+
+    /// Checks the person's token for this server, which is also asked for after a change of server. Without one, the
+    /// app asks who is watching.
+    private func restorePerson() async {
+        let before = PlexAuthManager.shared.selectedServerToken
+        guard await PlexPeople.shared.renewActive() else {
+            needsProfileSelection = true
+            return
+        }
+        guard PlexPeople.activeID(in: userDefaults) != nil, PlexAuthManager.shared.selectedServerToken != before else { return }
+        await contentOwnerDidChange()
     }
 
     /// Withholds content until a profile is entered. The saved profile stays
@@ -408,7 +458,7 @@ class PlexUserProfileManager: ObservableObject {
     /// Restore previously selected user or select the admin user
     private func restoreOrSelectDefaultUser() async {
         // No users is a failed fetch (every account has itself): nothing was learned.
-        guard !homeUsers.isEmpty else { return }
+        guard !homeUsers.isEmpty, PlexPeople.activeID(in: userDefaults) == nil else { return }
 
         if let savedId = userDefaults.object(forKey: selectedUserIdKey) as? Int {
             guard let savedUser = homeUsers.first(where: { $0.id == savedId }) else {
@@ -425,6 +475,8 @@ class PlexUserProfileManager: ObservableObject {
             } else {
                 entry = .rejected
             }
+            // Someone came in with their own account meanwhile: this profile waits under it.
+            guard PlexPeople.activeID(in: userDefaults) == nil else { return }
 
             switch Self.restoreAction(after: entry, isAccount: PlexAuthManager.shared.isAccount(savedUser),
                                       ownTokenInUse: PlexAuthManager.shared.isUsingToken(of: savedUser)) {
@@ -454,7 +506,7 @@ class PlexUserProfileManager: ObservableObject {
         // Default to the signed-in account's own profile
         if let accountUser = homeUsers.first(where: PlexAuthManager.shared.isAccount) {
             let success = await selectUser(accountUser, pin: nil)
-            if !success {
+            if !success, PlexPeople.activeID(in: userDefaults) == nil {
                 // It is the account (at sign-in no server is chosen yet): its
                 // token needs no entry, and the record keeps the launch rule on it.
                 selectedUser = accountUser
@@ -464,7 +516,7 @@ class PlexUserProfileManager: ObservableObject {
         } else if let firstUser = homeUsers.first, !firstUser.requiresPin {
             // Fallback to first non-protected user
             let success = await selectUser(firstUser, pin: nil)
-            if !success {
+            if !success, PlexPeople.activeID(in: userDefaults) == nil {
                 selectedUser = firstUser
                 saveSelectedUser(firstUser)
             }

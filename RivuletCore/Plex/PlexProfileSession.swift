@@ -59,6 +59,17 @@ nonisolated struct PlexProfileSession: Codable, Equatable {
     /// account). Present once this build has resolved the saved profile.
     static let contentUserIDKey = "plexContentUserID"
 
+    /// Whose settings apply: the person's own account while it is in place, else the saved Home profile. Read these two,
+    /// never the keys: those are the app's own sign-in's, kept as they are under a person's account.
+    static func profileUserID(in defaults: UserDefaults = .standard) -> Int? {
+        PlexPeople.activeID(in: defaults) ?? defaults.object(forKey: savedUserIDKey) as? Int
+    }
+
+    /// Whose token loads content: 0 is the account.
+    static func contentUserID(in defaults: UserDefaults = .standard) -> Int {
+        PlexPeople.activeID(in: defaults) ?? defaults.integer(forKey: contentUserIDKey)
+    }
+
     /// The one rule for the content token. A saved profile gets its own stored
     /// token or none, never the account's.
     static func content(accountToken: String?, savedUserID: Int?,

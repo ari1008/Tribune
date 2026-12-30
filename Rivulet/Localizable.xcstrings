@@ -51,6 +51,16 @@
         }
       }
     },
+    "%@ has no access to %@. Share its libraries with this account in Plex, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ n’a pas accès à %2$@. Partagez ses bibliothèques avec ce compte dans Plex, puis réessayez."
+          }
+        }
+      }
+    },
     "%@ has no watchlist" : {
       "localizations" : {
         "de" : {
@@ -421,6 +431,16 @@
         }
       }
     },
+    "%@ is the account this app already uses. Approve the code with this person's own Plex account: sign out of plex.tv in the browser first if needed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est le compte que cette app utilise déjà. Validez le code avec le compte Plex de cette personne : si besoin, déconnectez-vous d’abord de plex.tv dans le navigateur."
+          }
+        }
+      }
+    },
     "%@ is too slow. Now on %@, from %@." : {
       "localizations" : {
         "fr" : {
@@ -621,6 +641,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Mbit/s"
+          }
+        }
+      }
+    },
+    "%@ no longer has access to this server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a plus accès à ce serveur."
           }
         }
       }
@@ -837,6 +867,16 @@
         }
       }
     },
+    "%@ will share this app’s Plex account again. Nothing changes on Plex." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ partagera de nouveau le compte Plex de cette app. Rien ne change sur Plex."
+          }
+        }
+      }
+    },
     "%@ · %@" : {
       "localizations" : {
         "de" : {
@@ -997,6 +1037,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’utilisateur %2$@ de %1$@ n’est pas connecté sur cet appareil. Ajoutez-le dans Compte, depuis le profil de la première personne."
+          }
+        }
+      }
+    },
+    "%@'s Plex account isn't linked on this device. The first person links it in Settings, on their page." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le compte Plex de %1$@ n’est pas relié sur cet appareil. La première personne le relie dans les Réglages, sur la page de %1$@."
           }
         }
       }
@@ -28872,6 +28922,16 @@
         }
       }
     },
+    "Not on This Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas sur cet appareil"
+          }
+        }
+      }
+    },
     "Not on Your Servers Yet" : {
       "localizations" : {
         "fr" : {
@@ -33093,6 +33153,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Plex 未回傳你的伺服器。請檢查網路，然後選擇重試。"
+          }
+        }
+      }
+    },
+    "Plex Home Profile" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Profil Plex Home"
           }
         }
       }
@@ -37494,6 +37564,16 @@
         }
       }
     },
+    "Remove Their Plex Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer son compte Plex"
+          }
+        }
+      }
+    },
     "Remove this Live TV source and all its channels." : {
       "localizations" : {
         "de" : {
@@ -37530,6 +37610,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "移除此電視直播來源及其所有頻道。"
+          }
+        }
+      }
+    },
+    "Remove this Plex account?" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer ce compte Plex ?"
           }
         }
       }
@@ -48772,6 +48862,16 @@
         }
       }
     },
+    "The Plex Home profile of the account this app is signed in with. People with a Plex account of their own don't use it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le profil Plex Home du compte connecté dans cette app. Les personnes qui ont leur propre compte Plex ne s’en servent pas."
+          }
+        }
+      }
+    },
     "The report is saved and will be sent with your next attempt." : {
       "localizations" : {
         "de" : {
@@ -50148,6 +50248,16 @@
         }
       }
     },
+    "Their own Plex account, in a Plex Home or not, keeps what they watched and their watchlist. They approve a code on their phone, once on each device." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son propre compte Plex, dans un Plex Home ou non, garde ce qu’elle a regardé et sa liste de souhaits. La personne valide un code sur son téléphone, une seule fois sur chaque appareil."
+          }
+        }
+      }
+    },
     "There are no seasons left to request." : {
       "localizations" : {
         "fr" : {
@@ -50348,6 +50458,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "La place de cette Apple TV dans votre réseau Tailscale."
+          }
+        }
+      }
+    },
+    "This App’s Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celui de l’app"
           }
         }
       }

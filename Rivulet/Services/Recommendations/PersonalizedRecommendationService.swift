@@ -57,7 +57,7 @@ actor PersonalizedRecommendationService {
         }
 
         let key = CacheKey(contentType: contentType, libraryKey: libraryKey, serverURL: serverURL,
-                           userID: UserDefaults.standard.integer(forKey: PlexProfileSession.contentUserIDKey))
+                           userID: PlexProfileSession.contentUserID())
 
         if !forceRefresh, let cached = cachedResults[key] {
             if Date().timeIntervalSince(cached.generatedAt) < cacheTTL {

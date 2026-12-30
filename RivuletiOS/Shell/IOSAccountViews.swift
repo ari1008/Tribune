@@ -23,7 +23,7 @@ struct IOSPlexConnectView: View {
             } description: {
                 Text("Choose a profile to load your Plex libraries.")
             } actions: {
-                Button("Choose Profile") { choosingProfile = true }
+                Button("Choose Profile") { if profiles.asksForPerson { IOSProfileGate.shared.ask(canCancel: false) } else { choosingProfile = true } }
                     .buttonStyle(.appProminent)
             }
             .sheet(isPresented: $choosingProfile) { IOSProfilePickerSheet() }

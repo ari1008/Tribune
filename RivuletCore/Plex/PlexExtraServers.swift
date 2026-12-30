@@ -89,10 +89,10 @@ final class PlexExtraServers {
     /// The tvOS `CredentialScope.server` key, so tokens saved before the move still read.
     private static func tokenKey(_ server: Server) -> String { "server.token.\(server.providerID)" }
 
-    /// Launch without a Home profile switch: the account's own token reaches its servers.
+    /// Launch without a Home profile switch: the account's own token, or the person's, reaches its servers.
     func refreshForAccount() {
         let auth = PlexAuthManager.shared
-        guard let token = auth.authToken, auth.contentOwnerID == 0, !auth.isContentWithheld else { return }
+        guard auth.contentOwnerID == 0 || PlexPeople.shared.active != nil, let token = auth.accountContentToken else { return }
         Task { await refresh(plexToken: token) }
     }
 

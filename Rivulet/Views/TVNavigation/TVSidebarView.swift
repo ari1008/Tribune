@@ -89,7 +89,7 @@ struct TVSidebarView: View {
 
     /// `serverStore` is observed, so a Jellyfin or Emby sign-in re-renders the profile row.
     private var profileName: String {
-        if !profileManager.hasMultipleProfiles, viewers.isShared, let viewer = viewers.active { return viewer.name }
+        if ProfilePickerOverlay.Choice.offered == .people, let viewer = viewers.active { return viewer.name }
         return ShellSidebarModel.profileName(plexProfile: profileManager.selectedUser?.displayName,
                                              plexUser: authManager.username,
                                              otherServerUsers: AccountName.otherServerUsers)
@@ -441,7 +441,7 @@ struct TVSidebarView: View {
             ProfilePickerOverlay(
                 isPresented: $showProfilePicker,
                 onSelected: { profileChosen = true },
-                shows: profileManager.needsProfileSelection ? .plexUsers : ProfilePickerOverlay.Choice.offered ?? .plexUsers,
+                shows: profileManager.needsProfileSelection && !profileManager.asksForPerson ? .plexUsers : ProfilePickerOverlay.Choice.offered ?? .plexUsers,
                 onServerUserSwitched: {
                     // A switch to another user arrives at Home, as a Plex one does.
                     selectedTab = .home
@@ -504,8 +504,8 @@ struct TVSidebarView: View {
         }
         // Compact profile switcher popup (from sidebar account tab)
         .fullScreenCover(isPresented: $showProfileSwitcher) {
-            // Plex Home profiles first; Jellyfin and Emby users when Plex has none to switch to.
-            if profileManager.hasMultipleProfiles {
+            // Jellyfin and Emby users come last, when there is nobody else to switch to.
+            if ProfilePickerOverlay.Choice.offered == .plexUsers {
                 ProfileSwitcherPopup(
                     isPresented: $showProfileSwitcher,
                     profileManager: profileManager

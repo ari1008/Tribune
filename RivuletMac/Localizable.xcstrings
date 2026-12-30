@@ -52,6 +52,16 @@
         }
       }
     },
+    "%@ has no access to %@. Share its libraries with this account in Plex, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ n’a pas accès à %2$@. Partagez ses bibliothèques avec ce compte dans Plex, puis réessayez."
+          }
+        }
+      }
+    },
     "%@ has no watchlist" : {
       "localizations" : {
         "de" : {
@@ -366,6 +376,16 @@
         }
       }
     },
+    "%@ is the account this app already uses. Approve the code with this person's own Plex account: sign out of plex.tv in the browser first if needed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est le compte que cette app utilise déjà. Validez le code avec le compte Plex de cette personne : si besoin, déconnectez-vous d’abord de plex.tv dans le navigateur."
+          }
+        }
+      }
+    },
     "%@ isn’t reachable right now." : {
       "localizations" : {
         "de" : {
@@ -520,6 +540,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Mbit/s"
+          }
+        }
+      }
+    },
+    "%@ no longer has access to this server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a plus accès à ce serveur."
           }
         }
       }
@@ -896,6 +926,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "L’utilisateur %2$@ de %1$@ n’est pas connecté sur cet appareil. Ajoutez-le dans Compte, depuis le profil de la première personne."
+          }
+        }
+      }
+    },
+    "%@'s Plex account isn't linked on this device. The first person links it in Settings, on their page." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le compte Plex de %1$@ n’est pas relié sur cet appareil. La première personne le relie dans les Réglages, sur la page de %1$@."
           }
         }
       }

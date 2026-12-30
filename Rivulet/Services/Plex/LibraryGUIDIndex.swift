@@ -255,7 +255,7 @@ actor LibraryGUIDIndex {
             return nil
         }
         // One snapshot per Home profile: what is "in your library" depends on who looks.
-        let owner = UserDefaults.standard.integer(forKey: PlexProfileSession.contentUserIDKey)
+        let owner = PlexProfileSession.contentUserID()
         return dir.appendingPathComponent(owner == 0 ? "library-guid-index-v2.json" : "library-guid-index-v2-\(owner).json")
     }
 
@@ -264,7 +264,7 @@ actor LibraryGUIDIndex {
         guard let dir = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first else {
             return nil
         }
-        let owner = UserDefaults.standard.integer(forKey: PlexProfileSession.contentUserIDKey)
+        let owner = PlexProfileSession.contentUserID()
         return dir.appendingPathComponent(owner == 0 ? "library-guid-index.json" : "library-guid-index-\(owner).json")
     }
 

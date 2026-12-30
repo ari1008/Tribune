@@ -525,7 +525,7 @@ enum TrackIntentStore {
     }
 
     private static func profileKey(_ base: String) -> String {
-        guard let userId = defaults.object(forKey: PlexProfileSession.savedUserIDKey) as? Int else { return base }
+        guard let userId = PlexProfileSession.profileUserID(in: defaults) else { return base }
         return "\(base)_user_\(userId)"
     }
 

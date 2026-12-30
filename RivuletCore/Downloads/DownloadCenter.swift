@@ -161,7 +161,7 @@ final class DownloadCenter: ObservableObject {
     /// The current Plex Home profile, or the last one when offline.
     var currentProfileID: String? {
         let id = PlexUserProfileManager.shared.selectedUser?.id
-            ?? UserDefaults.standard.object(forKey: "selectedPlexUserId") as? Int
+            ?? PlexProfileSession.profileUserID()
         return id.map(String.init)
     }
 
