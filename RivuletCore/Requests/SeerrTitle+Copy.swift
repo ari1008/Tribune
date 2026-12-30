@@ -13,10 +13,31 @@ extension SeerrTitle {
         var owners: [String] = []
         /// The seasons a show has, on any of them.
         var seasons: Set<Int> = []
+        /// How many episodes of a season the fullest server has, where one says.
+        var episodes: [Int: Int] = [:]
         /// The names of the servers that are off or took too long: what they have is not known.
         var silent: [String] = []
 
         var isHere: Bool { !copies.isEmpty || !seasons.isEmpty }
+
+        /// Where a title stands, or one request for it. What a server has can be watched, whatever the request server still
+        /// says: it hears of an arrival at its next scan only.
+        func status(of title: SeerrTitle, for request: SeerrRequest? = nil) -> SeerrAvailability {
+            let said = request?.availability ?? title.availability
+            // The copy here says nothing of the 4K one that was asked for.
+            guard isHere, said != .available, request?.is4k != true else { return said }
+            guard title.id.type == .tv else { return .available }
+            let asked = Set(request?.seasonNumbers ?? [])
+            let wanted = title.seasons.filter {
+                $0.seasonNumber > 0 && $0.episodeCount != 0 && (asked.isEmpty || asked.contains($0.seasonNumber))
+            }
+            guard wanted.contains(where: { seasons.contains($0.seasonNumber) }) else { return said }
+            return wanted.allSatisfy(isWhole) ? .available : .partiallyAvailable
+        }
+
+        private func isWhole(_ season: Season) -> Bool {
+            seasons.contains(season.seasonNumber) && episodes[season.seasonNumber].map { $0 >= season.episodeCount ?? 0 } ?? true
+        }
 
         /// The seasons to ask for: neither on a server nor on their way.
         func missingSeasons(of title: SeerrTitle) -> [Season] {
@@ -66,7 +87,13 @@ extension SeerrTitle {
         }
         for (provider, list) in zip(having, lists) {
             guard let list else { look.silent.append(provider.displayName); continue }
-            look.seasons.formUnion(list.filter { $0.kind == .season }.compactMap(\.seasonNumber))
+            for season in list where season.kind == .season {
+                guard let number = season.seasonNumber else { continue }
+                look.seasons.insert(number)
+                if let progress = season.childProgress, progress.unplayedOnly != true {
+                    look.episodes[number] = max(look.episodes[number] ?? 0, progress.total)
+                }
+            }
         }
         return look
     }

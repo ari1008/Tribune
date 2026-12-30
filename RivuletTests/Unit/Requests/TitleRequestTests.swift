@@ -185,6 +185,35 @@ final class TitleRequestTests: XCTestCase {
         XCTAssertTrue(nowhere.canRequest(title))
     }
 
+    func test_whatAServerHas_saysWhereATitleStands() async throws {
+        let film = try JSONDecoder.seerr(.movie, #"{"id":5,"title":"Heat","mediaInfo":{"status":3}}"#)
+        XCTAssertEqual(SeerrTitle.Look().status(of: film), .approved)
+        media.ownedItemsResult = [MediaFixtures.item("1", on: "emby:big", tmdb: "5")]
+        let here = await film.look(on: [media])
+        XCTAssertEqual(here.status(of: film), .available)
+
+        // Sixteen episodes announced, eight of them out.
+        let show = try JSONDecoder.seerr(.tv, #"{"id":7,"name":"Ted","seasons":[{"seasonNumber":1,"episodeCount":16},{"seasonNumber":2,"episodeCount":0}],"mediaInfo":{"status":3}}"#)
+        XCTAssertEqual(SeerrTitle.Look(seasons: [1], episodes: [1: 8]).status(of: show), .partiallyAvailable)
+        XCTAssertEqual(SeerrTitle.Look(seasons: [1], episodes: [1: 16]).status(of: show), .available)
+        XCTAssertEqual(SeerrTitle.Look(seasons: [1]).status(of: show), .available, "a server that gives no count")
+        XCTAssertEqual(SeerrTitle.Look(seasons: [3]).status(of: show), .approved, "none of what was asked for")
+    }
+
+    func test_aPageLeftOpen_goesFromTheRequestToTheCopy() async throws {
+        server.respond("GET /movie/5", #"{"id":5,"title":"Heat","mediaInfo":{"status":3}}"#)
+        let session = SeerrSession(defaults: defaults, transport: server.transport)
+        try await session.signIn(address: "seerr.local:5055", method: .apiKey, user: "", secret: "key")
+        let request = TitleRequest(session: session, pause: .milliseconds(5))
+        var seen: [SeerrAvailability] = []
+        await request.follow(subject(catalog(5)), on: [media]) {
+            seen.append(request.status)
+            if seen.count == 2 { media.ownedItemsResult = [MediaFixtures.item("1", on: "emby:big", tmdb: "5")] }
+        }
+        XCTAssertEqual(seen, [.approved, .approved, .notRequested])
+        XCTAssertEqual(request.copies.map(\.ref.itemID), ["1"])
+    }
+
     func test_aPlexCopyItsIdsDoNotFind_isFoundByItsName() async throws {
         let title = try XCTUnwrap(subject(catalog(5))?.title)
         let plex = StubMediaProvider(id: "plex:a", kind: .plex)
@@ -192,6 +221,18 @@ final class TitleRequestTests: XCTestCase {
                             MediaFixtures.item("1", on: "plex:a", tmdb: "5", title: "Heat")]
         let look = await title.look(on: [plex])
         XCTAssertEqual(look.copies.map(\.ref.itemID), ["1"], "the name alone is not enough")
+    }
+
+    /// plex.tv does not know every new title, and a Plex search can leave the ids out.
+    func test_aPlexCopyThatComesWithoutIds_isFoundOnItsPage() async throws {
+        let title = try XCTUnwrap(subject(catalog(5))?.title)
+        let plex = StubMediaProvider(id: "plex:a", kind: .plex)
+        plex.searchItems = [MediaFixtures.item("2", on: "plex:a", title: "Heat"), MediaFixtures.item("1", on: "plex:a", title: "Heat")]
+        plex.detailResultFor = { ref in
+            MediaFixtures.detail(MediaFixtures.item(ref.itemID, on: "plex:a", tmdb: ref.itemID == "1" ? "5" : "6", title: "Heat"))
+        }
+        let look = await title.look(on: [plex])
+        XCTAssertEqual(look.copies.map(\.ref.itemID), ["1"])
     }
 
     func test_requestsAreNotForAManagedPlexProfile() async throws {
@@ -340,7 +381,7 @@ final class TitleRequestTests: XCTestCase {
         respondShow(mediaInfo: #"{"status":4,"seasons":[{"seasonNumber":1,"status":3}],"requests":[{"status":2,"seasons":[{"seasonNumber":3}]}]}"#)
         await request.load(subject(show, seasons: [1]), on: [media])
         XCTAssertEqual(request.seasons.map(\.seasonNumber), [2])
-        XCTAssertEqual(request.status, .processing)
+        XCTAssertEqual(request.status, .approved)
 
         respondShow(mediaInfo: #"{"status":4,"requests":[{"status":2,"seasons":[{"seasonNumber":3}]},{"status":1,"seasons":[{"seasonNumber":2}]}]}"#)
         await request.load(subject(show, seasons: [1]), on: [media])
@@ -350,5 +391,13 @@ final class TitleRequestTests: XCTestCase {
         respondShow(mediaInfo: #"{"status":3,"seasons":[{"seasonNumber":1,"status":3}]}"#)
         await request.load(subject(show, seasons: [1]), on: [media])
         XCTAssertEqual(request.status, .notRequested, "a season that is here is not waited for")
+    }
+}
+
+private extension JSONDecoder {
+    static func seerr(_ type: SeerrMediaType, _ json: String) throws -> SeerrTitle {
+        let decoder = JSONDecoder()
+        decoder.userInfo[.seerrMediaType] = type
+        return try decoder.decode(SeerrTitle.self, from: Data(json.utf8))
     }
 }

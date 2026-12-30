@@ -472,6 +472,9 @@ sidebar.
   Title pages and the Requests pages both go by `SeerrTitle.Look`: what a server has is not asked for, and one that is off
   may have it, so the page names it (`unanswered`) and offers nothing until it answers. Requests are for whoever
   `RequestLinks.isForWhoIsHere` says: no child, no managed Plex profile.
+- **Where a request stands is the servers' word first** (`SeerrTitle.Look.status`), then the request server's, which hears of an
+  arrival only at its next scan. Pages that show one still expected (`SeerrAvailability.isExpected`) read it again every minute
+  (`TitleRequest.follow`, `SeerrFeed.follow`), so a page left open goes from the request to Watch by itself.
 - **An IPTV subscription is no server for requests**: its films and series can be asked for like a catalog title, with Request
   beside Play, unless a media server has them. Never pass an `.iptv` provider to `SeerrTitle.look`, nor hide a way to request because a
   search found something. A panel often gives no TMDB id: `TitleFinder` takes the one title of that name and year, else the

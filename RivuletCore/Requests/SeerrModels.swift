@@ -23,7 +23,50 @@ nonisolated enum SeerrRequestStatus: Int, Sendable {
 
 /// Where a title or a request stands, as the app shows it.
 nonisolated enum SeerrAvailability: Hashable, Sendable {
-    case notRequested, waitingForApproval, processing, partiallyAvailable, available, declined, failed, blocked
+    case notRequested, waitingForApproval, approved
+    /// How much of it has come, in percent.
+    case downloading(Int)
+    case partiallyAvailable, available, declined, failed, blocked
+
+    /// Accepted, and coming in when the server says how far that is.
+    static func onItsWay(_ downloads: [SeerrDownload]?, seasons: Set<Int>? = nil) -> SeerrAvailability {
+        downloads?.percent(of: seasons).map(Self.downloading) ?? .approved
+    }
+
+    /// Nothing to watch yet, and something to wait for: a page that shows it reads it again.
+    var isExpected: Bool {
+        switch self {
+        case .waitingForApproval, .approved, .downloading: true
+        default: false
+        }
+    }
+}
+
+/// One download under way for a title (Seerr's `DownloadingItem`), a movie's or an episode's. Seerr lists them only when
+/// its Radarr or Sonarr has scanning turned on.
+nonisolated struct SeerrDownload: Decodable, Hashable, Sendable {
+    struct Episode: Decodable, Hashable, Sendable { let seasonNumber: Int? }
+
+    let size: Double?
+    let sizeLeft: Double?
+    /// A season that comes as one file is listed once for each episode, under one id.
+    let downloadId: String?
+    let episode: Episode?
+}
+
+nonisolated extension [SeerrDownload] {
+    /// How much has come of what is under way for `seasons`, or for the whole title. Nil when nothing is.
+    func percent(of seasons: Set<Int>? = nil) -> Int? {
+        var seen = Set<String>()
+        let wanted = filter { download in
+            guard let seasons, let season = download.episode?.seasonNumber else { return true }
+            return seasons.contains(season)
+        }.filter { $0.downloadId.map { seen.insert($0).inserted } ?? true }
+        guard !wanted.isEmpty else { return nil }
+        let size = wanted.reduce(0) { $0 + ($1.size ?? 0) }, left = wanted.reduce(0) { $0 + ($1.sizeLeft ?? 0) }
+        guard size > 0 else { return 0 }
+        return Int(Swift.min(Swift.max((size - left) / size, 0), 1) * 100)
+    }
 }
 
 nonisolated struct SeerrServerInfo: Decodable, Sendable {
@@ -90,6 +133,7 @@ nonisolated struct SeerrMediaInfo: Decodable, Hashable, Sendable {
     var ratingKey: String?
     var ratingKey4k: String?
     var issues: [Issue]?
+    var downloadStatus: [SeerrDownload]?
 
     /// Whether `itemID` is the copy Seerr knows. Jellyfin writes its ids with or without dashes.
     func holds(_ itemID: String) -> Bool {
@@ -103,11 +147,11 @@ nonisolated struct SeerrMediaInfo: Decodable, Hashable, Sendable {
     var availability: SeerrAvailability {
         switch mediaStatus {
         case .pending: .waitingForApproval
-        case .processing: .processing
+        case .processing: .onItsWay(downloadStatus)
         case .partiallyAvailable: .partiallyAvailable
         case .available: .available
         case .blocklisted: .blocked
-        case .unknown, .deleted: requests?.contains(where: \.isActive) == true ? .processing : .notRequested
+        case .unknown, .deleted: requests?.contains(where: \.isActive) == true ? .onItsWay(downloadStatus) : .notRequested
         }
     }
 
@@ -127,16 +171,18 @@ nonisolated struct SeerrMediaInfo: Decodable, Hashable, Sendable {
         let own = (seasons ?? []).compactMap { season -> (Int, SeerrAvailability)? in
             switch season.status.flatMap(SeerrMediaStatus.init) {
             case .pending: (season.seasonNumber, .waitingForApproval)
-            case .processing: (season.seasonNumber, .processing)
+            case .processing: (season.seasonNumber, .approved)
             default: nil
             }
         }
         let asked = (requests ?? []).filter(\.isActive).flatMap { request in
-            let step: SeerrAvailability = request.status == SeerrRequestStatus.pending.rawValue ? .waitingForApproval : .processing
+            let step: SeerrAvailability = request.status == SeerrRequestStatus.pending.rawValue ? .waitingForApproval : .approved
             return (request.seasons ?? []).map { ($0.seasonNumber, step) }
         }
-        let steps = (own + asked).filter { !here.contains($0.0) }.map(\.1)
-        return steps.contains(.waitingForApproval) ? .waitingForApproval : steps.first
+        let steps = (own + asked).filter { !here.contains($0.0) }
+        guard !steps.isEmpty else { return nil }
+        return steps.contains { $0.1 == .waitingForApproval } ? .waitingForApproval
+            : .onItsWay(downloadStatus, seasons: Set(steps.map(\.0)))
     }
 }
 
@@ -275,6 +321,8 @@ nonisolated struct SeerrRequest: Decodable, Identifiable, Hashable, Sendable {
     struct Media: Decodable, Hashable, Sendable {
         let tmdbId: Int
         let status: Int?
+        var downloadStatus: [SeerrDownload]?
+        var downloadStatus4k: [SeerrDownload]?
     }
 
     struct Season: Decodable, Hashable, Sendable { let seasonNumber: Int }
@@ -315,7 +363,8 @@ nonisolated struct SeerrRequest: Decodable, Identifiable, Hashable, Sendable {
         return switch media.status.flatMap(SeerrMediaStatus.init) {
         case .available: .available
         case .partiallyAvailable: .partiallyAvailable
-        default: .processing
+        default: .onItsWay(is4k == true ? media.downloadStatus4k : media.downloadStatus,
+                           seasons: seasonNumbers.isEmpty ? nil : Set(seasonNumbers))
         }
     }
 

@@ -42,10 +42,10 @@ struct IOSRequestTitleView: View {
                         if !title.facts.isEmpty {
                             Text(verbatim: title.facts).font(.subheadline).foregroundStyle(.secondary)
                         }
-                        if let label = title.availability.label, let symbol = title.availability.symbol {
+                        if let label = status.label, let symbol = status.symbol {
                             Label(label, systemImage: symbol)
                                 .font(.subheadline.weight(.semibold))
-                                .foregroundStyle(title.availability.tint)
+                                .foregroundStyle(status.tint)
                         }
                         watchButton
                         requestButton
@@ -72,6 +72,13 @@ struct IOSRequestTitleView: View {
         }
         .task(id: session.revision) { await load() }
         .task(id: browse.providerOrder) { await findCopy() }
+        // Left open, the page goes from the request to the server's copy by itself.
+        .task(id: status.isExpected) {
+            while status.isExpected, (try? await Task.sleep(for: .seconds(60))) != nil {
+                await load()
+                await findCopy()
+            }
+        }
         .task { ratings = await RatingsClient.shared.ratings(type: id.type == .movie ? "movie" : "show", tmdbID: "\(id.tmdbID)") }
         .sheet(isPresented: $choosingSeasons) {
             IOSSeasonRequestSheet(title: title.title, seasons: look?.missingSeasons(of: title) ?? []) { request(seasons: $0) }
@@ -82,6 +89,8 @@ struct IOSRequestTitleView: View {
             Text(requestFailure ?? "")
         }
     }
+
+    private var status: SeerrAvailability { look?.status(of: title) ?? title.availability }
 
     @ViewBuilder private var watchButton: some View {
         ForEach(look?.copies ?? []) { copy in

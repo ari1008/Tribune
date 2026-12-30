@@ -83,7 +83,7 @@ final class SiloRequestsTests: XCTestCase {
          "seasons":[{"season_number":1,"episode_count":9,"requested":true},{"season_number":2,"episode_count":9,"requested":false}]}
         """)
         let title = try await silo().title(.init(type: .tv, tmdbID: 1))
-        XCTAssertEqual(title.availability, .processing)
+        XCTAssertEqual(title.availability, .approved)
         XCTAssertFalse(title.canRequest)
     }
 
@@ -107,7 +107,7 @@ final class SiloRequestsTests: XCTestCase {
         let mine = try await silo().requested(by: 2)
         XCTAssertEqual(mine.map(\.id), [158285539114486411, 2, 3, 5, 6, 7, 8])
         XCTAssertEqual(mine.map(\.request.availability),
-                       [.processing, .waitingForApproval, .declined, .available, .failed, .partiallyAvailable, .processing])
+                       [.approved, .waitingForApproval, .declined, .available, .failed, .partiallyAvailable, .approved])
         XCTAssertEqual(mine.map(\.request.canCancel), [false, true, false, false, false, false, false])
         XCTAssertEqual(mine[0].title.title, "Inception")
         XCTAssertEqual(mine[2].request.seasonNumbers, [1, 2])

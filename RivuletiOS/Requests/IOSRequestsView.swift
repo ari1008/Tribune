@@ -15,6 +15,7 @@ struct IOSRequestsView: View {
     var showsAccount = false
     private let session = SeerrSession.shared
     private let ideas = RequestIdeas.shared
+    @EnvironmentObject private var browse: BrowseStore
     private var places: [RequestLinks.Place] { RequestLinks.shared.places }
     private var feed: SeerrFeed { session.feed }
     @State private var query: String
@@ -52,7 +53,7 @@ struct IOSRequestsView: View {
             if showsAccount { IOSAccountToolbarItem() }
         }
         .navigationDestination(for: SeerrTitle.self) { IOSRequestTitleView(title: $0) }
-        .task(id: session.account) { await feed.load(session) }
+        .task(id: session.account) { await feed.follow(session, on: { browse.allProviders }) }
         .task(id: session.revision) { await feed.reloadRequests(session) }
         .task(id: MDBListAccount.shared.apiKey) { await ideas.load(MDBListAccount.shared.client) }
         .task(id: trimmedQuery) { await search() }
@@ -82,7 +83,7 @@ struct IOSRequestsView: View {
                             IOSPlexShelfHeader(title: String(localized: "Your Requests"))
                         } tile: { requested, width in
                             NavigationLink(value: requested.title) {
-                                IOSRequestPoster(title: requested.title, status: requested.request.availability, width: width)
+                                IOSRequestPoster(title: requested.title, status: feed.status(of: requested), width: width)
                             }
                             .buttonStyle(.plain)
                             .contextMenu {
@@ -139,7 +140,7 @@ struct IOSRequestsView: View {
     }
 
     private func tile(_ title: SeerrTitle, width: CGFloat?) -> some View {
-        NavigationLink(value: title) { IOSRequestPoster(title: title, status: title.availability, width: width) }
+        NavigationLink(value: title) { IOSRequestPoster(title: title, status: feed.status(of: title), width: width) }
             .buttonStyle(.plain)
     }
 
@@ -231,7 +232,7 @@ struct IOSRequestPoster: View {
 extension SeerrAvailability {
     var tint: Color {
         switch self {
-        case .notRequested, .processing: .indigo
+        case .notRequested, .approved, .downloading: .indigo
         case .waitingForApproval: .orange
         case .partiallyAvailable, .available: .green
         case .declined, .failed, .blocked: .red

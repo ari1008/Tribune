@@ -62,11 +62,13 @@ final class TitleRequest {
     private(set) var look: SeerrTitle.Look?
     @ObservationIgnored private let session: SeerrSession
     @ObservationIgnored private let patience: Duration
+    @ObservationIgnored private let pause: Duration
     @ObservationIgnored private var providers: [any MediaProvider] = []
 
-    init(session: SeerrSession? = nil, patience: Duration = .seconds(10)) {
+    init(session: SeerrSession? = nil, patience: Duration = .seconds(10), pause: Duration = .seconds(60)) {
         self.session = session ?? .shared
         self.patience = patience
+        self.pause = pause
     }
 
     /// Whether there is a request server or a link to ask at. A page reads nothing more when there isn't.
@@ -102,13 +104,29 @@ final class TitleRequest {
 
     var places: [RequestLinks.Place] { look?.places ?? [] }
 
-    /// Reads where `subject` stands. What was shown stays while the same title is read again.
-    func load(_ subject: Subject?, on providers: [any MediaProvider]) async {
+    /// Reads where `subject` stands, then again every `pause` while it is on its way: a page left open goes from the request
+    /// to the server's copy by itself. `updated` is called after each reading.
+    func follow(_ subject: Subject?, on providers: [any MediaProvider], updated: () -> Void = {}) async {
+        await load(subject, on: providers)
+        await follow(updated: updated)
+    }
+
+    /// The same for the title already read, once it was picked or asked for.
+    func follow(updated: () -> Void) async {
+        while !Task.isCancelled {
+            updated()
+            guard status.isExpected, (try? await Task.sleep(for: pause)) != nil else { return }
+            await load(subject, on: providers, quietly: true)
+        }
+    }
+
+    /// Reads where `subject` stands. What was shown stays while the same title is read again; `quietly`, no button waits for it.
+    func load(_ subject: Subject?, on providers: [any MediaProvider], quietly: Bool = false) async {
         if subject?.isSameTitle(as: self.subject) != true { (answer, look, identified, choices) = (nil, nil, nil, []) }
         self.subject = subject
         self.providers = providers
         guard let subject, isOffered else { return }
-        isLooking = true
+        isLooking = !quietly
         // A load for another title goes on after this one.
         defer { if self.subject == subject { isLooking = false } }
         if subject.finder != nil { return await loadFromSubscription(subject) }
@@ -120,8 +138,8 @@ final class TitleRequest {
         self.answer = found.answer ?? self.answer
         guard let here = subject.seasonsHere else { return look = found.look }
         var look = SeerrTitle.Look(seasons: here)
-        if let answer = self.answer, look.canRequest(answer) {
-            // The page's own list can lack the part of a server that is slow or off.
+        if let answer = self.answer, look.canRequest(answer) || answer.mediaInfo?.progress(ofSeasonsBeyond: here) != nil {
+            // The page's own list can lack the part of a server that is slow or off, or a season that has just arrived.
             look = await title.look(on: providers, within: patience)
             guard !Task.isCancelled, self.subject == subject else { return }
             look.seasons.formUnion(here)

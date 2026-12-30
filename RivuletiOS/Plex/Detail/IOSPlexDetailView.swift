@@ -84,7 +84,7 @@ struct IOSPlexDetailView: View {
             await sources.load(detail, playTarget: playTarget, libraries: browse.libraries)
         }
         // Asked again when a request is made or taken back, here or on the Requests page.
-        .task(id: requestKey) { await request.load(requestKey.subject, on: browse.allProviders) }
+        .task(id: requestKey) { await request.follow(requestKey.subject, on: browse.allProviders) }
         .task(id: ReportKey(title: detail?.item.ref, account: SeerrSession.shared.account, servers: browse.providerOrder)) {
             await report.load(detail, on: browse.allProviders)
         }

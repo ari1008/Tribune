@@ -136,11 +136,30 @@ final class SeerrClientTests: XCTestCase {
             return try JSONDecoder().decode(SeerrRequest.self, from: Data(json.utf8)).availability
         }
         XCTAssertEqual(try availability(1, media: 2), .waitingForApproval)
-        XCTAssertEqual(try availability(2, media: 3), .processing)
+        XCTAssertEqual(try availability(2, media: 3), .approved)
         XCTAssertEqual(try availability(2, media: 4), .partiallyAvailable)
         XCTAssertEqual(try availability(3, media: 5), .declined)
         XCTAssertEqual(try availability(4, media: 1), .failed)
         XCTAssertEqual(try availability(5, media: 5), .available)
+    }
+
+    func test_whatIsUnderWay_saysHowFarItIs() throws {
+        func show(_ seasons: String, _ downloads: String) throws -> SeerrAvailability {
+            let json = #"{"id":1,"status":2,"type":"tv","seasons":[\#(seasons)],"media":{"tmdbId":5,"status":3,"downloadStatus":[\#(downloads)]}}"#
+            return try JSONDecoder().decode(SeerrRequest.self, from: Data(json.utf8)).availability
+        }
+        func part(_ size: Int, _ left: Int, id: String, season: Int) -> String {
+            #"{"size":\#(size),"sizeLeft":\#(left),"downloadId":"\#(id)","status":"downloading","episode":{"seasonNumber":\#(season)}}"#
+        }
+        let one = #"{"seasonNumber":1}"#
+        XCTAssertEqual(try show(one, ""), .approved)
+        // Two episodes of one file count once.
+        XCTAssertEqual(try show(one, [part(100, 40, id: "a", season: 1), part(100, 40, id: "a", season: 1),
+                                      part(300, 300, id: "b", season: 1)].joined(separator: ",")), .downloading(15))
+        XCTAssertEqual(try show(one, part(100, 40, id: "a", season: 2)), .approved, "another request's season")
+        XCTAssertEqual(try show(one, #"{"status":"queued"}"#), .downloading(0))
+        XCTAssertTrue(SeerrAvailability.downloading(15).isExpected)
+        XCTAssertFalse(SeerrAvailability.partiallyAvailable.isExpected)
     }
 
     // MARK: - Requesting
@@ -391,6 +410,25 @@ final class SeerrFeedTests: XCTestCase {
         XCTAssertEqual(feed.rows.map(\.shelf), [.trending])
         XCTAssertNil(feed.failure)
         XCTAssertTrue(server.requests.contains { $0.url?.query()?.contains("requestedBy=4") == true })
+    }
+
+    /// Seerr hears of a new file at its next scan; the server that has it answers at once.
+    func test_aRequestThatArrived_saysSoBeforeSeerrDoes() async throws {
+        let session = try await signedIn()
+        server.respond("GET /request", #"{"results":[{"id":1,"status":2,"type":"movie","media":{"tmdbId":5,"status":3}}]}"#)
+        server.respond("GET /movie/5", #"{"id":5,"title":"Heat"}"#)
+        let plex = StubMediaProvider(id: "plex:a", kind: .plex)
+        let feed = SeerrFeed()
+        var seen: [SeerrAvailability] = []
+        await feed.follow(session, every: .milliseconds(5), on: { [plex] }) {
+            seen += feed.requested.map(feed.status)
+            // It arrives while the page is open.
+            if seen.count == 3 { plex.ownedItemsResult = [MediaFixtures.item("1", on: "plex:a", tmdb: "5")] }
+        }
+        XCTAssertEqual(seen.first, .approved)
+        XCTAssertEqual(seen.last, .available, "and the page stops asking")
+        let listed = SeerrTitle(id: .init(type: .movie, tmdbID: 5), title: "Heat", year: nil)
+        XCTAssertEqual(feed.status(of: listed), .available, "the same in every list")
     }
 
     func test_load_reportsAnUnreachableServer() async throws {

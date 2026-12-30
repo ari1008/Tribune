@@ -9,7 +9,8 @@ extension SeerrAvailability {
         switch self {
         case .notRequested: nil
         case .waitingForApproval: String(localized: "Waiting for Approval")
-        case .processing: String(localized: "On Its Way")
+        case .approved: String(localized: "Approved")
+        case .downloading(let percent): String(localized: "Downloading \(percent)%")
         case .partiallyAvailable: String(localized: "Partly Available")
         case .available: String(localized: "Available")
         case .declined: String(localized: "Declined")
@@ -23,7 +24,8 @@ extension SeerrAvailability {
         switch self {
         case .notRequested: nil
         case .waitingForApproval: "clock"
-        case .processing: "arrow.down"
+        case .approved: "hourglass"
+        case .downloading: "arrow.down"
         case .partiallyAvailable: "circle.lefthalf.filled"
         case .available: "checkmark"
         case .declined, .blocked: "xmark"

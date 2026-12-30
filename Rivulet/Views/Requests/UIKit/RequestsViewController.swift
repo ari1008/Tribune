@@ -27,9 +27,10 @@ final class RequestsViewController: SideListPageViewController {
     private struct Tile {
         let title: SeerrTitle
         var request: SeerrRequest?
+        /// By the servers' word too, for what the person asked for.
+        let status: SeerrAvailability
         /// A title asked for twice, one season at a time, shows once for each.
         var id: String { request.map { "request|\($0.id)" } ?? "\(title.id.type.rawValue)|\(title.id.tmdbID)" }
-        var status: SeerrAvailability { request?.availability ?? title.availability }
 
         var content: PosterGridCell.Content {
             let mark = status.symbol.map { PosterGridCell.Content.Mark(symbol: $0, color: status.tint) }
@@ -50,6 +51,8 @@ final class RequestsViewController: SideListPageViewController {
     private var isSearching = false
     private var searchFailure: String?
     private var work: Task<Void, Never>?
+    /// Keeps the requests up to date while the page shows.
+    private var following: Task<Void, Never>?
 
     init() { super.init(gridLayout: Self.gridLayout(columns: 5, height: PosterGridCell.height)) }
 
@@ -73,6 +76,11 @@ final class RequestsViewController: SideListPageViewController {
         refresh()
     }
 
+    override func viewDidDisappear(_ animated: Bool) {
+        super.viewDidDisappear(animated)
+        following?.cancel()
+    }
+
     private func refresh() {
         if account != session.account {
             // Another server or user: nothing on screen is theirs.
@@ -81,12 +89,14 @@ final class RequestsViewController: SideListPageViewController {
             setPages()
             showTiles()
         }
+        following?.cancel()
         guard session.isSignedIn else { return }
-        Task { [feed, session] in
-            await feed.load(session)
-            guard feed === self.feed else { return }
-            setPages()
-            showTiles()
+        following = Task { [weak self, feed, session] in
+            await feed.follow(session, on: { SignedInServers.providers }, updated: {
+                guard let self, feed === self.feed, !Task.isCancelled else { return }
+                self.setPages()
+                self.showTiles()
+            })
         }
     }
 
@@ -159,9 +169,9 @@ final class RequestsViewController: SideListPageViewController {
 
     private func showTiles() {
         let shown: [Tile] = switch selectedId.flatMap({ pages[$0] }) {
-        case .search: results.map { Tile(title: updated[$0.id] ?? $0) }
-        case .requested: feed.requested.map { Tile(title: updated[$0.title.id] ?? $0.title, request: $0.request) }
-        case .shelf(let shelf): (feed.rows.first { $0.shelf == shelf }?.titles ?? []).map { Tile(title: updated[$0.id] ?? $0) }
+        case .search: results.map(tile)
+        case .requested: feed.requested.map { Tile(title: updated[$0.title.id] ?? $0.title, request: $0.request, status: feed.status(of: $0)) }
+        case .shelf(let shelf): (feed.rows.first { $0.shelf == shelf }?.titles ?? []).map(tile)
         case .account, .place, nil: []
         }
         tiles = Dictionary(shown.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
@@ -173,6 +183,11 @@ final class RequestsViewController: SideListPageViewController {
         snapshot.reconfigureItems(snapshot.itemIdentifiers.filter(known.contains))
         cells.apply(snapshot, animatingDifferences: false)
         showState()
+    }
+
+    private func tile(_ title: SeerrTitle) -> Tile {
+        let title = updated[title.id] ?? title
+        return Tile(title: title, status: feed.status(of: title))
     }
 
     private func showState() {
@@ -233,7 +248,7 @@ final class RequestsViewController: SideListPageViewController {
                 let look = await owned
                 guard !Task.isCancelled, let self, presentedViewController == nil, view.window != nil else { return }
                 updated[title.id] = title
-                let status = tile.request?.availability ?? title.availability
+                let status = look.status(of: title, for: tile.request)
                 let taken = tile.request.flatMap { $0.canCancel ? $0 : nil }
                 present(RequestTitleMenu.make(for: title, status: status, look: look, places: places(for: title, look),
                                               sourceFrame: frame,
@@ -302,7 +317,7 @@ private extension SeerrClient.Shelf {
 private extension SeerrAvailability {
     var tint: UIColor {
         switch self {
-        case .notRequested, .processing: .systemIndigo
+        case .notRequested, .approved, .downloading: .systemIndigo
         case .waitingForApproval: .systemOrange
         case .partiallyAvailable, .available: .systemGreen
         case .declined, .failed, .blocked: .systemRed

@@ -18,6 +18,8 @@ final class SeerrFeed {
     private(set) var requested: [Requested] = []
     private(set) var rows: [Row] = []
     private(set) var hasLoaded = false
+    /// What the servers have of each request still on its way, by the request's number.
+    private var looks: [Int: SeerrTitle.Look] = [:]
     /// Why nothing could be shown; nil once any part of the page loaded.
     private(set) var failure: SeerrError?
 
@@ -37,6 +39,47 @@ final class SeerrFeed {
             failure = rows.isEmpty || error == .signedOut ? error : nil
         }
         hasLoaded = true
+    }
+
+    /// Where a request stands: the servers' word before the request server's, which hears of an arrival later.
+    func status(of requested: Requested) -> SeerrAvailability {
+        looks[requested.id]?.status(of: requested.title, for: requested.request) ?? requested.request.availability
+    }
+
+    /// Where a title of the lists stands: as in the person's requests, when it is one of them.
+    func status(of title: SeerrTitle) -> SeerrAvailability {
+        requested.first { $0.title.id == title.id }.map(status) ?? title.availability
+    }
+
+    /// Loads the page, then reads the requests again every `pause` while one is on its way, for as long as the page shows.
+    func follow(_ session: SeerrSession, every pause: Duration = .seconds(60), on providers: () -> [any MediaProvider],
+                updated: () -> Void = {}) async {
+        await load(session)
+        updated()
+        while !Task.isCancelled {
+            await look(on: providers())
+            guard !Task.isCancelled else { return }
+            updated()
+            guard requested.contains(where: { status(of: $0).isExpected }), (try? await Task.sleep(for: pause)) != nil else { return }
+            await reloadRequests(session)
+        }
+    }
+
+    /// Asks the servers for what is on its way, four titles at a time.
+    private func look(on providers: [any MediaProvider]) async {
+        var expected = requested.filter { status(of: $0).isExpected }[...]
+        while !expected.isEmpty {
+            let some = expected.prefix(4)
+            expected = expected.dropFirst(4)
+            let found = await withTaskGroup(of: (Int, SeerrTitle.Look).self) { group in
+                for one in some { group.addTask { (one.id, await one.title.look(on: providers, within: .seconds(5))) } }
+                return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
+            }
+            guard !Task.isCancelled else { return }
+            looks.merge(found) { _, new in new }
+            // A server that is off would hold up every other title as long.
+            if found.values.contains(where: { !$0.silent.isEmpty }) { return }
+        }
     }
 
     /// Only the requests, after one was made or taken back.

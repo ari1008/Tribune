@@ -76,7 +76,17 @@ final class JoinedProvider: MediaProvider, @unchecked Sendable {
         let owned = Result { try await server.ownedItems(matching: [title], limit: 1) }
         guard server.kind == .plex, let name, (try? owned.get())?.isEmpty != false else { return try owned.get() }
         if case .failure(let error) = owned, error.isUnreachableServer { throw error }
-        return Array(try await server.search(name).filter { title.matches(kind: $0.kind, ids: $0.externalIDs ?? [:]) }.prefix(1))
+        let named = try await server.search(name).filter { $0.kind == title.kind }
+        if let copy = named.first(where: { title.matches(kind: $0.kind, ids: $0.externalIDs ?? [:]) }) { return [copy] }
+        // A search can leave the ids out: the title's own page has them.
+        for item in named.filter({ JoinedTitles.sharedIDs($0.externalIDs ?? [:]).isEmpty }).prefix(5) {
+            let ids = try await server.fullDetail(for: item.ref).externalIDs
+            guard title.matches(kind: item.kind, ids: ids) else { continue }
+            var copy = item
+            copy.externalIDs = ids
+            return [copy]
+        }
+        return []
     }
 
     /// `ref` on the other servers: a film or a show by its ids, a season or an episode by its show's and its number.

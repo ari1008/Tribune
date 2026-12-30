@@ -5476,6 +5476,16 @@
         }
       }
     },
+    "Approved" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approuvé"
+          }
+        }
+      }
+    },
     "Are You Still Watching?" : {
       "localizations" : {
         "fr" : {
@@ -14196,6 +14206,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "正在下載第 %1$lld 項，共 %2$lld 項"
+          }
+        }
+      }
+    },
+    "Downloading %lld%%" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Download: %lld %%"
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Λήψη %lld%%"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Téléchargement : %lld %%"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузка %lld%%"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下载 %lld%%"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "正在下載 %lld%%"
           }
         }
       }
@@ -25614,16 +25664,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在已登入 %@ 的裝置上，開啟「設定」，選擇「快速連線」並輸入此代碼。"
-          }
-        }
-      }
-    },
-    "On Its Way" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En cours"
           }
         }
       }

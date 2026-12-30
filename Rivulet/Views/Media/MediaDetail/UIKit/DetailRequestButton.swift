@@ -42,8 +42,9 @@ final class DetailRequestButton {
                 let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID)
                 seasons = ((try? await provider?.children(of: item.ref)) ?? []).filter { $0.kind == .season }
             }
-            await request.load(.init(item, externalIDs: externalIDs, seasons: seasons), on: SignedInServers.providers)
-            if !Task.isCancelled { self?.render() }
+            await request.follow(.init(item, externalIDs: externalIDs, seasons: seasons), on: SignedInServers.providers) {
+                if !Task.isCancelled { self?.render() }
+            }
         }
     }
 
@@ -138,6 +139,14 @@ final class DetailRequestButton {
             guard !Task.isCancelled, let self else { return }
             render()
             if request.canRequest, host()?.presentedViewController == nil { press() }
+            follow()
+        }
+    }
+
+    /// Keeps the button up to date until the title arrives.
+    private func follow() {
+        work = Task { [weak self, request] in
+            await request.follow { if !Task.isCancelled { self?.render() } }
         }
     }
 
@@ -152,7 +161,7 @@ final class DetailRequestButton {
         Task {
             do {
                 try await request.request(seasons: seasons)
-                render()
+                follow()
             } catch {
                 host()?.present(ConfirmationPopupViewController(
                     title: String(localized: "Couldn't Request"), message: error.localizedDescription,

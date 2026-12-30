@@ -6597,6 +6597,16 @@
         }
       }
     },
+    "Approved" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Approuvé"
+          }
+        }
+      }
+    },
     "Are You Still Watching?" : {
       "localizations" : {
         "fr" : {
@@ -29734,16 +29744,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "在已登入 %@ 的裝置上，開啟「設定」，選擇「快速連線」，然後輸入此代碼。"
-          }
-        }
-      }
-    },
-    "On Its Way" : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "En cours"
           }
         }
       }
