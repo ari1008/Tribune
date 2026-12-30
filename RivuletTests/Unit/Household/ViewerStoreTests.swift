@@ -208,6 +208,32 @@ final class ViewerStoreTests: XCTestCase {
         XCTAssertEqual(server.active, "parent")
     }
 
+    /// Plex as `PlexPeople` offers it: the app's own sign-in, and the accounts linked on this device.
+    private func plexServers(_ server: FakeServer) -> ViewerServers {
+        let list = server.servers.servers[0]
+        return ViewerServers(servers: [.init(kind: .plex, users: list.users, enterUser: list.enterUser, checkPassword: list.checkPassword)])
+    }
+
+    func test_plexFollowsThePersonAndIsTheFirstPersonsForTheOthers() async throws {
+        let plex = FakeServer([PlexPeople.homeID, "42"])
+        let store = ViewerStore(defaults: defaults, switched: { _ in }, forget: { _ in }, servers: plexServers(plex), hasPlex: { true })
+        let lea = try XCTUnwrap(store.add("Léa")), tom = try XCTUnwrap(store.add("Tom"))
+        XCTAssertFalse(store.hasPlexAccounts, "a Plex Home keeps its own picker")
+        store.setServerUser("42", on: .plex, of: lea.id)
+        XCTAssertTrue(store.hasPlexAccounts)
+        XCTAssertEqual(store.plexAccountID(of: try XCTUnwrap(store.viewers.first { $0.id == lea.id })), "42")
+        XCTAssertNil(store.plexAccountID(of: try XCTUnwrap(store.first)))
+        _ = await store.enter(try XCTUnwrap(store.viewers.first { $0.id == lea.id }))
+        XCTAssertEqual(plex.active, "42")
+        _ = await store.enter(tom)
+        XCTAssertEqual(plex.active, PlexPeople.homeID)
+
+        // Linked on another device only.
+        plex.users = [PlexPeople.homeID]
+        guard case .failed = await store.enter(try XCTUnwrap(store.viewers.first { $0.id == lea.id })) else { return XCTFail("entered with the app's account") }
+        XCTAssertEqual(store.activeID, tom.id)
+    }
+
     func test_theFirstPersonIsNeverLockedOut() async throws {
         let server = FakeServer(["parent", "lea"]), store = store(on: server)
         let id = try XCTUnwrap(store.add("Léa")).id

@@ -184,7 +184,7 @@ struct IOSRootView: View {
         // and nothing of the locked profile's keeps playing.
         .onChange(of: profiles.needsProfileSelection, initial: true) { _, needed in
             if needed { playback.close() }
-            choosingProfile = needed
+            if needed { askForProfile() } else { choosingProfile = false }
         }
         // Over the tab bar, sidebar and bars too, until its exit has played.
         .overlay {
@@ -238,12 +238,12 @@ struct IOSRootView: View {
                     if longAway {
                         await plex.verifyConnection()
                         // The list may have loaded just now and found the profile locked.
-                        if profiles.needsProfileSelection, profiles.hasLoadedProfiles { choosingProfile = true }
+                        if profiles.needsProfileSelection, profiles.hasLoadedProfiles { askForProfile() }
                     }
                     await browse.refreshIfStale()
                 }
                 // A dismissed picker leaves content locked; ask again on return.
-                if profiles.needsProfileSelection, profiles.hasLoadedProfiles { choosingProfile = true }
+                if profiles.needsProfileSelection, profiles.hasLoadedProfiles { askForProfile() }
                 backgroundedAt = nil
             default:
                 break
@@ -737,6 +737,11 @@ struct IOSRootView: View {
     }
 
     /// Changes when a link arrives or something it waits on (profile, servers) does.
+    /// A Home profile, or who is watching for someone here with a Plex account of their own.
+    private func askForProfile() {
+        if profiles.asksForPerson { IOSProfileGate.shared.ask(canCancel: false) } else { choosingProfile = true }
+    }
+
     private var linkDeliveryKey: String {
         "\(pendingLink?.url?.absoluteString ?? "")|\(profiles.needsProfileSelection)|\(browse.hasServers)|\(browse.sessionGeneration)"
     }

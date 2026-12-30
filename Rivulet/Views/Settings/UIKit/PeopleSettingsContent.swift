@@ -13,14 +13,18 @@ extension SettingsContent {
     static var viewerRows: [SettingsRowItem] {
         let store = ViewerStore.shared
         guard store.isShared else { return [] }
+        let plex = PlexUserProfileManager.shared
         return [SettingsRowItem(id: "viewer", title: "Person", kind: .selectable(
-            isSelected: { false }, value: { store.active?.name ?? "" }, handler: presentPeople))]
+            isSelected: { false }, value: { store.active?.name ?? "" }, handler: { present(.people, on: $0) }))]
+            // The sidebar asks for people, so the profiles of the app's own Plex Home are chosen here.
+            + (plex.hasMultipleProfiles && store.hasPlexAccounts ? [SettingsRowItem(id: "plexHomeProfile", title: "Plex Home Profile", kind: .selectable(
+                isSelected: { false }, value: { plex.selectedUser?.displayName ?? "" }, handler: { present(.plexUsers, on: $0) }))] : [])
     }
 
-    private static func presentPeople(on vc: UIViewController) {
+    private static func present(_ choice: ProfilePickerOverlay.Choice, on vc: UIViewController) {
         let host = UIHostingController(rootView: ProfilePickerOverlay(
             isPresented: Binding(get: { true }, set: { [weak vc] shown in if !shown { vc?.dismiss(animated: true) } }),
-            shows: .people, canCancel: true))
+            shows: choice, canCancel: true))
         host.modalPresentationStyle = .fullScreen
         vc.present(host, animated: true)
     }
@@ -66,6 +70,7 @@ extension SettingsContent {
             SettingsRowItem(id: "personLiveTV", title: "Live TV and IPTV", kind: .toggle(
                 get: { current()?.seesLiveTV ?? true }, set: { store.setSeesLiveTV($0, of: id) })),
         ]
+        if !viewer.isChild { rows += plexAccount(of: viewer) }
         rows += OtherServerKind.all.filter { $0.account() != nil }.map { server in
             let name = OtherServerKind.isOneOfSeveral(server) ? server.account()?.name ?? "" : server.kind.displayName
             let mine = { current().flatMap { ServerUserChoice.current(on: server, for: $0, in: store) } }
@@ -89,5 +94,50 @@ extension SettingsContent {
             }
         }))
         return rows
+    }
+
+    /// Their own Plex account, linked with a code and in place whenever they are here.
+    private static func plexAccount(of viewer: Viewer) -> [SettingsRowItem] {
+        let store = ViewerStore.shared
+        guard PlexAuthManager.shared.hasCredentials else { return [] }
+        let id = store.plexAccountID(of: viewer), account = PlexPeople.shared.account(id)
+        let state = account?.name ?? (id == nil ? String(localized: "This App’s Account") : String(localized: "Not on This Device"))
+        return [SettingsRowItem(id: "personPlex", title: "Plex Account", kind: .selectable(isSelected: { false }, value: { state }, handler: { vc in
+            let page = PlexPersonSignInViewController(viewerID: viewer.id)
+            page.onClose = { [weak vc, weak page] in
+                let settings = vc as? SettingsPageViewController
+                guard let failure = page?.failure else { settings?.reloadRows(); return }
+                fail(nil, page: settings, title: String(localized: "Couldn't Sign In"), message: failure)
+            }
+            vc.present(page, animated: true)
+        }))] + (id == nil ? [] : [SettingsRowItem(id: "personPlexRemove", title: "Remove Their Plex Account", kind: .action(destructive: true) { vc in
+            presentConfirm(on: vc, title: "Remove this Plex account?", message: "\(viewer.name) will share this app’s Plex account again. Nothing changes on Plex.",
+                           confirmTitle: "Remove", destructive: true) {
+                store.setPlexAccount(nil, of: viewer.id)
+                (vc as? SettingsPageViewController)?.reloadRows()
+            }
+        })])
+    }
+}
+
+/// The code a person approves with their own Plex account.
+private final class PlexPersonSignInViewController: PhoneSignInViewController {
+    private let viewerID: String
+    private(set) var failure: String?
+
+    init(viewerID: String) {
+        self.viewerID = viewerID
+        super.init(service: "Plex")
+    }
+
+    override func follow() async {
+        do {
+            let account = try await PlexPeople.shared.link { [weak self] in self?.show(.plex($0)) }
+            ViewerStore.shared.setPlexAccount(account, of: viewerID)
+        } catch {
+            if Task.isCancelled || isCancellationError(error) { return }
+            failure = error.localizedDescription
+        }
+        dismiss(animated: true)
     }
 }

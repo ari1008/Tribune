@@ -162,6 +162,7 @@ Standing exceptions:
   buttons, has no sleep timer. In multiview a timer set before goes on, but has no button.
 - The page of a joined library and its settings are not on the Mac app yet: it lists each server's libraries. The choices
   sync, so they are there once those pages exist.
+- People, and so the Plex account of each, are not in the Mac app: it has no page for them.
 - Requests are not in the Mac app: neither the page, nor the buttons on a title's page (Request, Problem?), nor "Your Movie Is Ready".
 - "Your Movie Is Ready" is a notification on iPhone and iPad, and a message inside the app on Apple TV: tvOS shows no
   notifications, so nothing comes there while the app is closed.
@@ -433,7 +434,7 @@ sidebar.
   `ViewerKeys.personal` and is read through `ViewerKeys.current`; its store reloads in `ViewerStore.reloadStores`.
   `enter` is the only way in: it checks the code (`codeHolder`), then moves each server to the person's own user.
   The first person can always come in, server reachable or not. Both apps ask who is watching after
-  `PlexUserProfileManager.asksAfter`; a Plex Home with several profiles keeps its own picker on tvOS.
+  `PlexUserProfileManager.asksAfter`; a Plex Home with several profiles keeps its own picker on tvOS, until a person has a Plex account of their own.
 - **A child's profile** (`Viewer.childAge`): `MediaProviderRegistry` hands out each server inside a `ChildSafeProvider`,
   which keeps the titles whose rating suits (`AgeRating`, unrated ones hidden). Get providers from the registry's
   functions, never from `providers`; a server's Live TV reads `signedInSecondaryProviders`. No IPTV films, music,
@@ -455,6 +456,10 @@ sidebar.
   server and never tried on another one; Plex runs its own sign-in, then `invitedServerID` picks the server.
 - **Seerr has one account per person** (`SeerrSession.use(viewer:)`), so a request carries their name; only the first
   person's syncs. Pages ask `isOffered` (the home has a Seerr), not `isSignedIn`.
+- **A Plex account for each person** (`PlexPeople`, rules shared with Android in `Docs/PLEX_PEOPLE_FORMAT.md`): it lies over the
+  app's own sign-in, whose keys are never written meanwhile. Read whose settings and content apply through
+  `PlexProfileSession.profileUserID` and `contentUserID`, never from the keys. With a token missing, content is withheld:
+  never fall back on the app's account. A Plex Home keeps its own picker until someone is linked (`hasPlexAccounts`).
 - **Seerr with a Plex account** (`SeerrSession.signInWithPlex`): Seerr keeps the token it is given, and its owner's is what it
   checks everyone else with. So it never gets the app's own, which a sign-out of Plex revokes: `PlexApproval` has plex.tv make
   one for Seerr's own client id, approved by the account signed in here (first person only) or with a code. Look at

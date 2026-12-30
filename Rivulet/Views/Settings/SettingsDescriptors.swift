@@ -831,6 +831,14 @@ enum SettingsDescriptorStore {
             icon: "figure.child",
             description: "Shows only movies and shows rated for this age, without settings. Your own profile needs a code first."
         ),
+        "personPlex": SettingDescriptor(
+            icon: "play.square.stack",
+            description: "Their own Plex account, in a Plex Home or not, keeps what they watched and their watchlist. They approve a code on their phone, once on each device."
+        ),
+        "plexHomeProfile": SettingDescriptor(
+            icon: "person.2",
+            description: "The Plex Home profile of the account this app is signed in with. People with a Plex account of their own don't use it."
+        ),
         "personUserRow": SettingDescriptor(
             icon: "person.crop.circle",
             description: "The server account that keeps what this person watched. Add accounts in Settings > Servers first."

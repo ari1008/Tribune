@@ -135,6 +135,7 @@ class PlexAuthManager: ObservableObject {
             KeychainHelper.delete(keychainServerTokenKey)
             PlexProfileSession.delete()
             PlexProfileSession.deleteProfilePlexTokens()
+            PlexPeople.deleteTokens()
             KeychainHelper.deleteAllPins()
             state = .idle
             return
@@ -149,11 +150,7 @@ class PlexAuthManager: ObservableObject {
         selectedServerURL = userDefaults.string(forKey: serverURLKey)
 
         // A saved Home profile starts on its own stored token or on none.
-        switch storedContent {
-        case .account: selectedServerToken = accountServerToken
-        case .profile(let token): selectedServerToken = token
-        case .withheld, .unresolved: selectedServerToken = nil
-        }
+        selectedServerToken = storedContentToken
 
         if authToken != nil {
             state = .authenticated
@@ -766,6 +763,7 @@ class PlexAuthManager: ObservableObject {
         KeychainHelper.delete(keychainServerTokenKey)
         PlexProfileSession.delete()
         PlexProfileSession.deleteProfilePlexTokens()
+        PlexPeople.shared.signedOut()
         PlexCertificateDelegate.forgetCertificateHashes()
 
         // Clear non-sensitive data from UserDefaults
@@ -844,9 +842,29 @@ class PlexAuthManager: ObservableObject {
         KeychainHelper.get(keychainServerTokenKey) ?? authToken
     }
 
-    /// Who the stored state lets load content: the account, the saved profile, or nobody yet.
+    /// The token the stored state gives.
+    private var storedContentToken: String? {
+        switch storedContent {
+        case .account: accountServerToken
+        case .profile(let token): token
+        case .withheld, .unresolved: nil
+        }
+    }
+
+    /// Plex was put on a person's own account, or back on this sign-in (`PlexPeople`).
+    func contentSignInChanged() {
+        let token = storedContentToken
+        if token != selectedServerToken { selectedServerToken = token }
+    }
+
+    /// Who the stored state lets load content: the account, the saved profile, or nobody yet. A person's own account
+    /// comes before them, and never falls back on theirs.
     private var storedContent: PlexProfileSession.Content {
-        PlexProfileSession.content(
+        if let person = PlexPeople.activeID(in: userDefaults) {
+            guard authToken != nil, let token = PlexPeople.serverToken(of: person, on: selectedServerMachineID) else { return .withheld }
+            return .profile(token)
+        }
+        return PlexProfileSession.content(
             accountToken: authToken,
             savedUserID: userDefaults.object(forKey: PlexProfileSession.savedUserIDKey) as? Int,
             session: PlexProfileSession.load(),
@@ -858,8 +876,8 @@ class PlexAuthManager: ObservableObject {
         isAuthenticated && selectedServerToken == nil
     }
 
-    /// Whose content loads: 0 for the account, else the Home profile's user id.
-    var contentOwnerID: Int { userDefaults.integer(forKey: PlexProfileSession.contentUserIDKey) }
+    /// Whose content loads: 0 for the account, else the user id of the Home profile or of the person's own account.
+    var contentOwnerID: Int { PlexProfileSession.contentUserID(in: userDefaults) }
 
     /// The selected server's machineIdentifier, remembered across launches.
     var selectedServerMachineID: String? {
@@ -884,6 +902,7 @@ class PlexAuthManager: ObservableObject {
     /// The plex.tv token for account-level content (Watchlist, favourite channels):
     /// the account's own, or the profile in use's own switched token.
     var accountContentToken: String? {
+        if let person = PlexPeople.activeID(in: userDefaults) { return selectedServerToken == nil ? nil : PlexPeople.plexToken(of: person) }
         let id = contentOwnerID
         return PlexProfileSession.accountContentToken(
             accountToken: authToken, contentUserID: id, contentUnlocked: selectedServerToken != nil,
@@ -910,7 +929,7 @@ class PlexAuthManager: ObservableObject {
     /// Installs a Home profile's server token. Returns true when content now
     /// belongs to a different user than the one it was loaded and cached for.
     func enterProfile(_ user: PlexHomeUser, serverToken: String, plexToken: String, usedPin: Bool) -> Bool {
-        guard let authToken else { return false }
+        guard let authToken, PlexPeople.activeID(in: userDefaults) == nil else { return false }
         let isAccount = isAccount(user)
         if !isAccount { PlexProfileSession.saveProfilePlexToken(plexToken, userID: user.id) }
         let access = PlexProfileSession.access(isAccount: isAccount, usedPin: usedPin, serverToken: serverToken)
@@ -964,7 +983,12 @@ class PlexAuthManager: ObservableObject {
         if let token {
             KeychainHelper.set(token, forKey: keychainServerTokenKey)
         }
-        if storedContent == .account {
+        if PlexPeople.activeID(in: userDefaults) != nil {
+            guard serverChanged else { return }
+            // A person's account has a token for each server: theirs for this one is asked for if it is new.
+            selectedServerToken = storedContentToken
+            await PlexUserProfileManager.shared.reapplySelectedProfile()
+        } else if storedContent == .account {
             selectedServerToken = token
             // A no-op unless server or token changed; a first sign-in changes both.
             LiveTVDataStore.shared.plexContentTokenChanged()

@@ -16,9 +16,10 @@ struct ProfilePickerOverlay: View {
     enum Choice {
         case plexUsers, people, serverUsers
 
-        /// What there is to choose from now; nil when there is only one way in.
+        /// What there is to choose from now; nil when there is only one way in. A Plex Home comes first, unless people
+        /// have Plex accounts of their own: then a name decides for Plex too.
         static var offered: Choice? {
-            if PlexUserProfileManager.shared.hasMultipleProfiles { return .plexUsers }
+            if PlexUserProfileManager.shared.hasMultipleProfiles, !ViewerStore.shared.hasPlexAccounts { return .plexUsers }
             if ViewerStore.shared.isShared { return .people }
             return ServerUserProfiles.canSwitch ? .serverUsers : nil
         }

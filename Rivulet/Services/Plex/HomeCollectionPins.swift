@@ -47,7 +47,7 @@ enum HomeCollectionPins {
 
     private static func storageKey(for destination: Destination) -> String {
         let baseKey = destination == .home ? "homeCollectionPins" : "libraryCollectionPins"
-        guard let userId = defaults.object(forKey: "selectedPlexUserId") as? Int else {
+        guard let userId = PlexProfileSession.profileUserID(in: defaults) else {
             return baseKey
         }
         return "\(baseKey)_user_\(userId)"

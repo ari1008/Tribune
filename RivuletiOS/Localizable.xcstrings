@@ -62,6 +62,16 @@
         }
       }
     },
+    "%@ has no access to %@. Share its libraries with this account in Plex, then try again." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ n’a pas accès à %2$@. Partagez ses bibliothèques avec ce compte dans Plex, puis réessayez."
+          }
+        }
+      }
+    },
     "%@ has no watchlist" : {
       "localizations" : {
         "de" : {
@@ -466,6 +476,16 @@
         }
       }
     },
+    "%@ is the account this app already uses. Approve the code with this person's own Plex account: sign out of plex.tv in the browser first if needed." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ est le compte que cette app utilise déjà. Validez le code avec le compte Plex de cette personne : si besoin, déconnectez-vous d’abord de plex.tv dans le navigateur."
+          }
+        }
+      }
+    },
     "%@ is too slow. Now on %@, from %@." : {
       "localizations" : {
         "fr" : {
@@ -660,6 +680,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ Mbit/s"
+          }
+        }
+      }
+    },
+    "%@ no longer has access to this server." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ n’a plus accès à ce serveur."
           }
         }
       }
@@ -1122,6 +1152,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Code de %@"
+          }
+        }
+      }
+    },
+    "%@'s Plex account isn't linked on this device. The first person links it in Settings, on their page." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le compte Plex de %1$@ n’est pas relié sur cet appareil. La première personne le relie dans les Réglages, sur la page de %1$@."
           }
         }
       }
@@ -24716,6 +24756,16 @@
         }
       }
     },
+    "Not on This Device" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pas sur cet appareil"
+          }
+        }
+      }
+    },
     "Not on your servers" : {
       "localizations" : {
         "de" : {
@@ -31206,6 +31256,16 @@
         }
       }
     },
+    "Remove Their Plex Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer son compte Plex"
+          }
+        }
+      }
+    },
     "Rename" : {
       "localizations" : {
         "de" : {
@@ -32156,6 +32216,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Rivulet 免費且開源。打賞有助於它持續發展。"
+          }
+        }
+      }
+    },
+    "Sign in to Plex first." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous d’abord à Plex."
           }
         }
       }
@@ -34842,16 +34912,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "登入 Plex"
-          }
-        }
-      }
-    },
-    "Sign in to Plex first." : {
-      "localizations" : {
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Connectez-vous d’abord à Plex."
           }
         }
       }
@@ -40783,6 +40843,16 @@
         }
       }
     },
+    "This App’s Account" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Celui de l’app"
+          }
+        }
+      }
+    },
     "This channel has no stream." : {
       "localizations" : {
         "de" : {
@@ -45541,6 +45611,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Avec le son"
+          }
+        }
+      }
+    },
+    "With their own Plex account, in a Plex Home or not, this person has their own Continue Watching, watched titles and watchlist. They approve a code once on each device." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec son propre compte Plex, dans un Plex Home ou non, cette personne a ses propres reprises, titres vus et liste de souhaits. Elle valide un code une seule fois sur chaque appareil."
           }
         }
       }

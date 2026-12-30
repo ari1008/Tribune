@@ -74,11 +74,6 @@ class LibrarySettingsManager: ObservableObject {
         let accountID: String?
     }
 
-    /// UserDefaults key under which `PlexUserProfileManager` persists the
-    /// last-selected Plex Home profile id (`selectedUserIdKey` there).
-    /// Read-only mirror — keep in sync with that owner of the key.
-    private let persistedSelectedUserIdKey = "selectedPlexUserId"
-
     // MARK: - Initialization
 
     private init() {
@@ -89,7 +84,7 @@ class LibrarySettingsManager: ObservableObject {
 
         // Privacy: seed the persisted profile id so the first load reads that profile's
         // keys. Base keys here would show its hidden libraries until the profile resolves.
-        currentUserId = userDefaults.object(forKey: persistedSelectedUserIdKey) as? Int
+        currentUserId = PlexProfileSession.profileUserID(in: userDefaults)
 
         // Load settings for current user (if any)
         loadSettingsForCurrentUser()
@@ -186,7 +181,8 @@ class LibrarySettingsManager: ObservableObject {
 
     /// Called when profile is switched - reloads settings for the new user
     func onProfileSwitched() {
-        let newUserId = PlexUserProfileManager.shared.selectedUserId
+        // The saved one until the Home's profiles are listed.
+        let newUserId = PlexUserProfileManager.shared.selectedUserId ?? PlexProfileSession.profileUserID(in: userDefaults)
         switchToUser(newUserId)
     }
 

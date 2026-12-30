@@ -9,7 +9,11 @@ enum ServerUserSwitchResult: Equatable {
     case unchanged
     /// The server no longer accepts this user's token.
     case signInAgain
+    /// The Plex account of this person has no working sign-in on this device.
+    case linkPlex
     case unreachable
+    /// The account is good, and the server is no longer shared with it.
+    case noAccess
     case failed
 
     var didSwitch: Bool { self == .switched }
@@ -21,7 +25,9 @@ enum ServerUserSwitchResult: Equatable {
         switch self {
         case .switched, .unchanged: nil
         case .signInAgain: String(localized: "\(userName)'s sign-in has expired. Remove this user and add them again.")
+        case .linkPlex: String(localized: "\(userName)'s Plex account isn't linked on this device. The first person links it in Settings, on their page.")
         case .unreachable: String(localized: "Couldn't reach the server. Check the connection and try again.")
+        case .noAccess: String(localized: "\(userName) no longer has access to this server.")
         case .failed: String(localized: "Couldn't switch to \(userName).")
         }
     }
@@ -90,6 +96,7 @@ enum ServerUserProfiles {
 
     /// The picture a person's own server user has; a 404 when there is none.
     static func pictureURL(of viewer: Viewer) -> URL? {
+        if let plex = PlexPeople.shared.account(ViewerStore.shared.plexAccountID(of: viewer))?.thumb.flatMap(URL.init(string:)) { return plex }
         for server in EmbySession.accounts.map(\.providerID) {
             if let id = ViewerStore.shared.serverUser(of: viewer, on: .emby, server: server),
                let user = EmbySession.users(on: server).first(where: { $0.userID == id }) {

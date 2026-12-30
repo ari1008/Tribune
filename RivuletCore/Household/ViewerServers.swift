@@ -25,7 +25,8 @@ struct ViewerServers {
 
     static let signedIn = ViewerServers(servers: OtherServerKind.all.map {
         Server(kind: $0.kind, users: $0.users, enterUser: $0.enterUser, checkPassword: $0.addUser, id: $0.serverID, name: $0.account()?.name)
-    })
+        // Last, so that Plex never moves for someone another server keeps out.
+    } + [PlexPeople.shared.server].compactMap { $0 })
 
     func server(_ kind: MediaProviderKind, id: String?) -> Server? {
         servers.first { $0.kind == kind && (id == nil || $0.id == id) }
@@ -41,6 +42,8 @@ struct ViewerServers {
     /// `viewer`'s own user on `server`; nil when they share the first person's.
     func user(of viewer: Viewer, on server: Server) -> String? {
         let own = viewer.serverUsers ?? [:], ofKind = own[server.kind.rawValue]
+        // The app's own Plex sign-in is the first person's, whether it was written down or not.
+        if server.kind == .plex { return viewer.isFirst ? PlexPeople.homeID : ofKind }
         guard let id = server.id else { return ofKind }
         if let ofKind, server.users().contains(where: { $0.id == ofKind }) { return ofKind }
         // The kind's user is another server's, or was signed in on another device only.
@@ -70,7 +73,8 @@ struct ViewerServers {
 
     /// The server user whose password can stand in for `viewer`'s forgotten code.
     func account(of viewer: Viewer) -> (server: Server, name: String)? {
-        for server in servers {
+        // Plex takes no password from the app.
+        for server in servers where server.kind != .plex {
             let users = server.users()
             let user = user(of: viewer, on: server).map { id in users.first { $0.id == id } } ?? users.first(where: \.isActive)
             if let user { return (server, user.name) }
@@ -87,13 +91,15 @@ struct ViewerServers {
         for server in servers where !withheld.contains(server.id ?? "") {
             let own = user(of: viewer, on: server), users = server.users()
             // Signed out of this server: nothing to keep apart.
-            guard let wanted = own ?? first.flatMap({ user(of: $0, on: server) }),
-                  let active = users.first(where: \.isActive), active.id != wanted else { continue }
+            let active = users.first(where: \.isActive)?.id
+            guard !users.isEmpty, let wanted = own ?? first.flatMap({ user(of: $0, on: server) }), active != wanted else { continue }
             let problem: String?
             if let user = users.first(where: { $0.id == wanted }) {
                 let result = await server.enterUser(wanted)
-                if result.didSwitch { left.append((server, active.id)) }
+                if result.didSwitch, let active { left.append((server, active)) }
                 problem = result.message(userName: user.name)
+            } else if server.kind == .plex {
+                problem = own == nil ? nil : ServerUserSwitchResult.linkPlex.message(userName: viewer.name)
             } else {
                 let place = isAlone(server) ? server.kind.displayName : server.name ?? server.kind.displayName
                 problem = own == nil ? nil : String(localized: "\(viewer.name)'s \(place) user isn't signed in on this device. Add it under Account, in the first person's profile.")

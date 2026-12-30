@@ -111,9 +111,9 @@ final class SeerrSession {
         return try await makeClient(url, nil).serverInfo()
     }
 
-    /// The Plex account signed in here, for the first person: the others at home have their own.
+    /// The Plex account of who is here: the one signed in for the first person, their own for someone who has one.
     var plexAccount: (name: String?, token: String)? {
-        guard viewer == nil, let token = PlexAuthManager.shared.accountContentToken else { return nil }
+        guard viewer == nil || PlexPeople.shared.active != nil, let token = PlexAuthManager.shared.accountContentToken else { return nil }
         return (PlexUserProfileManager.shared.selectedUser?.displayName ?? PlexAuthManager.shared.username, token)
     }
 

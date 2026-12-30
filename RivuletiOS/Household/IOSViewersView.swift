@@ -89,6 +89,7 @@ struct IOSViewerPage: View {
                 if store.childAge == nil { codeSection(viewer) }
                 if store.isManager {
                     accessSection(viewer)
+                    plexSection(viewer)
                     serverSection(viewer)
                     inviteSection(viewer)
                 }
@@ -188,6 +189,31 @@ struct IOSViewerPage: View {
                 Text(viewer.isChild
                      ? "For the app on their own phone. The age chosen here stays on this device: set the limits of their account on the server too."
                      : "For the app on their own phone: they scan the code and sign in.")
+            }
+        }
+    }
+
+    /// Their own Plex account. Not for a child, who never sees Plex.
+    @ViewBuilder private func plexSection(_ viewer: Viewer) -> some View {
+        let _ = revision
+        if !viewer.isFirst, !viewer.isChild, PlexAuthManager.shared.hasCredentials {
+            let plexID = store.plexAccountID(of: viewer), account = PlexPeople.shared.account(plexID)
+            Section {
+                NavigationLink {
+                    IOSPersonPlexView(viewer: viewer) { revision += 1 }
+                } label: {
+                    LabeledContent("Plex Account") {
+                        if let account { Text(verbatim: account.name) } else { Text(plexID == nil ? "This App’s Account" : "Not on This Device") }
+                    }
+                }
+                if plexID != nil {
+                    Button("Remove Their Plex Account", role: .destructive) {
+                        store.setPlexAccount(nil, of: id)
+                        revision += 1
+                    }
+                }
+            } footer: {
+                Text("With their own Plex account, in a Plex Home or not, this person has their own Continue Watching, watched titles and watchlist. They approve a code once on each device.")
             }
         }
     }

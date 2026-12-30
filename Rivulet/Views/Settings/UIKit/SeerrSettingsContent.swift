@@ -165,9 +165,7 @@ private final class SeerrPlexSignInViewController: PhoneSignInViewController {
     override func follow() async {
         do {
             try await SeerrSession.shared.signInWithPlex(address: address, account: account) { [weak self] code in
-                self?.show(Step(link: code.page.absoluteString,
-                                message: String(localized: "Scan with the phone of the person whose account it is, then approve."),
-                                detail: "plex.tv/link", code: code.text))
+                self?.show(.plex(code))
             }
             isDone = true
         } catch {

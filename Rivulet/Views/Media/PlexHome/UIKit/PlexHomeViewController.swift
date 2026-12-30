@@ -752,7 +752,7 @@ final class PlexHomeViewController: UIViewController {
     /// Recommendations state (latched local copy — service caches itself).
     private var recommendations: [PlexMetadata] = []
     /// The profile `recommendations` was built for.
-    private var recommendationsUserID = UserDefaults.standard.integer(forKey: PlexProfileSession.contentUserIDKey)
+    private var recommendationsUserID = PlexProfileSession.contentUserID()
     private var isLoadingRecommendations = false
     private var recommendationsError: String?
     /// Home's Year in Review, once loaded for this profile; nil shows no card.
@@ -3662,6 +3662,12 @@ final class PlexHomeViewController: UIViewController {
             }
             .store(in: &dataStoreObservers)
 
+        dataStore.$contentOwnerVersion
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] _ in self?.forgetHero() }
+            .store(in: &dataStoreObservers)
+
         if case .home = mode {
             // The catalog grows by pages while a large library is read for the first time.
             DeviceCatalog.shared.catalog.$revision
@@ -4069,7 +4075,7 @@ final class PlexHomeViewController: UIViewController {
                         self.lastHeroSources = Self.heroSourcesSignature
                         self.applySnapshot(animated: false)
                     }
-                    let userID = UserDefaults.standard.integer(forKey: PlexProfileSession.contentUserIDKey)
+                    let userID = PlexProfileSession.contentUserID()
                     if userID != self.recommendationsUserID {
                         self.recommendationsUserID = userID
                         self.recommendations = []
@@ -5717,6 +5723,21 @@ final class PlexHomeViewController: UIViewController {
         if trendingIsShort { Task { await refreshHubFallbackHero(cacheKey: cacheKey) } }
     }
 
+    /// Someone else is watching: the slides carry where the last person stopped, and Play would start there.
+    private func forgetHero() {
+        heroOwner = UUID()
+        heroItems = []
+        heroCurrentIndex = 0
+        heroState = .idle
+        lastUpgradedIndexGeneration = -1
+        trendingIsShort = false
+        lastFallbackKeys = []
+        lastFallbackCheckAt = .distantPast
+        applySnapshot(animated: false)
+        reconfigureHeroCell()
+        selectHeroItemsIfNeeded()
+    }
+
     /// Coalescing entry point for the trending-hero upgrade. Concurrent triggers
     /// join the in-flight run instead of spawning parallel ones.
     private func requestHeroUpgrade() {
@@ -5915,7 +5936,10 @@ final class PlexHomeViewController: UIViewController {
         // (Which of two mirrored copies the index returns is a separate
         // problem; this only drops copies that are hidden outright.)
         // Nil is a failed lookup (TMDB or the owned-items fetch): change nothing and try again.
-        guard let found = await Self.computeTMDBHero(cap: Self.heroItemCap, type: heroType) else {
+        let owner = heroOwner
+        let answer = await Self.computeTMDBHero(cap: Self.heroItemCap, type: heroType)
+        guard owner == heroOwner else { return }
+        guard let found = answer else {
             homeUIKitLog.debug("[Hero] upgradeHeroFromTMDB: lookup failed, hero unchanged")
             lastUpgradedIndexGeneration = -1
             resolveHeroWithHubFallback(cacheKey: cacheKey)
@@ -5947,7 +5971,10 @@ final class PlexHomeViewController: UIViewController {
         lastFallbackKeys = keys
         lastFallbackCheckAt = .now
         // A failed read changes nothing and is asked again.
-        guard let fallback = await standing(candidates) else { lastFallbackCheckAt = .distantPast; return }
+        let owner = heroOwner
+        let answer = await standing(candidates)
+        guard owner == heroOwner else { return }
+        guard let fallback = answer else { lastFallbackCheckAt = .distantPast; return }
         guard !fallback.isEmpty else { return }
         await reconcileHero(fresh: fallback, cacheKey: cacheKey)
     }
@@ -5970,6 +5997,8 @@ final class PlexHomeViewController: UIViewController {
         return unwatched.isEmpty ? alive : unwatched
     }
 
+    /// Changes with the person: an answer asked for before it is dropped.
+    private var heroOwner = UUID()
     private var trendingIsShort = false
     private var lastFallbackKeys: [String] = []
     private var lastFallbackCheckAt = Date.distantPast
@@ -5981,6 +6010,7 @@ final class PlexHomeViewController: UIViewController {
         // immortal across launches. Runs before the no-op guard so the cache heals.
         persistHeroItems(fresh, cacheKey: cacheKey)
 
+        let owner = heroOwner
         var stands = false
         if !heroItems.isEmpty {
             let shown = heroItems[max(0, min(heroCurrentIndex, heroItems.count - 1))]
@@ -5988,6 +6018,7 @@ final class PlexHomeViewController: UIViewController {
                let serverURL = authManager.selectedServerURL, let token = authManager.selectedServerToken {
                 let latest = try? await PlexNetworkManager.shared.getFullMetadata(
                     serverURL: serverURL, authToken: token, ratingKey: key)
+                guard owner == heroOwner else { return }
                 // Only if it is still the slide on screen after the wait.
                 let now = heroItems.isEmpty ? nil : heroItems[max(0, min(heroCurrentIndex, heroItems.count - 1))]
                 stands = latest.map { !$0.isWatched } == true && now?.ratingKey == key
@@ -6090,7 +6121,7 @@ final class PlexHomeViewController: UIViewController {
         if force || recommendations.isEmpty { isLoadingRecommendations = true }
         recommendationsError = nil
         // A profile switch mid-fetch: the new profile's refresh owns the row.
-        let contentUserID = { UserDefaults.standard.integer(forKey: PlexProfileSession.contentUserIDKey) }
+        let contentUserID = { PlexProfileSession.contentUserID() }
         let userID = contentUserID()
 
         do {

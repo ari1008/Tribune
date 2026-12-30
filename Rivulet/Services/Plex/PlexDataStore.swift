@@ -54,6 +54,9 @@ class PlexDataStore: ObservableObject {
     /// Views should watch this to trigger UI updates when items change
     @Published private(set) var hubsVersion: UUID = UUID()
 
+    /// Moves on when someone else's content takes over, for pages that keep titles of their own.
+    @Published private(set) var contentOwnerVersion = UUID()
+
     /// Increments when library hubs content changes
     @Published private(set) var libraryHubsVersion: UUID = UUID()
 
@@ -685,6 +688,7 @@ class PlexDataStore: ObservableObject {
         initialHomeRetryTask?.cancel()
         initialHomeRetryTask = nil
         didCompleteInitialHubFetch = false
+        contentOwnerVersion = UUID()
 
         // The tvOS Home screen row and the "in your library" index are the
         // previous profile's too.

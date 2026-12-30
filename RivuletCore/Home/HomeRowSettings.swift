@@ -12,7 +12,7 @@ import Foundation
 /// `SyncCatalog.profileFamilies` lists them.
 nonisolated enum HomeSettingsScope {
     static func key(_ base: String) -> String {
-        guard let userId = UserDefaults.standard.object(forKey: PlexProfileSession.savedUserIDKey) as? Int else {
+        guard let userId = PlexProfileSession.profileUserID() else {
             return base
         }
         return "\(base)_user_\(userId)"

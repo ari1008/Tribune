@@ -31,17 +31,19 @@ final class ViewerStore: ObservableObject {
     private let forget: @MainActor (_ suffix: String) -> Void
     private let servers: ViewerServers
     private let hasPlex: @MainActor () -> Bool
+    private let people: PlexPeople
     /// Wrong codes, by person.
     private var tries: [String: CodeTries] = [:]
 
     init(defaults: UserDefaults = .standard, switched: @escaping @MainActor (String?) -> Void = ViewerStore.reloadStores,
          forget: @escaping @MainActor (String) -> Void = ViewerStore.forgetStores, servers: ViewerServers = .signedIn,
-         hasPlex: @escaping @MainActor () -> Bool = { PlexAuthManager.shared.hasCredentials }) {
+         hasPlex: @escaping @MainActor () -> Bool = { PlexAuthManager.shared.hasCredentials }, people: PlexPeople = .shared) {
         self.defaults = defaults
         self.switched = switched
         self.forget = forget
         self.servers = servers
         self.hasPlex = hasPlex
+        self.people = people
         viewers = Self.load(defaults)
         activeID = defaults.string(forKey: ViewerKeys.activeKey) ?? Viewer.firstID
     }
@@ -138,6 +140,22 @@ final class ViewerStore: ObservableObject {
         change(activeID) { $0.serverUsers = servers.serverUsers(of: $0, with: userID, on: server) }
     }
 
+    // MARK: Plex accounts
+
+    /// The id of the Plex account `viewer` has of their own, signed in on this device or not.
+    func plexAccountID(of viewer: Viewer) -> String? { viewer.isFirst ? nil : viewer.serverUsers?[MediaProviderKind.plex.rawValue] }
+
+    /// Gives a person a Plex account of their own; nil has them share the app's again.
+    func setPlexAccount(_ account: PlexPeople.Account?, of id: String) {
+        setServerUser(account.map { String($0.id) }, on: .plex, of: id)
+        forgetUnusedPlexAccounts()
+    }
+
+    /// Whether Plex goes by who is watching. Without this, a Plex Home keeps its own profiles and its own picker.
+    var hasPlexAccounts: Bool { hasPlex() && viewers.contains { plexAccountID(of: $0) != nil } }
+
+    private func forgetUnusedPlexAccounts() { people.forget(allBut: Set(viewers.compactMap(plexAccountID))) }
+
     // MARK: Several servers of a kind
 
     /// The servers the child here was not given.
@@ -171,6 +189,7 @@ final class ViewerStore: ObservableObject {
         guard let suffix = viewer.suffix else { return }
         if activeID == viewer.id { use(Viewer.firstID) }
         save(viewers.filter { $0.id != viewer.id })
+        forgetUnusedPlexAccounts()
         for base in ViewerKeys.personal { defaults.removeObject(forKey: ViewerKeys.key(base, viewer: suffix)) }
         forget(suffix)
     }
@@ -231,10 +250,15 @@ final class ViewerStore: ObservableObject {
 
     /// iCloud changed the people under us. Someone deleted elsewhere is no longer using this device.
     func reload() {
-        let before = active
+        let before = active, known = viewers
         viewers = Self.load(defaults)
-        if active == nil {
+        // Deleted on another device: their Plex account leaves this one too.
+        let gone = known.filter { old in !viewers.contains { $0.id == old.id } }.compactMap(plexAccountID)
+        if !gone.isEmpty { people.forget(allBut: Set(viewers.compactMap(plexAccountID) + people.accounts.map { String($0.id) }.filter { !gone.contains($0) })) }
+        if active == nil, activeID != Viewer.firstID {
             use(Viewer.firstID)
+            // Their servers go back to the first person's users too.
+            if let first { Task { if await servers.follow(first, first: first) == nil { people.showContentOfWhoIsHere() } } }
         } else if active?.childAge != before?.childAge || active?.watchesLiveTV != before?.watchesLiveTV
                     || childAge != nil && active?.serverUsers != before?.serverUsers {
             switched(active?.suffix)
@@ -253,6 +277,7 @@ final class ViewerStore: ObservableObject {
         AdultLock.shared.lockAgain()
         // What each person may see: the servers through a child's eyes, and Live TV for who has it.
         MediaProviderRegistry.shared.populateFromCurrentAuth()
+        PlexPeople.shared.showContentOfWhoIsHere()
         LiveTVDataStore.shared.personChanged()
         TrackingHub.use(viewer: suffix)
         SeerrSession.shared.use(viewer: suffix)
