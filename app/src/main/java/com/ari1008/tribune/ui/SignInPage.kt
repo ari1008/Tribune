@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -173,7 +174,8 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account wit
                 ActionButton(stringResource(R.string.cancel), { choices = emptyList(); error = null }, Modifier.fillMaxWidth())
             }
         } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // On a narrow phone the three do not fit on one line, and the last one, Plex, would not be seen at all.
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(stringResource(R.string.sign_in_connect), way == Way.CONNECT, { way = Way.CONNECT; error = null }, if (takesFocus) Modifier.remembersFocus("connect", first = true) else Modifier)
                 Chip(stringResource(R.string.sign_in_address), byAddress, { way = Way.ADDRESS; error = null })
                 Chip("Plex", way == Way.PLEX, { way = Way.PLEX; error = null })
