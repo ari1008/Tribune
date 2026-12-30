@@ -55,6 +55,7 @@ import com.ari1008.tribune.data.GroupStore
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.data.EmbySignIn
 import com.ari1008.tribune.data.Identity
+import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.PlexApproval
@@ -227,7 +228,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     }
     /** The one that may ask for films in their name: the first person's is no one else's. */
     val myPlex: Account? get() = plexHere?.takeIf { one -> viewer == null || accounts.own(viewer).any { it.owner == one.owner } }
-    fun requests(who: String?) = centers.getOrPut(who) { RequestCenter(vault, requestHttp, background, { keys.mdbList }, { Belongings.isShared(this) }, who) }
+    fun requests(who: String?) = centers.getOrPut(who) { RequestCenter(vault, requestHttp, background, { keys.mdbList }, { Belongings.isShared(this) }, { server.value }, { key -> catalog.copies(Title("", if (key.isFilm) Kind.MOVIE else Kind.SERIES, "", ids = Ids(tmdb = key.tmdb))) }, who) }
     val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.seerr) } }
 
     /** The person's Trakt and Simkl accounts, and what they said of what they watched. */

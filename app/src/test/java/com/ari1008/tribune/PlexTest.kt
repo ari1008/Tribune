@@ -8,6 +8,7 @@ import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.Device
 import com.ari1008.tribune.data.DeviceProfile
 import com.ari1008.tribune.data.DirectPlayProfile
+import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.PlaybackEvent
 import com.ari1008.tribune.data.PlaybackInfoRequest
@@ -28,6 +29,7 @@ import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.SkipRange
 import com.ari1008.tribune.data.SubtitleProfile
+import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TranscodingProfile
 import com.ari1008.tribune.downloads.Conversion
 import kotlinx.coroutines.runBlocking
@@ -195,6 +197,13 @@ class PlexTest {
         for (yes in listOf("true", "1", "\"1\"")) assertTrue(PlexJson.decodeFromString<PlexStream>("""{"selected":$yes}""").isSelected)
         assertFalse(PlexJson.decodeFromString<PlexStream>("""{"selected":0}""").isSelected)
     }
+    @Test fun `a copy a search gives without its numbers is found on its page`() = runBlocking {
+        answer("/hubs/search", box(""""Hub":[{"type":"movie","Metadata":[{"ratingKey":"8","type":"movie","title":"Heat"},{"ratingKey":"9","type":"movie","title":"Heat"}]}]"""))
+        answer("/library/metadata/8", box(""""Metadata":[{"ratingKey":"8","type":"movie","title":"Heat","Guid":[{"id":"tmdb://6"}]}]"""))
+        answer("/library/metadata/9", box(""""Metadata":[{"ratingKey":"9","type":"movie","title":"Heat","Guid":[{"id":"tmdb://5"}]}]"""))
+        assertEquals(listOf("9"), server().matching(Title("", Kind.MOVIE, "Heat", ids = Ids(tmdb = 5))).map { it.id })
+    }
+
     @Test fun `someone with no number is searched by name`() = runBlocking {
         answer("/hubs/search", box(""""Hub":[{"type":"actor","Directory":[{"id":49,"tag":"Lina Haddad"}]}]"""))
         answer("/library/all", box(""""Metadata":[$FILM]"""))

@@ -544,7 +544,8 @@
     <string name="requests_search">Film ou série à demander</string>
     <string name="requests_open">Ouvrir les demandes</string>
     <string name="request_waiting">En attente d’accord</string>
-    <string name="request_processing">En route</string>
+    <string name="request_approved">Approuvé</string>
+    <string name="request_downloading">Téléchargement : %1$d\u00A0%%</string>
     <string name="request_partial">Disponible en partie</string>
     <string name="request_available">Disponible</string>
     <string name="request_declined">Refusée</string>

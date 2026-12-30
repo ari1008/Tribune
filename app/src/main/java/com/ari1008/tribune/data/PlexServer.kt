@@ -157,6 +157,12 @@ class PlexServer(
     override suspend fun search(text: String): List<Title> = get("hubs/search", "query" to text, "limit" to "30", GUIDS).hubs
         .filter { it.type == "movie" || it.type == "show" || it.type == "episode" }.flatMap { it.items }.titles().distinctBy { it.id }
 
+    /** A search can leave the numbers out: the title's own page has them. */
+    override suspend fun matching(title: Title): List<Title> {
+        val named = search(title.name).filter { it.kind == title.kind }
+        return named.filter { TitleCopies.isSame(it, title) }.ifEmpty { named.filter { it.ids.isEmpty }.take(5).map { detail(it.id).title }.filter { TitleCopies.isSame(it, title) } }
+    }
+
     /** [id] is a filter such as "actor=49", or "actor=" and a name where the server gave no number. */
     override suspend fun withPerson(id: String): List<Title> = coroutineScope {
         val job = id.substringBefore('=')

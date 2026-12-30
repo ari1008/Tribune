@@ -45,9 +45,6 @@ class SeerrError(val reason: Reason) : ServiceError.Explained(reason.text) {
     }
 }
 
-/** Where a title or a request stands, as the app shows it. */
-enum class Availability { NOT_REQUESTED, WAITING, PROCESSING, PARTIAL, AVAILABLE, DECLINED, FAILED, BLOCKED }
-
 /** A film or series by its TMDB number, which is how Seerr names it. */
 @Serializable data class TitleKey(val isFilm: Boolean, val tmdb: Int) {
     val path get() = "${if (isFilm) "movie" else "tv"}/$tmdb"
@@ -68,7 +65,7 @@ enum class Availability { NOT_REQUESTED, WAITING, PROCESSING, PARTIAL, AVAILABLE
 @Serializable class MediaInfo(
     val status: Int? = null, val seasons: List<SeasonState>? = null, val requests: List<StandingRequest>? = null,
     /** Seerr's own number for the title, which a report names. As what follows, only a title page has it. */
-    val id: Int? = null, val issues: List<SeerrIssue>? = null,
+    val id: Int? = null, val issues: List<SeerrIssue>? = null, private val downloadStatus: List<Download>? = null,
     private val jellyfinMediaId: String? = null, private val jellyfinMediaId4k: String? = null, private val ratingKey: String? = null, private val ratingKey4k: String? = null,
 ) {
     /** Whether [item] is the copy Seerr knows, on the media server it is tied to. Jellyfin writes its ids with or without dashes. */
@@ -77,9 +74,9 @@ enum class Availability { NOT_REQUESTED, WAITING, PROCESSING, PARTIAL, AVAILABLE
         return listOfNotNull(jellyfinMediaId, jellyfinMediaId4k, ratingKey, ratingKey4k).any { plain(it) == plain(item) }
     }
     /** A title removed from the library reads as never requested, unless it was asked for again. */
-    val availability get() = when (status) {
-        2 -> Availability.WAITING; 3 -> Availability.PROCESSING; 4 -> Availability.PARTIAL; 5 -> Availability.AVAILABLE; 6 -> Availability.BLOCKED
-        else -> if (requests.orEmpty().any { it.isActive }) Availability.PROCESSING else Availability.NOT_REQUESTED
+    val standing get() = when (status) {
+        2 -> Standing(Availability.WAITING); 3 -> Standing.onItsWay(downloadStatus); 4 -> Standing(Availability.PARTIAL); 5 -> Standing(Availability.AVAILABLE); 6 -> Standing(Availability.BLOCKED)
+        else -> if (requests.orEmpty().any { it.isActive }) Standing.onItsWay(downloadStatus) else Standing(Availability.NOT_REQUESTED)
     }
     /** Seasons in the library, on their way, or in a request that still stands. */
     val covered: Set<Int> get() =
@@ -96,7 +93,8 @@ data class SeerrTitle(
     /** The server's own word on whether it takes a request for this. */
     val isTaken: Boolean = true,
 ) {
-    val availability get() = media?.availability ?: Availability.NOT_REQUESTED
+    val standing get() = media?.standing ?: Standing(Availability.NOT_REQUESTED)
+    val availability get() = standing.state
     /** The seasons a request can still ask for. Specials stay out, as in Seerr's own "all". */
     val requestable: List<SeerrSeason> get() = media?.covered.orEmpty().let { covered -> seasons.filter { it.seasonNumber > 0 && it.seasonNumber !in covered } }
     val canRequest get() = isTaken && if (key.isFilm) availability == Availability.NOT_REQUESTED else availability != Availability.BLOCKED && requestable.isNotEmpty()
@@ -108,21 +106,27 @@ private const val DELETED = 7
 /** One request. It names its title by number only. */
 @Serializable
 class SeerrRequest(val id: Long, val status: Int = 0, private val type: String = "movie", private val media: Media = Media(), private val seasons: List<SeasonState>? = null, val requestedBy: SeerrUser? = null, val is4k: Boolean? = null) {
-    @Serializable class Media(val tmdbId: Int = 0, val status: Int? = null)
+    @Serializable class Media(val tmdbId: Int = 0, val status: Int? = null, val downloadStatus: List<Download>? = null, val downloadStatus4k: List<Download>? = null)
     val key get() = TitleKey(type != "tv", media.tmdbId)
     val seasonNumbers: List<Int> get() = seasons.orEmpty().map { it.seasonNumber }.sorted()
     /** The request's own answer first, then how far its title has come. */
-    val availability get() = when (status) {
-        1 -> Availability.WAITING; 3 -> Availability.DECLINED; 4 -> Availability.FAILED; 5 -> Availability.AVAILABLE
-        else -> when (media.status) { 5 -> Availability.AVAILABLE; 4 -> Availability.PARTIAL; else -> Availability.PROCESSING }
+    val standing get() = when (status) {
+        1 -> Standing(Availability.WAITING); 3 -> Standing(Availability.DECLINED); 4 -> Standing(Availability.FAILED); 5 -> Standing(Availability.AVAILABLE)
+        else -> when (media.status) {
+            5 -> Standing(Availability.AVAILABLE); 4 -> Standing(Availability.PARTIAL)
+            else -> Standing.onItsWay(if (is4k == true) media.downloadStatus4k else media.downloadStatus, seasonNumbers.toSet())
+        }
     }
+    val availability get() = standing.state
+    /** Its title was taken off the library since. */
+    val isGone get() = media.status == DELETED
     /**
      * What was asked for can be watched. A request also ends when its title is deleted, and the title's own state speaks of
      * the ordinary copy, not of a 4K one.
      */
-    val isReady get() = media.status != DELETED && if (is4k == true) status == 5 else availability == Availability.AVAILABLE
+    val isReady get() = !isGone && if (is4k == true) status == 5 else availability == Availability.AVAILABLE
     /** It may still arrive. */
-    val isWaiting get() = !isReady && status != 3 && status != 5 && media.status != DELETED
+    val isWaiting get() = !isReady && status != 3 && status != 5 && !isGone
     /** Only an unanswered request can be taken back by the person who made it. */
     val canCancel get() = status == 1
 }

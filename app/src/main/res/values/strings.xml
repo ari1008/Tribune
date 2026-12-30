@@ -544,7 +544,8 @@
     <string name="requests_search">Movie or show to ask for</string>
     <string name="requests_open">Open requests</string>
     <string name="request_waiting">Waiting for approval</string>
-    <string name="request_processing">On its way</string>
+    <string name="request_approved">Approved</string>
+    <string name="request_downloading">Downloading: %1$d%%</string>
     <string name="request_partial">Partly available</string>
     <string name="request_available">Available</string>
     <string name="request_declined">Declined</string>

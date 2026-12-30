@@ -9,6 +9,7 @@ import com.ari1008.tribune.catalog.CatalogEntry
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.Kind
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.PlexApproval
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.Title
@@ -23,6 +24,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -39,7 +41,7 @@ data class SeerrAccount(val address: String, val serverName: String, val userId:
 data class Want(val key: TitleKey?, val name: String)
 
 /** The person's Seerr or Silo, and what the Requests page last showed, so that it opens on it. */
-class RequestCenter(private val vault: Vault, private val http: ServiceHttp, private val scope: CoroutineScope, private val mdbList: () -> MdbList?, /** Another device uses the same sign-in. */ private val isShared: () -> Boolean = { false }, /** Whose account; null for the first person. */ who: String? = null, private val now: () -> Long = System::currentTimeMillis) {
+class RequestCenter(private val vault: Vault, private val http: ServiceHttp, private val scope: CoroutineScope, private val mdbList: () -> MdbList?, /** Another device uses the same sign-in. */ private val isShared: () -> Boolean = { false }, /** The person's servers for films and series. */ private val library: () -> MediaServer? = { null }, /** The copies the device already heard of. */ private val known: (TitleKey) -> List<Title> = { emptyList() }, /** Whose account; null for the first person. */ who: String? = null, private val now: () -> Long = System::currentTimeMillis) {
     enum class Method { PLEX, MEDIA_SERVER, SEERR, KEY, SILO }
     data class Feed(
         val requested: List<Requested> = emptyList(), val rows: List<Pair<SeerrClient.Shelf, List<SeerrTitle>>> = emptyList(), val hasLoaded: Boolean = false,
@@ -59,7 +61,11 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
     private val _revision = MutableStateFlow(0)
     /** Moves when a request is made or taken back, so that pages showing its state ask again. */
     val revision = _revision.asStateFlow()
-    private val known = HashMap<TitleKey, SeerrTitle>()
+    private val read = HashMap<TitleKey, SeerrTitle>()
+
+    private val _copies = MutableStateFlow<Map<TitleKey, ServerCopies>>(emptyMap())
+    /** What the servers have of the titles asked about here. */
+    val copies = _copies.asStateFlow()
 
     private var open: Pair<SeerrAccount, RequestServer>? = null
     /** The signed-in server. A Silo's stays the same one, since it holds its session. */
@@ -122,7 +128,7 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
     }
     private fun keep(account: SeerrAccount?) {
         vault.write(saved, account?.let { ServiceJson.encodeToString(it) })
-        known.clear(); _feed.value = Feed(); _account.value = account; _revision.update { it + 1 }
+        read.clear(); _copies.value = emptyMap(); _feed.value = Feed(); _account.value = account; _revision.update { it + 1 }
     }
 
     /** What is on screen stays until the new answers arrive. */
@@ -133,13 +139,79 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
         val lists = client.shelves.map { shelf -> async { shelf to try { client.shelf(shelf) } catch (_: ServiceError) { emptyList() } } }
         val mine = async { try { Result.success(client.requested(account.userId)) } catch (e: ServiceError) { Result.failure(e) } }
         val rows = lists.awaitAll().filter { it.second.isNotEmpty() }
-        rows.forEach { (_, titles) -> titles.forEach { known[it.key] = it } }
+        rows.forEach { (_, titles) -> titles.forEach { read[it.key] = it } }
         val error = mine.await().exceptionOrNull() as? ServiceError
         if (this@RequestCenter.account.value != account) return@coroutineScope
         _feed.update { old ->
             Feed(mine.getCompleted().getOrDefault(old.requested), rows.ifEmpty { old.rows }, hasLoaded = true, error = error.takeIf { rows.isEmpty() || (it as? SeerrError)?.reason == SeerrError.Reason.SIGNED_OUT })
         }
     }
+
+    // Where things stand
+
+    /** One request: the servers' word comes before that of the server for requests, which hears of an arrival later. */
+    fun standing(one: Requested): Standing = (copies.value[one.request.key] ?: NONE).standing(one.title, one.request)
+
+    /** One title, the same on every page: as in the person's request while there is one to wait for. */
+    fun standing(title: SeerrTitle): Standing {
+        val own = feed.value.requested.firstOrNull { it.request.key == title.key && it.request.is4k != true && !it.request.isGone }?.let(::standing)
+        val here = (copies.value[title.key] ?: NONE).standing(title)
+        return if (own != null && here.state != Availability.AVAILABLE && (title.key.isFilm || own.isExpected)) own else here
+    }
+
+    /** Loads the page, then reads the requests again every [pause] while one is on its way, for as long as the page shows. */
+    suspend fun follow(pause: Long = PAUSE) {
+        load()
+        while (true) {
+            lookForAll()
+            if (feed.value.requested.none { standing(it).isExpected }) return
+            delay(pause)
+            try { readRequests() } catch (_: ServiceError) {}
+        }
+    }
+
+    /** The same for one title: a page left open goes from the request to the server's copy by itself. [show] gets each reading. */
+    suspend fun follow(key: TitleKey, pause: Long = PAUSE, show: (SeerrTitle) -> Unit) {
+        var last: SeerrTitle? = null
+        while (true) {
+            val title = try { title(key, fresh = true) } catch (e: ServiceError) { last ?: throw e }
+            last = title
+            show(title)
+            try { readRequests(title) } catch (_: ServiceError) {}
+            look(title)
+            if (!standing(title).isExpected) return
+            delay(pause)
+        }
+    }
+
+    /** Asks the servers for what is on its way, four titles at a time. */
+    private suspend fun lookForAll() {
+        val expected = feed.value.requested.filter { standing(it).isExpected && it.request.is4k != true }.distinctBy { it.request.key }
+        for (some in expected.chunked(4)) {
+            val found = coroutineScope { some.map { async { look(it.title) } }.awaitAll() }
+            // A server that is off would hold up every other title as long.
+            if (found.any { it?.isUnsure == true }) return
+        }
+    }
+    private suspend fun look(title: SeerrTitle): ServerCopies? {
+        val account = account.value
+        val server = library() ?: return null
+        val found = ServerCopies.find(title, server, known(title.key))
+        // What was found stays when a server stops answering.
+        if (this.account.value === account && library() === server) _copies.update { old -> if (found.titles.isEmpty() && found.isUnsure && title.key in old) old else old + (title.key to found) }
+        return found
+    }
+    /** The person's requests as they now stand; only those for [title] when there is one. Titles already read are not asked again. */
+    private suspend fun readRequests(title: SeerrTitle? = null) {
+        val account = account.value ?: return
+        val client = signedIn()
+        val now = client.latest(account.userId).take(MOST)
+        val titles = feed.value.requested.associateTo(HashMap()) { it.request.key to it.title }
+        if (title != null) titles[title.key] = title
+        else for (key in now.map { it.key }.distinct()) if (key !in titles) try { titles[key] = client.title(key) } catch (_: ServiceError) {}
+        if (this.account.value === account) _feed.update { it.copy(requested = now.mapNotNull { one -> titles[one.key]?.let { Requested(one, it) } }) }
+    }
+
     /** Kept for hours: a free MDBList key has a daily allowance. */
     private suspend fun loadIdeas() = coroutineScope {
         val source = mdbList() ?: run { _ideas.value = emptyList(); ideasOf = null; return@coroutineScope }
@@ -154,13 +226,13 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
     }
 
     /** The whole title. A card known by its name alone gets its picture from here, once. */
-    suspend fun title(key: TitleKey, fresh: Boolean = false): SeerrTitle = known[key]?.takeIf { !fresh } ?: signedIn().title(key).also { known[key] = it }
+    suspend fun title(key: TitleKey, fresh: Boolean = false): SeerrTitle = read[key]?.takeIf { !fresh } ?: signedIn().title(key).also { read[key] = it }
     suspend fun request(key: TitleKey, seasons: List<Int> = emptyList()) { signedIn().request(key, seasons); changed(key) }
     suspend fun cancel(request: SeerrRequest) { signedIn().cancel(request.id); changed(request.key) }
     /** These can be watched now. */
-    fun arrived(keys: List<TitleKey>) { known -= keys.toSet(); _revision.update { it + 1 } }
+    fun arrived(keys: List<TitleKey>) { read -= keys.toSet(); _revision.update { it + 1 } }
     private suspend fun changed(key: TitleKey) {
-        known.remove(key); _revision.update { it + 1 }
+        read.remove(key); _revision.update { it + 1 }
         val account = account.value ?: return
         try { val mine = signedIn().requested(account.userId); _feed.update { it.copy(requested = mine) } } catch (_: ServiceError) {}
     }
@@ -169,6 +241,9 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
         private const val SAVED = "seerr"
         private const val IDEAS_LAST = 6 * 3_600_000L
         private const val OWN_LISTS = 10
+        private const val PAUSE = 60_000L
+        private const val MOST = 40
+        private val NONE = ServerCopies()
 
         /** A Silo replaces its sign-in at each use, so two devices with the same one would put each other out. */
         fun isOneDevice(name: String, saved: String) = name.startsWith(SAVED) && runCatching { ServiceJson.decodeFromString<SeerrAccount>(saved) }.getOrNull()?.credential?.isSilo == true

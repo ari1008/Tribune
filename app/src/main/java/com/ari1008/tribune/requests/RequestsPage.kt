@@ -58,7 +58,10 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.Identity
@@ -109,10 +112,11 @@ import kotlinx.coroutines.launch
 import com.ari1008.tribune.recording.rememberNotificationAsk
 
 /** Null for a title nobody asked for: its card needs no mark. */
+private val Standing.look: Pair<String, ImageVector>? @Composable get() = if (state == Availability.DOWNLOADING) stringResource(R.string.request_downloading, percent ?: 0) to Icons.download else state.look?.let { stringResource(it.first) to it.second }
 private val Availability.look: Pair<Int, ImageVector>? get() = when (this) {
-    Availability.NOT_REQUESTED -> null
+    Availability.NOT_REQUESTED, Availability.DOWNLOADING -> null
     Availability.WAITING -> R.string.request_waiting to Icons.clock
-    Availability.PROCESSING -> R.string.request_processing to Icons.download
+    Availability.APPROVED -> R.string.request_approved to Icons.hourglass
     Availability.PARTIAL -> R.string.request_partial to Icons.minus
     Availability.AVAILABLE -> R.string.request_available to Icons.check
     Availability.DECLINED -> R.string.request_declined to Icons.close
@@ -132,7 +136,9 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
     var found by remember { mutableStateOf<List<SeerrTitle>?>(null) }
     var error by remember { mutableStateOf<ServiceError?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(account, attempt) { center.load() }
+    val copies by center.copies.collectAsStateWithLifecycle()
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(account, attempt, owner) { owner.repeatOnLifecycle(Lifecycle.State.STARTED) { center.follow() } }
     LaunchedEffect(text, attempt) {
         error = null
         if (text.isBlank()) { found = null; return@LaunchedEffect }
@@ -155,7 +161,7 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
                 else -> PageScroll { LazyVerticalGrid(
                     GridCells.Adaptive(m.gridPoster), Modifier.fillMaxSize(), contentPadding = PaddingValues(m.margin, 6.dp, m.margin, 24.dp),
                     verticalArrangement = Arrangement.spacedBy(m.gridGap), horizontalArrangement = Arrangement.spacedBy(m.gridGap),
-                ) { cells(shown, key = { it.key.path }) { WantedCard(center, it, m.poster, Modifier.fillMaxWidth(), Modifier.remembersFocus("found:${it.key.path}")) { open(it) } } } }
+                ) { cells(shown, key = { it.key.path }) { WantedCard(center, copies, it, m.poster, Modifier.fillMaxWidth(), Modifier.remembersFocus("found:${it.key.path}")) { open(it) } } } }
             }
             feed.error != null -> {
                 val isSignedOut = (feed.error as? SeerrError)?.reason == SeerrError.Reason.SIGNED_OUT
@@ -169,9 +175,10 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
                     Column {
                         SectionTitle(stringResource(R.string.requests_mine))
                         Shelf { items(feed.requested, key = { it.request.id }) { one ->
+                            val standing = remember(one, copies) { center.standing(one) }
                             Column(Modifier.width(m.poster), Arrangement.spacedBy(6.dp)) {
-                                WantedCard(center, one.title, m.poster, Modifier.fillMaxWidth(), Modifier.remembersFocus("mine:${one.request.id}", first = !embedded && one === feed.requested[0]), one.request.availability) { open(one.title) }
-                                one.request.availability.look?.let { Text(stringResource(it.first), color = Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                                WantedCard(center, copies, one.title, m.poster, Modifier.fillMaxWidth(), Modifier.remembersFocus("mine:${one.request.id}", first = !embedded && one === feed.requested[0]), standing) { open(one.title) }
+                                standing.look?.let { Text(it.first, color = Palette.secondary, style = Type.small, maxLines = 2, overflow = TextOverflow.Ellipsis) }
                             }
                         } }
                     }
@@ -179,7 +186,7 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
                 fun row(id: String, title: @Composable () -> String, titles: List<SeerrTitle>) = item(id) {
                     Column(Modifier.padding(top = 18.dp)) {
                         SectionTitle(title())
-                        Shelf { items(titles, key = { it.key.path }) { WantedCard(center, it, m.poster, Modifier.width(m.poster), Modifier.remembersFocus("$id:${it.key.path}", first = !embedded && id == top && it === titles[0])) { open(it) } } }
+                        Shelf { items(titles, key = { it.key.path }) { WantedCard(center, copies, it, m.poster, Modifier.width(m.poster), Modifier.remembersFocus("$id:${it.key.path}", first = !embedded && id == top && it === titles[0])) { open(it) } } }
                     }
                 }
                 for ((shelf, titles) in feed.rows) row(shelf.name, { stringResource(shelf.title) }, titles)
@@ -190,12 +197,12 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
 }
 
 @Composable
-private fun WantedCard(center: RequestCenter, listed: SeerrTitle, width: Dp, modifier: Modifier, spot: Modifier, state: Availability? = null, onOpen: () -> Unit) {
+private fun WantedCard(center: RequestCenter, copies: Map<TitleKey, ServerCopies>, listed: SeerrTitle, width: Dp, modifier: Modifier, spot: Modifier, state: Standing? = null, onOpen: () -> Unit) {
     // An idea is known by its name alone until its card shows.
     val title by produceState(listed, listed) { if (listed.poster == null) runCatching { center.title(listed.key) }.onSuccess { value = it } }
-    val look = (state ?: title.availability).look
-    val status = look?.let { stringResource(it.first) }
-    Pressable(onOpen, modifier.aspectRatio(2f / 3f).then(spot), label = listOfNotNull(title.name, title.year, status).joinToString(", ")) {
+    val feed by center.feed.collectAsStateWithLifecycle()
+    val look = (state ?: remember(title, copies, feed) { center.standing(title) }).look
+    Pressable(onOpen, modifier.aspectRatio(2f / 3f).then(spot), label = listOfNotNull(title.name, title.year, look?.first).joinToString(", ")) {
         Artwork(title.poster, width, title.name, Modifier.fillMaxSize())
         if (look != null) Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(24.dp).background(Color.Black.copy(alpha = 0.7f), CircleShape), Alignment.Center) { Icon(look.second, null, Modifier.size(15.dp), Color.White) }
     }
@@ -219,9 +226,12 @@ fun WantedPage(app: TribuneApp, server: MediaServer, key: TitleKey, navigator: N
     var title by remember { mutableStateOf<SeerrTitle?>(null) }
     var error by remember { mutableStateOf<ServiceError?>(null) }
     var attempt by remember { mutableIntStateOf(0) }
-    LaunchedEffect(revision, attempt) {
-        error = null
-        try { title = center.title(key, fresh = true) } catch (e: ServiceError) { error = e }
+    val owner = LocalLifecycleOwner.current
+    LaunchedEffect(revision, attempt, owner) {
+        owner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            error = null
+            try { center.follow(key) { title = it } } catch (e: ServiceError) { error = e }
+        }
     }
     val shown = title
     when {
@@ -239,7 +249,14 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
     val center = app.requests
     val feed by center.feed.collectAsStateWithLifecycle()
     val catalog by app.catalog.state.collectAsStateWithLifecycle()
-    val copy = remember(title, catalog.titles) { RequestCenter.copy(title, app.catalog.entries) }
+    val copies by center.copies.collectAsStateWithLifecycle()
+    val here = copies[title.key]
+    val listed = remember(title, catalog.titles) { RequestCenter.copy(title, app.catalog.entries) }
+    // What the device kept can have left the server since.
+    val copy = here?.titles?.firstOrNull() ?: listed.takeIf { here == null || here.isUnsure }
+    val has = here ?: ServerCopies(listOfNotNull(listed))
+    val standing = remember(title, copies, feed, listed) { center.standing(title).let { if (title.key.isFilm && copy != null) Standing(Availability.AVAILABLE) else it } }
+    val canRequest = has.canRequest(title)
     // A series may lack seasons there, which nothing here can tell.
     val places = placesHere(app, server).filter { place -> !title.key.isFilm || app.catalog.copies(Title("", Kind.MOVIE, title.name, ids = Ids(tmdb = title.key.tmdb))).none { server.of(it.id).account.serverId == place.server } }
     val ratings by produceState(emptyList<Rating>(), title.key) { value = app.ratings.of(title.key.isFilm, Ids(tmdb = title.key.tmdb)) }
@@ -257,7 +274,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
     val actions = remember { FocusRequester() }
     var holds by remember { mutableStateOf(false) }
     var asked by remember { mutableStateOf(false) }
-    if (m.isTv) LaunchedEffect(busy, title.canRequest, waiting.size) {
+    if (m.isTv) LaunchedEffect(busy, canRequest, waiting.size) {
         if (busy) asked = true else if (asked) { withFrameNanos {}; if (!holds) runCatching { actions.requestFocus() } }
     }
     val facts = listOfNotNull(title.year, title.minutes?.let { duration(it * 60_000L) }, title.genres.take(2).joinToString(", ").ifEmpty { null }).joinToString(" · ")
@@ -265,8 +282,8 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
     val words = @Composable {
         Text(title.name, style = Type.heading, maxLines = 3, overflow = TextOverflow.Ellipsis)
         Text(facts, color = Palette.secondary, style = Type.label)
-        title.availability.look?.let { (text, icon) ->
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, Modifier.size(18.dp), Palette.text); Text(stringResource(text), style = Type.label) }
+        standing.look?.let { (text, icon) ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, Modifier.size(18.dp), Palette.text); Text(text, style = Type.label) }
         }
         if (!m.isPhone) title.overview?.let { Text(it, maxLines = if (m.isTv) 4 else 6, overflow = TextOverflow.Ellipsis) }
         FlowRow(
@@ -275,13 +292,13 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
         ) {
             val wide = if (m.isPhone) Modifier.fillMaxWidth() else Modifier
             if (copy != null) ActionButton(stringResource(R.string.request_watch, server.label(server.of(copy.id))), { navigator.open(Page.Detail(copy.id)) }, wide.remembersFocus("watch", first = true), Icons.play, main = true)
-            if (title.canRequest) ActionButton(stringResource(if (busy) R.string.request_sending else if (title.key.isFilm) R.string.request_film else R.string.request_seasons), {
+            if (canRequest) ActionButton(stringResource(if (busy) R.string.request_sending else if (title.key.isFilm) R.string.request_film else R.string.request_seasons), {
                 if (title.key.isFilm) ask { center.request(title.key); if (!m.isTv) mayNotify(); app.background.launch { app.ready.refresh() } } else choosing = true
             }, wide.remembersFocus("request", first = copy == null), Icons.plus, main = copy == null, enabled = !busy)
-            for (place in places) AskButton(place, RequestLinks.message(title), wide, first = copy == null && !title.canRequest && waiting.isEmpty() && place === places[0])
+            for (place in places) AskButton(place, RequestLinks.message(title), wide, first = copy == null && !canRequest && waiting.isEmpty() && place === places[0])
             for (one in waiting) ActionButton(
                 if (title.key.isFilm || one.request.seasonNumbers.isEmpty()) stringResource(R.string.request_cancel) else stringResource(R.string.request_cancel_seasons, one.request.seasonNumbers.joinToString(", ")),
-                { ask { center.cancel(one.request) } }, wide.remembersFocus("cancel:${one.request.id}", first = copy == null && !title.canRequest), Icons.close, enabled = !busy,
+                { ask { center.cancel(one.request) } }, wide.remembersFocus("cancel:${one.request.id}", first = copy == null && !canRequest), Icons.close, enabled = !busy,
             )
         }
         error?.let { Text(explain(it), color = Palette.progress) }
@@ -299,7 +316,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
         } }
         if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.background.copy(alpha = 0.6f))
     }
-    if (choosing) SeasonSheet(title, onClose = { choosing = false }) { seasons -> choosing = false; ask { center.request(title.key, seasons); if (!m.isTv) mayNotify(); app.background.launch { app.ready.refresh() } } }
+    if (choosing) SeasonSheet(title, has.missing(title), onClose = { choosing = false }) { seasons -> choosing = false; ask { center.request(title.key, seasons); if (!m.isTv) mayNotify(); app.background.launch { app.ready.refresh() } } }
 }
 
 /** On the page of a title of the IPTV subscription: asks for it on the server, or says where that request is. */
@@ -320,10 +337,15 @@ fun WantButton(app: TribuneApp, source: TitleSource, title: Title, navigator: Na
     }
     val want = remember(known, catalog.titles) { known?.let { RequestCenter.want(title.kind, it, app.catalog.entries) } } ?: return
     val key = want.key?.takeIf { account != null }
-    val listed by produceState<SeerrTitle?>(null, key, revision) { if (key != null) runCatching { center.title(key, fresh = true) }.onSuccess { value = it } }
-    val status = listed?.takeUnless { it.canRequest }?.availability?.look
+    val owner = LocalLifecycleOwner.current
+    val listed by produceState<SeerrTitle?>(null, key, revision, owner) {
+        if (key != null) owner.repeatOnLifecycle(Lifecycle.State.STARTED) { try { center.follow(key) { value = it } } catch (_: ServiceError) {} }
+    }
+    val copies by center.copies.collectAsStateWithLifecycle()
+    val feed by center.feed.collectAsStateWithLifecycle()
+    val status = remember(listed, copies, feed) { listed?.takeUnless { (copies[it.key] ?: ServerCopies()).canRequest(it) }?.let(center::standing) }?.look
     ActionButton(
-        stringResource(status?.first ?: if (title.kind == Kind.SERIES && key != null) R.string.request_seasons else R.string.request_film),
+        status?.first ?: stringResource(if (title.kind == Kind.SERIES && key != null) R.string.request_seasons else R.string.request_film),
         { navigator.open(if (key != null) Page.Wanted(key) else Page.Requests(want.name)) }, modifier.remembersFocus("want"), status?.second ?: Icons.plus,
     )
 }
@@ -341,8 +363,7 @@ private fun Places(places: List<RequestLinks.Place>, wanted: String?, onConnect:
 
 /** Which seasons to ask for: all of those left, to begin with. */
 @Composable
-private fun SeasonSheet(title: SeerrTitle, onClose: () -> Unit, onAsk: (List<Int>) -> Unit) {
-    val left = title.requestable
+private fun SeasonSheet(title: SeerrTitle, left: List<SeerrSeason>, onClose: () -> Unit, onAsk: (List<Int>) -> Unit) {
     var chosen by remember { mutableStateOf(left.mapTo(HashSet<Int>()) { it.seasonNumber }.toSet()) }
     SheetFrame(title.name, stringResource(R.string.request_which), onClose) { focus ->
         ActionButton(stringResource(R.string.request_send), { onAsk(chosen.sorted()) }, Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp).focusRequester(focus), main = true, enabled = chosen.isNotEmpty())

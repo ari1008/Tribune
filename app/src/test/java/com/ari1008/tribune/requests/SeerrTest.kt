@@ -103,7 +103,7 @@ class SeerrTest {
     @Test fun `a request's own answer comes before its title's`() {
         fun state(status: Int, media: Int) = ServiceJson.decodeFromString<SeerrRequest>("""{"id":1,"status":$status,"type":"movie","media":{"tmdbId":5,"status":$media}}""").availability
         assertEquals(
-            listOf(Availability.WAITING, Availability.PROCESSING, Availability.PARTIAL, Availability.DECLINED, Availability.FAILED, Availability.AVAILABLE),
+            listOf(Availability.WAITING, Availability.APPROVED, Availability.PARTIAL, Availability.DECLINED, Availability.FAILED, Availability.AVAILABLE),
             listOf(state(1, 2), state(2, 3), state(2, 4), state(3, 5), state(4, 1), state(5, 5)),
         )
     }

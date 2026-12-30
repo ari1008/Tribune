@@ -90,7 +90,7 @@ class SiloTest {
     @Test fun `a series already asked for takes no other request`() = runBlocking {
         respond("GET requests/detail/series/1", """{"media_type":"series","tmdb_id":1,"title":"Show","availability":"missing","request":{"state":"approved","requestable":false,"reason":"already_requested"},"seasons":[{"season_number":1,"episode_count":9,"requested":true},{"season_number":2,"episode_count":9}]}""")
         val title = silo().title(TitleKey(false, 1))
-        assertEquals(Availability.PROCESSING, title.availability); assertFalse(title.canRequest)
+        assertEquals(Availability.APPROVED, title.availability); assertFalse(title.canRequest)
     }
     @Test fun `trending takes films and series in turn`() = runBlocking {
         respond("GET requests/discover/trending_movies", """{"results":[{"media_type":"movie","tmdb_id":1,"title":"A"},{"media_type":"movie","tmdb_id":2,"title":"B"}]}""")
@@ -104,7 +104,7 @@ class SiloTest {
         val mine = silo().requested(0)
         assertEquals(listOf(158285539114486411, 2, 3, 5, 6, 7, 8), mine.map { it.request.id })
         assertEquals(
-            listOf(Availability.PROCESSING, Availability.WAITING, Availability.DECLINED, Availability.AVAILABLE, Availability.FAILED, Availability.PARTIAL, Availability.PROCESSING),
+            listOf(Availability.APPROVED, Availability.WAITING, Availability.DECLINED, Availability.AVAILABLE, Availability.FAILED, Availability.PARTIAL, Availability.APPROVED),
             mine.map { it.request.availability },
         )
         assertEquals(listOf(2L), mine.filter { it.request.canCancel }.map { it.request.id })
