@@ -81,10 +81,11 @@ extension SettingsContent {
     private static func seerrMethods(_ draft: AddSourceDraft) -> [SettingsRowItem] {
         func row(_ id: String, _ title: String.LocalizationValue, _ method: SeerrSession.SignInMethod) -> SettingsRowItem {
             SettingsRowItem(id: id, title: title, kind: .selectable(
-                isSelected: { seerrMethod == method }, value: { nil }, handler: { _ in
+                isSelected: { seerrMethod == method }, value: { nil }, handler: { vc in
                     guard seerrMethod != method else { return }
                     seerrMethod = method
                     draft.password = ""
+                    (vc as? SettingsPageViewController)?.reloadRows()
                 }))
         }
         return [
