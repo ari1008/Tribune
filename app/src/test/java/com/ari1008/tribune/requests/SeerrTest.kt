@@ -4,6 +4,7 @@
 package com.ari1008.tribune.requests
 
 import com.ari1008.tribune.catalog.CatalogEntry
+import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.Title
@@ -137,5 +138,23 @@ class SeerrTest {
         assertEquals("b", copy(7, "Heat", "1995"))
         assertNull(copy(8, "l'ete", "2001"))
         assertNull(copy(9, "Autre", "1995"))
+    }
+    @Test fun `a film of the subscription can be asked for until a server has that very one`() {
+        fun entry(id: String, kind: Kind, name: String, tmdb: Int?) = CatalogEntry(Title(id, kind, name, year = 2016), ids = Ids(tmdb = tmdb))
+        val namesakes = listOf(entry("a", Kind.SERIES, "Colony", 62822), entry("b", Kind.MOVIE, "Colony", 1), entry("c", Kind.MOVIE, "Colony", null))
+        val colony = Identity("Colony", 2016, Ids(tmdb = 42))
+        assertEquals(Want(TitleKey(true, 42), "Colony"), RequestCenter.want(Kind.MOVIE, colony, namesakes))
+        assertNull(RequestCenter.want(Kind.MOVIE, colony, namesakes + entry("d", Kind.MOVIE, "La Colonie", 42)))
+        // The server may lack seasons of a series.
+        assertEquals(TitleKey(false, 62822), RequestCenter.want(Kind.SERIES, Identity("Colony", 2016, Ids(tmdb = 62822)), namesakes)?.key)
+        // Without a number, Seerr searches the name.
+        assertEquals(Want(null, "Colony"), RequestCenter.want(Kind.MOVIE, Identity("Colony", 2016), namesakes))
+    }
+    @Test fun `without a number, the only one of that name, kind and year`() {
+        val found = listOf(SeerrTitle(TitleKey(true, 1), "Colony", "2016"), SeerrTitle(TitleKey(false, 2), "Colony", "2016"), SeerrTitle(TitleKey(true, 3), "The Colony", "2016"), SeerrTitle(TitleKey(true, 4), "Colony", "2013"))
+        fun match(name: String, year: Int?, of: List<SeerrTitle> = found) = RequestCenter.match(of, Kind.MOVIE, Identity(name, year))?.tmdb
+        assertEquals(1, match("COLONY", 2016))
+        assertNull(match("Colony", null)); assertNull(match("Colony", 2020))
+        assertNull(match("Colony", 2016, found + SeerrTitle(TitleKey(true, 5), "Colony", "2016")))
     }
 }

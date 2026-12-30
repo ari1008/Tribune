@@ -3,9 +3,11 @@
 
 package com.ari1008.tribune.requests
 
+import java.text.Normalizer
 import com.ari1008.tribune.people.Viewer
 import com.ari1008.tribune.catalog.CatalogEntry
 import com.ari1008.tribune.data.Account
+import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.PlexApproval
 import com.ari1008.tribune.data.ServerKind
@@ -32,6 +34,9 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 /** The signed-in Seerr or Silo, kept encrypted. The password never is. */
 @Serializable
 data class SeerrAccount(val address: String, val serverName: String, val userId: Int, val userName: String, val credential: SeerrCredential, /** Whether the others at home sign in to it with Plex. Null in one kept before 2.4. */ val isForPlex: Boolean? = null)
+
+/** A title to ask for: by its number, or by its name for Seerr to search when the subscription gives no number. */
+data class Want(val key: TitleKey?, val name: String)
 
 /** The person's Seerr or Silo, and what the Requests page last showed, so that it opens on it. */
 class RequestCenter(private val vault: Vault, private val http: ServiceHttp, private val scope: CoroutineScope, private val mdbList: () -> MdbList?, /** Another device uses the same sign-in. */ private val isShared: () -> Boolean = { false }, /** Whose account; null for the first person. */ who: String? = null, private val now: () -> Long = System::currentTimeMillis) {
@@ -173,6 +178,23 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
         fun copy(key: TitleKey, entries: List<CatalogEntry>): Title? {
             val kind = if (key.isFilm) Kind.MOVIE else Kind.SERIES
             return entries.firstOrNull { it.title.kind == kind && it.ids.tmdb == key.tmdb }?.title
+        }
+
+        /** The only one [found] with that kind, name and year. Null when there are several, or no year to tell: the person picks. */
+        fun match(found: List<SeerrTitle>, kind: Kind, known: Identity): TitleKey? {
+            val year = known.year?.toString() ?: return null
+            return found.filter { it.key.isFilm == (kind == Kind.MOVIE) && it.year == year && bare(it.name) == bare(known.name) }.singleOrNull()?.key
+        }
+        private fun bare(name: String) = Normalizer.normalize(name.lowercase(), Normalizer.Form.NFD).filter(Char::isLetterOrDigit)
+
+        /**
+         * What to ask for from a title of the IPTV subscription, which is no library: a film there can still be wanted on the
+         * server. Null once a server has that very film; one that only shares its name, as so many do, changes nothing.
+         * A series stays, as the server may lack seasons of it.
+         */
+        fun want(kind: Kind, known: Identity, entries: List<CatalogEntry>): Want? {
+            val key = known.ids.tmdb?.let { TitleKey(kind == Kind.MOVIE, it) }
+            return if (key != null && key.isFilm && copy(key, entries) != null) null else Want(key, known.name)
         }
     }
 }

@@ -61,11 +61,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.PlexSignIn
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.data.TitleSource
+import com.ari1008.tribune.films.PanelReply
+import com.ari1008.tribune.home.isWhole
+import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.live.SheetFrame
 import com.ari1008.tribune.live.SheetLine
 import com.ari1008.tribune.services.Rating
@@ -295,6 +300,32 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
         if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.background.copy(alpha = 0.6f))
     }
     if (choosing) SeasonSheet(title, onClose = { choosing = false }) { seasons -> choosing = false; ask { center.request(title.key, seasons); if (!m.isTv) mayNotify(); app.background.launch { app.ready.refresh() } } }
+}
+
+/** On the page of a title of the IPTV subscription: asks for it on the server, or says where that request is. */
+@Composable
+fun WantButton(app: TribuneApp, source: TitleSource, title: Title, navigator: Navigator, modifier: Modifier) {
+    val center = app.requests
+    val account by center.account.collectAsStateWithLifecycle()
+    val revision by center.revision.collectAsStateWithLifecycle()
+    val catalog by app.catalog.state.collectAsStateWithLifecycle()
+    val server by app.server.collectAsStateWithLifecycle()
+    val places = server?.let { placesHere(app, it) }.orEmpty()
+    if (!title.isWhole || peopleHere(app).childAge != null || account == null && places.isEmpty()) return
+    val known by produceState<Identity?>(null, title.id, account) { 
+        val said = runCatching { source.identity(title) }.getOrNull() ?: Identity.of(title)?.let { it.copy(name = PanelReply.plainName(it.name)) } ?: return@produceState
+        // Many subscriptions give no number: Seerr may know it.
+        val key = if (said.ids.tmdb == null) runCatching { center.client?.search(said.name) }.getOrNull()?.let { RequestCenter.match(it, title.kind, said) } else null
+        value = if (key != null) said.copy(ids = Ids(tmdb = key.tmdb)) else said
+    }
+    val want = remember(known, catalog.titles) { known?.let { RequestCenter.want(title.kind, it, app.catalog.entries) } } ?: return
+    val key = want.key?.takeIf { account != null }
+    val listed by produceState<SeerrTitle?>(null, key, revision) { if (key != null) runCatching { center.title(key, fresh = true) }.onSuccess { value = it } }
+    val status = listed?.takeUnless { it.canRequest }?.availability?.look
+    ActionButton(
+        stringResource(status?.first ?: if (title.kind == Kind.SERIES && key != null) R.string.request_seasons else R.string.request_film),
+        { navigator.open(if (key != null) Page.Wanted(key) else Page.Requests(want.name)) }, modifier.remembersFocus("want"), status?.second ?: Icons.plus,
+    )
 }
 
 /** Without a Seerr, there is still where the servers' owners take requests. [wanted] is what was looked for. */

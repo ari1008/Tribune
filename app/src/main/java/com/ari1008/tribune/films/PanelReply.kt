@@ -126,6 +126,20 @@ object PanelReply {
         return if (rest.isNotEmpty() && tag.any(Char::isUpperCase) && tag.none(Char::isLowerCase)) rest else name
     }
 
+    /** The title alone, for services that know it by name: "|FR| Colony [MULTI] 4K (2016)" is "Colony". */
+    fun plainName(name: String): String {
+        var plain = splitYear(withoutTag(name).replace(BRACKETS, " ").trim()).first
+        while (true) {
+            val less = splitYear(plain.replace(QUALITY_AT_END, "").trim()).first
+            if (less.isEmpty() || less == plain) return plain.replace(SPACES, " ")
+            plain = less
+        }
+    }
+    private val BRACKETS = Regex("""\[[^\]]*]""")
+    private val SPACES = Regex("""\s+""")
+    /** In capitals, as a panel writes them: "Multi" can be a word of the title. */
+    private val QUALITY_AT_END = Regex("""[\s\-|(]+(4K|8K|UHD|FHD|HD|SD|HDR|HDR10|HEVC|1080[pP]|2160[pP]|720[pP]|MULTI|VOSTFR|VOST|VFF|VFQ|VF|VO|FRENCH|TRUEFRENCH)\)?$""")
+
     /** "FR - Dark - S01E02 - Lies" is "Lies". Null when a panel only gives the number. */
     fun episodeName(title: String?): String? {
         val code = CODE.find(title ?: return null) ?: return title

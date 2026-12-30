@@ -43,6 +43,8 @@ class FilmsTest {
     @Test fun `only a short mark in capitals is left out`() {
         assertEquals("Spider-Man - Homecoming", PanelReply.withoutTag("Spider-Man - Homecoming"))
         assertEquals("Heat", PanelReply.withoutTag("4K-FR - Heat")); assertEquals("FR - ", PanelReply.withoutTag("FR - "))
+        for (name in listOf("FR - Colony 4K", "|FR| Colony [MULTI] (2016)", "Colony (2016) VOSTFR", "Colony MULTI 4K")) assertEquals("Colony", PanelReply.plainName(name))
+        for (name in listOf("4K", "Multi", "Le Grand HDV")) assertEquals(name, PanelReply.plainName(name))
         assertEquals("1984" to null, PanelReply.splitYear("1984")); assertEquals("Film (abcd)" to null, PanelReply.splitYear("Film (abcd)"))
     }
 

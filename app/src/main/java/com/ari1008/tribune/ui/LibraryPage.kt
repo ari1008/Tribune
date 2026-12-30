@@ -147,6 +147,7 @@ fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     var hits by remember { mutableStateOf(SearchHits()) }
     val seerr by app.requests.account.collectAsStateWithLifecycle()
     val places = placesHere(app, server)
+    val asks = (seerr != null || places.isNotEmpty()) && peopleHere(app).childAge == null
     // What was asked, once the server has answered.
     var answered by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<Throwable?>(null) }
@@ -181,7 +182,7 @@ fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
                 error != null -> Message(explain(error!!))
                 text.trim().length < 2 -> Unit
                 // What the server lacks can be asked for.
-                answered == text.trim() -> if (seerr == null && places.isEmpty()) Message(stringResource(R.string.nothing_found, text.trim())) else Message(stringResource(R.string.nothing_found, text.trim()), action = stringResource(R.string.requests_look), onAction = { navigator.open(Page.Requests(text.trim())) })
+                answered == text.trim() -> if (!asks) Message(stringResource(R.string.nothing_found, text.trim())) else Message(stringResource(R.string.nothing_found, text.trim()), action = stringResource(R.string.requests_look), onAction = { navigator.open(Page.Requests(text.trim())) })
                 else -> Waiting()
             }
             else -> {
@@ -189,6 +190,8 @@ fun SearchPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
                 FoundGrid(
                     if (kind == null) hits else SearchHits(hits.titles.filter { it.kind == kind }, genres = hits.genres.map { g -> g.copy(titles = g.titles.filter { it.kind == kind }) }.filter { it.titles.isNotEmpty() }),
                     error, if (server.parts.size > 1) stringResource(R.string.your_servers) else server.account.serverName, if (kind == null) panel else panel.filter { it.kind == kind }, navigator,
+                    // Whatever was found, it may be another title of that name, or one of the subscription.
+                    if (asks && answered == text.trim()) ({ navigator.open(Page.Requests(text.trim())) }) else null,
                 )
             }
         }
@@ -211,7 +214,7 @@ private fun Recents(recents: List<String>, onPick: (String) -> Unit, onClear: ()
 
 /** Films, series, episodes, people and genres of the server, then the subscription's titles, each under its name. */
 @Composable
-private fun FoundGrid(hits: SearchHits, error: Throwable?, server: String, panel: List<Title>, navigator: Navigator) {
+private fun FoundGrid(hits: SearchHits, error: Throwable?, server: String, panel: List<Title>, navigator: Navigator, onAsk: (() -> Unit)?) {
     val m = LocalMetrics.current
     val heading = @Composable { text: String -> Text(text, Modifier.padding(top = 6.dp), style = Type.section, maxLines = 1) }
     val (episodes, titles) = remember(hits) { hits.titles.partition { it.kind == Kind.EPISODE } }
@@ -226,6 +229,7 @@ private fun FoundGrid(hits: SearchHits, error: Throwable?, server: String, panel
             if (panel.isNotEmpty()) whole("server") { heading(server) }
             posters(titles, navigator)
         }
+        if (onAsk != null) whole("ask") { Row { ActionButton(stringResource(R.string.requests_look), onAsk, Modifier.remembersFocus("ask"), Icons.plus) } }
         if (hits.people.isNotEmpty()) whole("people") {
             Box(Modifier.pastMargins(m.margin)) {
                 Column(Modifier.padding(top = 12.dp)) {

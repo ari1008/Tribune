@@ -251,9 +251,10 @@ class IptvFilms(context: Context, private val live: LiveTv, private val adults: 
 
     /** A panel's names are its own: the number of the database, when it has it, says more. */
     override suspend fun identity(title: Title, version: String?): Identity? {
-        val known = Identity.of(title)?.let { it.copy(name = PanelReply.splitYear(PanelReply.withoutTag(it.name)).first) } ?: return null
+        val known = Identity.of(title)?.let { it.copy(name = PanelReply.plainName(it.name)) } ?: return null
         val about = when (val id = PanelId.of(title.id)) {
             is PanelId.Film -> film(id.id).about
+            is PanelId.Series -> series(id.id).about
             is PanelId.Episode -> series(id.series).about
             else -> null
         }

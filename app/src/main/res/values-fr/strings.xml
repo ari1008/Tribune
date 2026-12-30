@@ -858,7 +858,7 @@
     <string name="error_no_quick_connect">Quick Connect est coupé sur ce serveur. Active-le dans ses réglages, ou utilise ton mot de passe.</string>
     <string name="server_add_about">Emby, Jellyfin, Plex et Silo s’utilisent ensemble : leurs films et séries sont réunis, chaque titre une seule fois avec le choix du serveur qui le lit. Rien n’est copié d’un serveur à l’autre.</string>
     <string name="requests_none">Connecte ton serveur Seerr ou Silo pour demander les films et séries que ton serveur n’a pas.</string>
-    <string name="requests_look">Chercher dans les demandes</string>
+    <string name="requests_look">Demander un film ou une série</string>
     <string name="seerr_about">Demande au serveur les films et séries qu’il n’a pas. Marche avec Seerr, Overseerr, Jellyseerr et Silo.</string>
     <string name="seerr_disabled">Cette façon de se connecter est coupée sur ton serveur.</string>
     <string name="seerr_signed_out">Ta connexion pour les demandes a expiré. Reconnecte-toi.</string>

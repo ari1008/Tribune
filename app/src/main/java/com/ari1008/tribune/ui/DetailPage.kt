@@ -75,7 +75,9 @@ import com.ari1008.tribune.data.TitleDetail
 import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.requests.rememberProblemTarget
 import com.ari1008.tribune.requests.ProblemSheet
+import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.requests.Problem
+import com.ari1008.tribune.requests.WantButton
 import com.ari1008.tribune.services.Rating
 import com.ari1008.tribune.tracking.RatingSheet
 import com.ari1008.tribune.tracking.Tracked
@@ -128,7 +130,7 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
     val elsewhere = { episode: Title -> server?.takeIf { it.parts.size > 1 }?.let { all -> all.of(episode.id).takeIf { it !== all.of(title.id) }?.let(all::label) } }
     val target = if (title.kind == Kind.SERIES) nextUp ?: episodes.firstOrNull() else title
     val isEmpty = seriesId != null && target == null && loaded?.value != null
-    val main = @Composable { MainButtons(app, title, target, isEmpty, episodes, version, navigator) }
+    val main = @Composable { MainButtons(app, source, title, target, isEmpty, episodes, version, navigator) }
 
     Box(Modifier.fillMaxSize()) {
         PageScroll { LazyColumn(Modifier.fillMaxSize().shadeClock(), list, PaddingValues(bottom = 32.dp)) {
@@ -209,7 +211,7 @@ private fun Top(detail: TitleDetail, version: String?, buttons: @Composable () -
 
 /** What the page is for, in white, then keeping it. Asking for it finds its place here too. */
 @Composable
-private fun MainButtons(app: TribuneApp, title: Title, target: Title?, isEmpty: Boolean, episodes: List<Title>, version: String?, navigator: Navigator) {
+private fun MainButtons(app: TribuneApp, source: TitleSource, title: Title, target: Title?, isEmpty: Boolean, episodes: List<Title>, version: String?, navigator: Navigator) {
     val m = LocalMetrics.current
     val code = target?.takeIf { title.kind == Kind.SERIES }?.let { episodeCode(it) }
     val started = (target?.positionMs ?: 0) > 0
@@ -226,6 +228,7 @@ private fun MainButtons(app: TribuneApp, title: Title, target: Title?, isEmpty: 
             if (title.kind != Kind.SERIES) DownloadButton(app, title, version, navigator, size)
             else if (episodes.isNotEmpty()) DownloadSeason(app, episodes, navigator, size)
         }
+        if (title.id.startsWith(PanelId.SOURCE)) WantButton(app, source, title, navigator, size)
     }
     if (m.isPhone) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { play(Modifier.fillMaxWidth()); keep(Modifier.fillMaxWidth()) }
     else FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { play(Modifier); keep(Modifier) }

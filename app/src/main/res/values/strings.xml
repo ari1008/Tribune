@@ -855,7 +855,7 @@
     <string name="error_no_quick_connect">Quick Connect is off on this server. Turn it on in its settings, or use your password.</string>
     <string name="server_add_about">Emby, Jellyfin, Plex and Silo can be used together: their films and series are brought together, each title once, with a choice of the server that plays it. Nothing is copied from one server to another.</string>
     <string name="requests_none">Connect your Seerr or Silo server to ask for movies and shows your server does not have.</string>
-    <string name="requests_look">Look in requests</string>
+    <string name="requests_look">Request a film or series</string>
     <string name="seerr_about">Asks your server’s owner for movies and shows it does not have. Works with Seerr, Overseerr, Jellyseerr and Silo.</string>
     <string name="seerr_disabled">This way of signing in is turned off on your server.</string>
     <string name="seerr_signed_out">Your sign-in for requests has expired. Connect again.</string>
