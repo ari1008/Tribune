@@ -251,14 +251,18 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
     val catalog by app.catalog.state.collectAsStateWithLifecycle()
     val copies by center.copies.collectAsStateWithLifecycle()
     val here = copies[title.key]
+    val target = RequestTarget.among(server, app.requestTarget.id.collectAsStateWithLifecycle().value)
     val listed = remember(title, catalog.titles) { RequestCenter.copy(title, app.catalog.entries) }
+    val listedHere = remember(title, catalog.titles, target) { if (target == null) listed else app.copies(title.key).firstOrNull { server.of(it.id).account.serverId == target } }
     // What the device kept can have left the server since.
     val copy = here?.titles?.firstOrNull() ?: listed.takeIf { here == null || here.isUnsure }
-    val has = here ?: ServerCopies(listOfNotNull(listed))
-    val standing = remember(title, copies, feed, listed) { center.standing(title).let { if (title.key.isFilm && copy != null) Standing(Availability.AVAILABLE) else it } }
+    // The server requests are for is heard before anything is asked of it.
+    val has = here ?: ServerCopies(listOfNotNull(listed), isUnsure = target != null, target = target, here = listOfNotNull(listedHere))
+    val hasArrived = if (target == null) copy != null else has.here.isNotEmpty() || has.isUnsure && listedHere != null
+    val standing = remember(title, copies, feed, listed, hasArrived) { center.standing(title).let { if (title.key.isFilm && hasArrived) Standing(Availability.AVAILABLE) else it } }
     val canRequest = has.canRequest(title)
     // A series may lack seasons there, which nothing here can tell.
-    val places = placesHere(app, server).filter { place -> !title.key.isFilm || app.catalog.copies(Title("", Kind.MOVIE, title.name, ids = Ids(tmdb = title.key.tmdb))).none { server.of(it.id).account.serverId == place.server } }
+    val places = placesHere(app, server).filter { place -> !title.key.isFilm || app.copies(title.key).none { server.of(it.id).account.serverId == place.server } }
     val ratings by produceState(emptyList<Rating>(), title.key) { value = app.ratings.of(title.key.isFilm, Ids(tmdb = title.key.tmdb)) }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<ServiceError?>(null) }
@@ -285,6 +289,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
         standing.look?.let { (text, icon) ->
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) { Icon(icon, null, Modifier.size(18.dp), Palette.text); Text(text, style = Type.label) }
         }
+        if (here?.holdsBack == true && !hasArrived) server.parts.firstOrNull { it.account.serverId == target }?.let { Text(stringResource(R.string.request_unanswered, server.label(it)), color = Palette.secondary, style = Type.detail) }
         if (!m.isPhone) title.overview?.let { Text(it, maxLines = if (m.isTv) 4 else 6, overflow = TextOverflow.Ellipsis) }
         FlowRow(
             Modifier.padding(top = 6.dp).focusRequester(actions).onFocusChanged { holds = it.hasFocus }.focusGroup(),
@@ -335,18 +340,59 @@ fun WantButton(app: TribuneApp, source: TitleSource, title: Title, navigator: Na
         val key = if (said.ids.tmdb == null) runCatching { center.client?.search(said.name) }.getOrNull()?.let { RequestCenter.match(it, title.kind, said) } else null
         value = if (key != null) said.copy(ids = Ids(tmdb = key.tmdb)) else said
     }
-    val want = remember(known, catalog.titles) { known?.let { RequestCenter.want(title.kind, it, app.catalog.entries) } } ?: return
+    val target = server?.let { RequestTarget.among(it, app.requestTarget.id.collectAsStateWithLifecycle().value) }
+    val want = remember(known, catalog.titles, target) {
+        val found = known ?: return@remember null
+        // Once a server is chosen for requests, only its own films are not asked for.
+        val isThere = target != null && title.kind == Kind.MOVIE && found.ids.tmdb?.let { app.copies(TitleKey(true, it)) }.orEmpty().any { server?.of(it.id)?.account?.serverId == target }
+        if (isThere) null else RequestCenter.want(title.kind, found, if (target == null) app.catalog.entries else emptyList())
+    } ?: return
     val key = want.key?.takeIf { account != null }
-    val owner = LocalLifecycleOwner.current
-    val listed by produceState<SeerrTitle?>(null, key, revision, owner) {
-        if (key != null) owner.repeatOnLifecycle(Lifecycle.State.STARTED) { try { center.follow(key) { value = it } } catch (_: ServiceError) {} }
-    }
+    val listed = followed(center, key, revision)
     val copies by center.copies.collectAsStateWithLifecycle()
     val feed by center.feed.collectAsStateWithLifecycle()
     val status = remember(listed, copies, feed) { listed?.takeUnless { (copies[it.key] ?: ServerCopies()).canRequest(it) }?.let(center::standing) }?.look
     ActionButton(
         status?.first ?: stringResource(if (title.kind == Kind.SERIES && key != null) R.string.request_seasons else R.string.request_film),
         { navigator.open(if (key != null) Page.Wanted(key) else Page.Requests(want.name)) }, modifier.remembersFocus("want"), status?.second ?: Icons.plus,
+    )
+}
+
+/** A title as the server for requests knows it, read again for as long as something is expected of it. */
+@Composable
+private fun followed(center: RequestCenter, key: TitleKey?, revision: Int): SeerrTitle? {
+    val owner = LocalLifecycleOwner.current
+    val title by produceState<SeerrTitle?>(null, center, key, revision, owner) {
+        if (key != null) owner.repeatOnLifecycle(Lifecycle.State.STARTED) { try { center.follow(key) { value = it } } catch (_: ServiceError) {} }
+    }
+    return title
+}
+
+/**
+ * On the page of a server's title, once a server is chosen for requests: asks for the film or the seasons that one lacks,
+ * or says where that request is. The title is watched from where it is meanwhile.
+ */
+@Composable
+fun LackedButton(app: TribuneApp, server: MediaServer, title: Title, navigator: Navigator, modifier: Modifier) {
+    val center = app.requests
+    val account by center.account.collectAsStateWithLifecycle()
+    val target = RequestTarget.among(server, app.requestTarget.id.collectAsStateWithLifecycle().value)
+    if (target == null || account == null || !title.isWhole || peopleHere(app).childAge != null) return
+    // This very copy is the one that would be asked for.
+    if (title.kind == Kind.MOVIE && server.of(title.id).account.serverId == target) return
+    val key by produceState<TitleKey?>(null, title.id) { value = (title.ids.tmdb ?: runCatching { server.identity(title) }.getOrNull()?.ids?.tmdb)?.let { TitleKey(title.kind == Kind.MOVIE, it) } }
+    val revision by center.revision.collectAsStateWithLifecycle()
+    val listed = followed(center, key, revision) ?: return
+    val copies by center.copies.collectAsStateWithLifecycle()
+    val feed by center.feed.collectAsStateWithLifecycle()
+    val has = copies[listed.key]?.takeIf { it.target == target } ?: return
+    val standing = remember(listed, copies, feed) { center.standing(listed) }
+    val canRequest = has.canRequest(listed)
+    if (!canRequest && !standing.isExpected) return
+    val status = standing.look.takeUnless { canRequest }
+    ActionButton(
+        status?.first ?: stringResource(if (title.kind == Kind.SERIES) R.string.request_seasons else R.string.request_film),
+        { navigator.open(Page.Wanted(listed.key)) }, modifier.remembersFocus("lacked"), status?.second ?: Icons.plus,
     )
 }
 

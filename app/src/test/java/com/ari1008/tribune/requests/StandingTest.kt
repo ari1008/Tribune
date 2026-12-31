@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.requests
 
+import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.MediaServer
@@ -78,5 +79,62 @@ class StandingTest {
     }
     @Test fun `a server that is off or slow says nothing`() {
         for (house in listOf(House(listOf(heat), error = ServerError.Unreachable()), House(listOf(heat), isStuck = true))) assertTrue(find(film, house).let { it.isUnsure && it.titles.isEmpty() })
+    }
+
+    // A server chosen for requests
+
+    private class Home(name: String, val house: House) : MediaServer by house {
+        override val account = Account("http://$name.test", name, name, "u", "u", "t")
+        override val parts get() = listOf<MediaServer>(this)
+        override fun of(id: String): MediaServer = this
+    }
+    private class Street(override val parts: List<Home>) : MediaServer by parts[0] {
+        override fun of(id: String): MediaServer = parts.first { home -> home.house.titles.any { it.id == id } }
+    }
+    private val big = Home("big", House())
+    private val nas = Home("nas", House())
+    private val street = Street(listOf(big, nas))
+    private fun lookFor(title: SeerrTitle, target: String?) = runBlocking { ServerCopies.find(title, street, emptyList(), RequestTarget.among(street, target), patience = 50) }
+
+    @Test fun `what the chosen server lacks can be asked for, and is watched elsewhere`() {
+        val film = film.copy(media = null)
+        big.house.titles = listOf(heat)
+        for (none in listOf(null, "gone")) assertFalse("$none", lookFor(film, none).canRequest(film))
+        val lacked = lookFor(film, "nas")
+        assertTrue(lacked.canRequest(film))
+        assertEquals(listOf("1"), lacked.titles.map { it.id })
+        assertEquals(Availability.NOT_REQUESTED, lacked.standing(film).state)
+        assertEquals("asked for, it is not there yet", Availability.APPROVED, lacked.standing(this.film).state)
+        nas.house.titles = listOf(heat.copy(id = "2"))
+        val here = lookFor(film, "nas")
+        assertFalse(here.canRequest(film))
+        assertEquals(Availability.AVAILABLE, here.standing(this.film).state)
+        assertEquals(listOf("1", "2"), here.titles.map { it.id })
+    }
+    @Test fun `only the seasons of the chosen server count`() {
+        val show = SeerrTitle(TitleKey(false, 7), "Ted", seasons = listOf(SeerrSeason(1, episodeCount = 2), SeerrSeason(2, episodeCount = 2)))
+        fun ted(id: String) = Title(id, Kind.SERIES, "Ted", ids = Ids(tmdb = 7))
+        big.house.titles = listOf(ted("s")); big.house.episodes = (1..2).flatMap { season -> (1..2).map { episode(season, it) } }
+        assertFalse(lookFor(show, null).canRequest(show))
+        assertEquals(listOf(1, 2), lookFor(show, "nas").missing(show).map { it.seasonNumber })
+        nas.house.titles = listOf(ted("n")); nas.house.episodes = (1..2).map { episode(1, it).copy(seriesId = "n") }
+        assertEquals(listOf(2), lookFor(show, "nas").missing(show).map { it.seasonNumber })
+    }
+    @Test fun `only the chosen server holds a request back`() {
+        val film = film.copy(media = null)
+        big.house.error = ServerError.Unreachable()
+        assertTrue(lookFor(film, "nas").canRequest(film))
+        big.house.error = null; big.house.titles = listOf(heat); nas.house.error = ServerError.Unreachable()
+        val unsure = lookFor(film, "nas")
+        assertTrue(unsure.holdsBack)
+        assertFalse(unsure.canRequest(film))
+        assertEquals(listOf("1"), unsure.titles.map { it.id })
+    }
+    @Test fun `the choice is kept, and taken back`() {
+        val kept = ArrayList<String?>()
+        val target = RequestTarget(null, kept::add)
+        target.choose("nas"); target.choose("nas"); target.choose(null)
+        assertEquals(listOf("nas", null), kept)
+        assertEquals(null, target.id.value)
     }
 }

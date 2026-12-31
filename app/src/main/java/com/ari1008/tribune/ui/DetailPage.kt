@@ -77,6 +77,7 @@ import com.ari1008.tribune.requests.rememberProblemTarget
 import com.ari1008.tribune.requests.ProblemSheet
 import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.requests.Problem
+import com.ari1008.tribune.requests.LackedButton
 import com.ari1008.tribune.requests.WantButton
 import com.ari1008.tribune.services.Rating
 import com.ari1008.tribune.tracking.RatingSheet
@@ -229,6 +230,7 @@ private fun MainButtons(app: TribuneApp, source: TitleSource, title: Title, targ
             else if (episodes.isNotEmpty()) DownloadSeason(app, episodes, navigator, size)
         }
         if (title.id.startsWith(PanelId.SOURCE)) WantButton(app, source, title, navigator, size)
+        else if (source is MediaServer) LackedButton(app, source, title, navigator, size)
     }
     if (m.isPhone) Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { play(Modifier.fillMaxWidth()); keep(Modifier.fillMaxWidth()) }
     else FlowRow(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) { play(Modifier); keep(Modifier) }

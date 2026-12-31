@@ -41,7 +41,7 @@ data class SeerrAccount(val address: String, val serverName: String, val userId:
 data class Want(val key: TitleKey?, val name: String)
 
 /** The person's Seerr or Silo, and what the Requests page last showed, so that it opens on it. */
-class RequestCenter(private val vault: Vault, private val http: ServiceHttp, private val scope: CoroutineScope, private val mdbList: () -> MdbList?, /** Another device uses the same sign-in. */ private val isShared: () -> Boolean = { false }, /** The person's servers for films and series. */ private val library: () -> MediaServer? = { null }, /** The copies the device already heard of. */ private val known: (TitleKey) -> List<Title> = { emptyList() }, /** Whose account; null for the first person. */ who: String? = null, private val now: () -> Long = System::currentTimeMillis) {
+class RequestCenter(private val vault: Vault, private val http: ServiceHttp, private val scope: CoroutineScope, private val mdbList: () -> MdbList?, /** Another device uses the same sign-in. */ private val isShared: () -> Boolean = { false }, /** The person's servers for films and series. */ private val library: () -> MediaServer? = { null }, /** The copies the device already heard of. */ private val known: (TitleKey) -> List<Title> = { emptyList() }, /** The server requests are made for, by its id. */ private val target: () -> String? = { null }, /** Whose account; null for the first person. */ who: String? = null, private val now: () -> Long = System::currentTimeMillis) {
     enum class Method { PLEX, MEDIA_SERVER, SEERR, KEY, SILO }
     data class Feed(
         val requested: List<Requested> = emptyList(), val rows: List<Pair<SeerrClient.Shelf, List<SeerrTitle>>> = emptyList(), val hasLoaded: Boolean = false,
@@ -179,7 +179,7 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
             show(title)
             try { readRequests(title) } catch (_: ServiceError) {}
             look(title)
-            if (!standing(title).isExpected) return
+            if (!standing(title).isExpected && copies.value[key]?.holdsBack != true) return
             delay(pause)
         }
     }
@@ -196,9 +196,11 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
     private suspend fun look(title: SeerrTitle): ServerCopies? {
         val account = account.value
         val server = library() ?: return null
-        val found = ServerCopies.find(title, server, known(title.key))
-        // What was found stays when a server stops answering.
-        if (this.account.value === account && library() === server) _copies.update { old -> if (found.titles.isEmpty() && found.isUnsure && title.key in old) old else old + (title.key to found) }
+        val target = target()
+        val found = ServerCopies.find(title, server, known(title.key), RequestTarget.among(server, target))
+        // What was found stays when a server stops answering. That it was missing does not: it may have come since.
+        fun ServerCopies.stays() = found.here.isEmpty() && found.isUnsure && (found.target == null || here.isNotEmpty())
+        if (this.account.value === account && library() === server && target() == target) _copies.update { old -> if (old[title.key]?.stays() == true) old else old + (title.key to found) }
         return found
     }
     /** The person's requests as they now stand; only those for [title] when there is one. Titles already read are not asked again. */
@@ -229,6 +231,8 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
     suspend fun title(key: TitleKey, fresh: Boolean = false): SeerrTitle = read[key]?.takeIf { !fresh } ?: signedIn().title(key).also { read[key] = it }
     suspend fun request(key: TitleKey, seasons: List<Int> = emptyList()) { signedIn().request(key, seasons); changed(key) }
     suspend fun cancel(request: SeerrRequest) { signedIn().cancel(request.id); changed(request.key) }
+    /** Requests are for another server: what was found speaks of the one before. */
+    fun targetChanged() { _copies.value = emptyMap(); _revision.update { it + 1 } }
     /** These can be watched now. */
     fun arrived(keys: List<TitleKey>) { read -= keys.toSet(); _revision.update { it + 1 } }
     private suspend fun changed(key: TitleKey) {

@@ -559,6 +559,10 @@
     <string name="request_cancel_seasons">Take back the request for season %1$s</string>
     <string name="request_which">Which seasons do you want?</string>
     <string name="request_send">Send the request</string>
+    <string name="request_target">Request What’s Missing From</string>
+    <string name="request_target_about">Choose the server your requests arrive on. What it doesn’t have can be requested, even when another server has it.</string>
+    <string name="request_target_all">All Servers</string>
+    <string name="request_unanswered">%1$s is not answering, and may already have this. You can make a request once it answers.</string>
     <string name="ideas_week">Most watched this week</string>
     <string name="ideas_streaming">Popular on streaming</string>
     <string name="ideas_anticipated">Most anticipated</string>

@@ -54,7 +54,7 @@ class TransferTest {
     }
 
     @Test fun `only what the person chose leaves the device`() {
-        for ((file, key) in listOf("sport" to "follows_viewer_a1b2c3d4", "live" to "choices", "live" to "favorites", "people" to "people", "adult" to "cleared", "films" to "on", "libraries" to "groups")) assertTrue("$file $key", Belongings.mayLeave(file, key))
+        for ((file, key) in listOf("sport" to "follows_viewer_a1b2c3d4", "live" to "choices", "live" to "favorites", "people" to "people", "adult" to "cleared", "films" to "on", "libraries" to "groups", "libraries" to "requestTarget")) assertTrue("$file $key", Belongings.mayLeave(file, key))
         for ((file, key) in listOf("sport" to "log", "live" to "listRead", "live" to "folders", "films" to "source", "device" to "id", "vault" to "emby")) assertFalse("$file $key", Belongings.mayLeave(file, key))
         assertTrue(Belongings.isSignIn("emby"))
         val plex = Account("http://a", "a", "a", "u", "u", "t", ServerKind.PLEX); val emby = plex.copy(serverId = "b", kind = ServerKind.EMBY)

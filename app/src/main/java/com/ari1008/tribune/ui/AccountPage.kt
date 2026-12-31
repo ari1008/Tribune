@@ -41,6 +41,7 @@ import com.ari1008.tribune.music.Crossfade
 import com.ari1008.tribune.people.Access
 import com.ari1008.tribune.people.ViewerBadge
 import com.ari1008.tribune.requests.LinkButton
+import com.ari1008.tribune.requests.RequestTarget
 import com.ari1008.tribune.stutter.StutterSheet
 import com.ari1008.tribune.widgets.ArrivalsWidget
 import com.ari1008.tribune.widgets.TeamsWidget
@@ -75,6 +76,7 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
             }
             for (one in server.parts) SignedInServer(app, server, one)
             if (server.parts.distinctBy { it.account.serverId }.size > 1) FirstServer(app, server)
+            RequestedServer(app, server)
             if (server.parts.size > 1) {
                 Text(stringResource(R.string.joined_libraries), Modifier.padding(top = 16.dp), style = Type.section)
                 Text(stringResource(R.string.joined_open_about), color = Palette.secondary)
@@ -186,6 +188,23 @@ private fun FirstServer(app: TribuneApp, all: MediaServer) {
             val id = one.account.serverId
             Chip(all.label(one), id == first, { first = id; app.prefer(id) }, Modifier.remembersFocus("first:$id"))
         }
+    }
+}
+
+/** Which server's gaps can be asked for, once there are several and somewhere to ask. */
+@Composable
+private fun RequestedServer(app: TribuneApp, all: MediaServer) {
+    val account by app.requests.account.collectAsStateWithLifecycle()
+    val chosen by app.requestTarget.id.collectAsStateWithLifecycle()
+    val servers = all.parts.distinctBy { it.account.serverId }.sortedBy { all.label(it) }
+    if (account == null || servers.size < 2) return
+    val current = RequestTarget.among(all, chosen)
+    Text(stringResource(R.string.requests), Modifier.padding(top = 16.dp), style = Type.section)
+    Text(stringResource(R.string.request_target), style = Type.label)
+    Text(stringResource(R.string.request_target_about), color = Palette.secondary)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Chip(stringResource(R.string.request_target_all), current == null, { app.requestFor(null) }, Modifier.remembersFocus("target:"))
+        for (one in servers) { val id = one.account.serverId; Chip(all.label(one), id == current, { app.requestFor(id) }, Modifier.remembersFocus("target:$id")) }
     }
 }
 

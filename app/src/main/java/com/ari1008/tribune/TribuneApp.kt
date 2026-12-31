@@ -31,6 +31,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
+import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
@@ -88,6 +89,7 @@ import com.ari1008.tribune.recording.ServerRecorder
 import com.ari1008.tribune.requests.ReadyNews
 import com.ari1008.tribune.requests.RequestCenter
 import com.ari1008.tribune.requests.RequestLinks
+import com.ari1008.tribune.requests.RequestTarget
 import com.ari1008.tribune.services.Ratings
 import com.ari1008.tribune.services.ServiceHttp
 import com.ari1008.tribune.services.ServiceKeys
@@ -217,6 +219,12 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val requests: RequestCenter get() = requests(viewer)
     /** Where the owners of the servers take requests otherwise. */
     val requestLinks by lazy { RequestLinks(vault) }
+    /** The server whose gaps can be asked for. Kept with the libraries, so it goes along to another device. */
+    val requestTarget by lazy {
+        val saved = getSharedPreferences("libraries", Context.MODE_PRIVATE)
+        RequestTarget(saved.getString(Belongings.REQUEST_TARGET, null)) { saved.edit { putString(Belongings.REQUEST_TARGET, it) } }
+    }
+    fun requestFor(server: String?) { requestTarget.choose(server); centers.values.forEach { it.targetChanged() } }
     /** One account for each person: the server then knows who asked. */
     private val centers = HashMap<String?, RequestCenter>()
     private val requestHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(30, TimeUnit.SECONDS).build()) }
@@ -228,7 +236,9 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     }
     /** The one that may ask for films in their name: the first person's is no one else's. */
     val myPlex: Account? get() = plexHere?.takeIf { one -> viewer == null || accounts.own(viewer).any { it.owner == one.owner } }
-    fun requests(who: String?) = centers.getOrPut(who) { RequestCenter(vault, requestHttp, background, { keys.mdbList }, { Belongings.isShared(this) }, { server.value }, { key -> catalog.copies(Title("", if (key.isFilm) Kind.MOVIE else Kind.SERIES, "", ids = Ids(tmdb = key.tmdb))) }, who) }
+    fun requests(who: String?) = centers.getOrPut(who) { RequestCenter(vault, requestHttp, background, { keys.mdbList }, { Belongings.isShared(this) }, { server.value }, ::copies, { requestTarget.id.value }, who) }
+    /** The copies the device already heard of, on any server. */
+    fun copies(key: TitleKey): List<Title> = catalog.copies(Title("", if (key.isFilm) Kind.MOVIE else Kind.SERIES, "", ids = Ids(tmdb = key.tmdb)))
     val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.seerr) } }
 
     /** The person's Trakt and Simkl accounts, and what they said of what they watched. */

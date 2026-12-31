@@ -559,6 +559,10 @@
     <string name="request_cancel_seasons">Annuler la demande, saison %1$s</string>
     <string name="request_which">Quelles saisons veux-tu ?</string>
     <string name="request_send">Envoyer la demande</string>
+    <string name="request_target">Demander ce qui manque sur</string>
+    <string name="request_target_about">Choisis le serveur sur lequel arrivent tes demandes. Ce qu’il n’a pas peut être demandé, même si un autre serveur l’a.</string>
+    <string name="request_target_all">Tous les serveurs</string>
+    <string name="request_unanswered">%1$s ne répond pas, et il a peut-être déjà ce titre. Tu pourras le demander dès qu’il répondra.</string>
     <string name="ideas_week">Les plus vus de la semaine</string>
     <string name="ideas_streaming">Populaires en streaming</string>
     <string name="ideas_anticipated">Les plus attendus</string>
