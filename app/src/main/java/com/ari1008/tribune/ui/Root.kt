@@ -135,6 +135,7 @@ import com.ari1008.tribune.tracking.RatingSheet
 import com.ari1008.tribune.tracking.TrackingPage
 import com.ari1008.tribune.transfer.ReceiveForm
 import com.ari1008.tribune.transfer.SendPage
+import com.ari1008.tribune.update.UpdateSheet
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -362,7 +363,9 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     }
     // Never over the player: only once it has closed.
     val toRate by app.tracking.toRate.collectAsStateWithLifecycle()
-    toRate?.let { RatingSheet(app.tracking, it) { app.tracking.toRate.value = null } }
+    val rated = toRate
+    if (rated != null) RatingSheet(app.tracking, rated) { app.tracking.toRate.value = null }
+    else if (!access.isChild) UpdateSheet(app)
     val tab = Tab.of(page)?.takeIf(access::shows)
     val metrics = LocalMetrics.current
     // With a remote, Back goes up one step at a time: from the page to its tab, then to Home, then out of the app.

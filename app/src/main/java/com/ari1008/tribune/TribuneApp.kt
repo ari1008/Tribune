@@ -113,6 +113,7 @@ import com.ari1008.tribune.tracking.TrackingHub
 import com.ari1008.tribune.tracking.TrackingService
 import com.ari1008.tribune.transfer.Belongings
 import com.ari1008.tribune.ui.Page
+import com.ari1008.tribune.update.UpdateCenter
 import com.ari1008.tribune.widgets.WidgetFeed
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
@@ -313,6 +314,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val scores by lazy { LiveScores(this, SportsDirectory(SportsHttp(sportHttp, reusesOldAnswers = false))) }
 
     val widgets by lazy { WidgetFeed(this) }
+    /** The next versions of the app. */
+    val updates by lazy { UpdateCenter(this, direct.newBuilder().testServices(this).build()) }
 
     /** Who a title belongs to, from its id alone. */
     fun source(server: MediaServer, id: String): TitleSource = if (id.startsWith(PanelId.SOURCE)) films else server

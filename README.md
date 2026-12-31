@@ -30,6 +30,7 @@ Une seule application pour les smartphones, les tablettes et Android TV, à part
 - **Une seule ligne** : avant de lancer une chaîne, Tribune demande au fournisseur si quelqu'un d'autre regarde, plutôt que de le couper.
 - **Gérer la maison**, pour qui administre un serveur Emby ou Jellyfin : qui regarde quoi, demandes à accepter, utilisateurs et limites de chacun.
 - **D'un appareil à l'autre** : réglages et connexions copiés par le réseau de la maison, chiffrés, avec un code à comparer sur les deux écrans. Rien à taper sur la télé.
+- **Mises à jour dans l'app** : Tribune regarde sur GitHub s'il existe une version plus récente, la propose à l'ouverture et l'installe en gardant tout. Android demande une autorisation la première fois.
 - **Chromecast** pour les films, les séries et les chaînes, depuis le téléphone et la tablette.
 - **Image dans l'image** sur le téléphone et la tablette.
 - **Contenus pornographiques masqués dès le départ**, dans les chaînes, les films, les séries et la recherche, derrière un code qui ne sert qu'à eux.
@@ -54,9 +55,21 @@ Les décodeurs de son s'essaient sur un appareil branché :
 ./gradlew connectedDebugAndroidTest
 ```
 
+## Publier une version
+
+L'app cherche ses mises à jour dans les Releases de ce dépôt, toutes les six heures au plus. Elle ne regarde que les versions ainsi publiées :
+
+- étiquette `android-2.7`, avec le numéro de `versionName` ; `versionCode` doit augmenter aussi ;
+- fichier `Tribune-Android-2.7.apk`, fabriqué par `./gradlew assembleRelease` et signé avec la même clé que les précédentes, sinon Android le refuse. Cette clé ne se trouve ni dans ce dépôt ni dans les Releases ;
+- texte court : il s'affiche dans l'app, jusqu'à une ligne `---`.
+
+Les fichiers pour iPhone, iPad et Apple TV, sous d'autres étiquettes, ne sont jamais proposés. L'app vérifie la taille et l'empreinte SHA-256 données par GitHub avant d'installer.
+
 ## Tes identifiants
 
 Ils restent sur l'appareil, chiffrés avec une clé du système. Aucun identifiant, aucune clé et aucune adresse de serveur ne se trouve dans ce dépôt, et l'application ne les écrit pas dans ses journaux.
+
+Pour ses mises à jour, l'application demande à GitHub la liste des versions publiées, sans rien envoyer d'autre que son propre numéro de version.
 
 La carte des photos demande à openstreetmap.org les morceaux de carte affichés à l'écran, et seulement quand on l'ouvre. Les photos et leurs positions ne lui sont pas envoyées, et les positions ne sont pas enregistrées sur l'appareil.
 

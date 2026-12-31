@@ -43,6 +43,7 @@ import com.ari1008.tribune.people.ViewerBadge
 import com.ari1008.tribune.requests.LinkButton
 import com.ari1008.tribune.requests.RequestTarget
 import com.ari1008.tribune.stutter.StutterSheet
+import com.ari1008.tribune.update.UpdateSection
 import com.ari1008.tribune.widgets.ArrivalsWidget
 import com.ari1008.tribune.widgets.TeamsWidget
 import com.ari1008.tribune.widgets.ToWatchWidget
@@ -141,6 +142,7 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
         Text(stringResource(R.string.stutter_about), color = Palette.secondary)
         ActionButton(stringResource(R.string.stutter_run), { stutters = true }, Modifier.remembersFocus("stutter"), Icons.info)
         if (stutters) StutterSheet(app, { null }) { stutters = false }
+        if (!access.isChild) UpdateSection(app)
         Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)
         Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)
         Text(stringResource(R.string.open_source), color = Palette.secondary, style = Type.small)
