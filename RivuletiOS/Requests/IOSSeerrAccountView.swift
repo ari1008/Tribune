@@ -17,6 +17,7 @@ struct IOSSeerrAccountView: View {
     @State private var failure: String?
     @Environment(\.openURL) private var openURL
     @State private var confirmingSignOut = false
+    @AppStorage(RequestTarget.key) private var requestTarget = ""
 
     /// The home's server, for anyone but the first person: they only have an account of their own to give.
     private var homeServer: URL? { ViewerStore.shared.isManager ? nil : session.homeServer }
@@ -30,6 +31,7 @@ struct IOSSeerrAccountView: View {
                 } footer: {
                     Text("Requests is in the sidebar on iPad, and in Library on iPhone.")
                 }
+                targetSection
                 let synced = session.isShareable && ViewerStore.shared.isManager && CloudSync.shared.isSynced(accountID: SeerrSession.syncID)
                 Section {
                     Button("Sign Out", role: .destructive) { confirmingSignOut = true }
@@ -66,6 +68,22 @@ struct IOSSeerrAccountView: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(failure ?? "")
+        }
+    }
+
+    /// Which server's gaps can be asked for, once there are several.
+    @ViewBuilder private var targetSection: some View {
+        let choices = RequestTarget.choices()
+        if !choices.isEmpty {
+            Section {
+                Picker("Request What's Missing From", selection: Binding(get: { choices.contains { $0.id == requestTarget } ? requestTarget : "" },
+                                                                        set: { RequestTarget.choose($0.isEmpty ? nil : $0) })) {
+                    Text("All Servers").tag("")
+                    ForEach(choices) { Text(verbatim: $0.name).tag($0.id) }
+                }
+            } footer: {
+                Text("Choose the server your requests arrive on. What it doesn't have can be requested, even when another server has it.")
+            }
         }
     }
 
@@ -112,6 +130,7 @@ struct IOSSeerrAccountView: View {
         }
         .onChange(of: method) { secret = "" }
         if method == .plex { plexButtons } else { signInButton }
+        if RequestLinks.isRequestingOffered { targetSection }
     }
 
     @ViewBuilder private var plexButtons: some View {

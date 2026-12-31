@@ -59,8 +59,8 @@ nonisolated enum SyncCatalog {
         ViewerStore.storageKey,
         // Libraries of several servers shown as one
         LibraryGroupStore.storageKey,
-        // Servers the user turned off, by machine id, and the Emby server that plays first, by id
-        "plexDisabledServers", EmbySession.preferredKey,
+        // Servers the user turned off, by machine id, the server that plays first and the one requests are made for, by id
+        "plexDisabledServers", EmbySession.preferredKey, RequestTarget.key,
         // Photos
         "photoSlideInterval", "photoSlideTransition", "photoSlidePlaysClips",
         // Music
@@ -79,11 +79,11 @@ nonisolated enum SyncCatalog {
     static let secretWords = ["token", "pin", "password", "secret", "url", "server", "address", "user", "email", "name"]
 
     /// Allowlisted names that hit a secret word and are reviewed to be harmless:
-    /// collection and playlist pins, "skip intro" (skIPINtro), machine ids of servers the user switched off or prefers,
+    /// collection and playlist pins, "skip intro" (skIPINtro), machine ids of servers the user switched off, prefers or makes requests for,
     /// and the library order across all servers.
     static let reviewedSecretWordKeys: Set<String> = [
         "homeCollectionPins", "homePlaylistPins", "heroPlaylistPins", "libraryCollectionPins", "showSkipIntro", "autoSkipIntro",
-        "liveTVHiddenPlexServers", "plexDisabledServers", "libraryOrderAllServers", EmbySession.preferredKey,
+        "liveTVHiddenPlexServers", "plexDisabledServers", "libraryOrderAllServers", EmbySession.preferredKey, RequestTarget.key,
     ]
 
     static func isSynced(_ key: String) -> Bool {

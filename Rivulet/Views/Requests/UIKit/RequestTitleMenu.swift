@@ -13,7 +13,7 @@ enum RequestTitleMenu {
                      lookAgain: (() -> Void)? = nil) -> UIViewController {
         let unanswered = look.unanswered(for: title)
         var actions: [TileMenuAction] = []
-        if let watch, look.isHere || [.available, .partiallyAvailable].contains(title.availability) {
+        if let watch, look.isHere || !look.copies.isEmpty || [.available, .partiallyAvailable].contains(title.availability) {
             actions.append(TileMenuAction(title: "Watch", systemImage: "play.fill", handler: watch))
         }
         if look.canRequest(title) { actions += requests(for: title, seasons: look.missingSeasons(of: title), request) }

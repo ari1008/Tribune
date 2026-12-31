@@ -5,6 +5,7 @@ import Foundation
 import Observation
 
 /// Asking for a title from its own page: a film or a show that no signed-in server has, or the seasons a show lacks there.
+/// With a server chosen for requests (`RequestTarget`), what that one lacks, whatever the others have.
 /// An IPTV subscription is no server: what it streams today can be gone tomorrow, so its titles can all be asked for.
 /// Nothing is asked of any server when there is nowhere to send a request, which is always so for a child.
 @Observable @MainActor
@@ -14,12 +15,12 @@ final class TitleRequest {
         /// What the page knows, until the request server answers. Nil when a subscription gives no TMDB id: see `finder`.
         let title: SeerrTitle?
         /// The seasons the servers have between them; nil for a title from a catalog or a subscription, on no server as far
-        /// as its page knows.
+        /// as its page knows. Empty for a film, and once a server is chosen for requests: only that one can say.
         let seasonsHere: Set<Int>?
         /// Set for a subscription's title: its name as a search takes it.
         let finder: TitleFinder?
 
-        /// Nil for a film a server has, for an episode, and for a show whose server gives no TMDB id.
+        /// Nil for a film where requests are made for, for an episode, and for a title whose server gives no TMDB id.
         init?(_ item: MediaItem, externalIDs: [String: String]?, seasons: [MediaItem]) {
             guard item.kind == .movie || item.kind == .show else { return nil }
             let type: SeerrMediaType = item.kind == .movie ? .movie : .tv
@@ -35,9 +36,14 @@ final class TitleRequest {
             } else if item.isMetadataOnly {
                 tmdbID = item.tmdbID
                 seasonsHere = nil
+            } else if item.kind == .movie || RequestTarget.id != nil {
+                // The page's seasons are those of every server.
+                guard item.kind == .show || RequestTarget.isElsewhere(than: item.ref) else { return nil }
+                tmdbID = givenID
+                seasonsHere = []
             } else {
                 // Without its seasons, every one of them would look missing.
-                guard item.kind == .show, !seasons.isEmpty else { return nil }
+                guard !seasons.isEmpty else { return nil }
                 tmdbID = givenID
                 seasonsHere = Set(seasons.compactMap(\.seasonNumber))
             }
@@ -80,6 +86,15 @@ final class TitleRequest {
     /// server has it.
     var copies: [MediaItem] { subject?.seasonsHere == nil ? look?.copies ?? [] : [] }
 
+    /// Whether a catalog title is where requests are made for: it is watched, not asked for.
+    private var isArrived: Bool { !copies.isEmpty && look?.isHere == true }
+
+    /// Whether all there is to do with a catalog title is to watch it.
+    var isOnlyWatched: Bool { !copies.isEmpty && !isRequestShown && status.label == nil && unanswered == nil && places.isEmpty }
+
+    /// Whether the title is there in part, so only the rest is asked for.
+    var isMore: Bool { subject?.seasonsHere != nil && look?.isHere == true }
+
     /// The seasons to ask for: neither on a server nor on their way.
     var seasons: [SeerrTitle.Season] { answer.flatMap { look?.missingSeasons(of: $0) } ?? [] }
 
@@ -89,17 +104,22 @@ final class TitleRequest {
     /// A catalog title that is here is watched, not asked for: the server's own page offers its missing seasons.
     var canRequest: Bool {
         guard let answer, let look else { return false }
-        return copies.isEmpty && look.canRequest(answer)
+        return !isArrived && look.canRequest(answer)
     }
 
     /// The servers to hear from before anything is asked for, in words. nil when they all answered.
-    var unanswered: String? { copies.isEmpty ? look?.unanswered(for: answer) : nil }
+    var unanswered: String? { isArrived ? nil : look?.unanswered(for: answer) }
 
     /// Where the title stands; for a show a server has, only the seasons on their way.
     var status: SeerrAvailability {
-        guard let answer, copies.isEmpty else { return .notRequested }
-        guard let here = subject?.seasonsHere?.union(look?.seasons ?? []) else { return answer.availability }
-        return answer.mediaInfo?.progress(ofSeasonsBeyond: here) ?? .notRequested
+        guard let answer, !isArrived else { return .notRequested }
+        if answer.id.type == .tv, let here = subject?.seasonsHere?.union(look?.seasons ?? []) {
+            return answer.mediaInfo?.progress(ofSeasonsBeyond: here) ?? .notRequested
+        }
+        let isPlayable = subject?.seasonsHere != nil || !copies.isEmpty
+        // Requests are for another server, which has this film: nothing is on its way.
+        if isPlayable, look?.isHere == true || [.available, .partiallyAvailable].contains(answer.availability) { return .notRequested }
+        return answer.availability
     }
 
     var places: [RequestLinks.Place] { look?.places ?? [] }
@@ -131,14 +151,17 @@ final class TitleRequest {
         defer { if self.subject == subject { isLooking = false } }
         if subject.finder != nil { return await loadFromSubscription(subject) }
         guard let title = subject.title else { return }
-        async let early = subject.seasonsHere == nil ? title.look(on: providers, within: patience) : nil
+        let asksServersFirst = subject.seasonsHere == nil || RequestTarget.id != nil
+        async let early = asksServersFirst ? title.look(on: providers, within: patience) : nil
         async let answer = try? session.client?.title(title.id)
         let found = await (look: early, answer: answer)
         guard !Task.isCancelled, self.subject == subject else { return }
         self.answer = found.answer ?? self.answer
         guard let here = subject.seasonsHere else { return look = found.look }
         var look = SeerrTitle.Look(seasons: here)
-        if let answer = self.answer, look.canRequest(answer) || answer.mediaInfo?.progress(ofSeasonsBeyond: here) != nil {
+        if RequestTarget.id != nil {
+            look = found.look ?? look
+        } else if let answer = self.answer, look.canRequest(answer) || answer.mediaInfo?.progress(ofSeasonsBeyond: here) != nil {
             // The page's own list can lack the part of a server that is slow or off, or a season that has just arrived.
             look = await title.look(on: providers, within: patience)
             guard !Task.isCancelled, self.subject == subject else { return }

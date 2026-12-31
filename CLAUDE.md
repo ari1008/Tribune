@@ -472,6 +472,10 @@ sidebar.
   Title pages and the Requests pages both go by `SeerrTitle.Look`: what a server has is not asked for, and one that is off
   may have it, so the page names it (`unanswered`) and offers nothing until it answers. Requests are for whoever
   `RequestLinks.isForWhoIsHere` says: no child, no managed Plex profile.
+- **Requests can be for one server** (`RequestTarget`, chosen in the Requests settings, synced; none at first). What that one lacks
+  can then be asked for, also from the page of another server's copy: `Look.isHere`, `seasons` and `silent` speak of it alone,
+  `copies` of every server. Test `isHere` for what is missing and `copies` for what can be watched. It should be the server the
+  Seerr is tied to: a Seerr that says a title is available takes no request for it.
 - **Where a request stands is the servers' word first** (`SeerrTitle.Look.status`), then the request server's, which hears of an
   arrival only at its next scan. Pages that show one still expected (`SeerrAvailability.isExpected`) read it again every minute
   (`TitleRequest.follow`, `SeerrFeed.follow`), so a page left open goes from the request to Watch by itself.

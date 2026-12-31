@@ -5116,6 +5116,16 @@
         }
       }
     },
+    "All Servers" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les serveurs"
+          }
+        }
+      }
+    },
     "All tuners are busy. Stop another stream and try again." : {
       "localizations" : {
         "de" : {
@@ -8524,6 +8534,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "選擇使用者"
+          }
+        }
+      }
+    },
+    "Choose the server your requests arrive on. What it doesn't have can be requested, even when another server has it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le serveur sur lequel arrivent vos demandes. Ce qu’il n’a pas peut être demandé, même si un autre serveur l’a."
           }
         }
       }
@@ -31576,6 +31596,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demander d’autres saisons"
+          }
+        }
+      }
+    },
+    "Request What's Missing From" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander ce qui manque sur"
           }
         }
       }

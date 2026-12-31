@@ -11,14 +11,22 @@ extension SeerrTitle {
         var copies: [MediaItem] = []
         /// The names of the servers with a copy.
         var owners: [String] = []
+        /// The server requests are made for (`RequestTarget`), when it is one of those asked: `isHere`, `seasons`, `episodes`
+        /// and `silent` then speak of it alone. nil for all of them together.
+        var target: String?
         /// The seasons a show has, on any of them.
         var seasons: Set<Int> = []
         /// How many episodes of a season the fullest server has, where one says.
         var episodes: [Int: Int] = [:]
         /// The names of the servers that are off or took too long: what they have is not known.
         var silent: [String] = []
+        /// Every server that didn't answer, by id.
+        var away: Set<String> = []
 
-        var isHere: Bool { !copies.isEmpty || !seasons.isEmpty }
+        /// Whether the title is where requests are made for. A copy elsewhere is in `copies` all the same.
+        var isHere: Bool { copies.contains { concerns($0.ref.providerID) } || !seasons.isEmpty }
+
+        func concerns(_ server: String) -> Bool { target == nil || target == server }
 
         /// Where a title stands, or one request for it. What a server has can be watched, whatever the request server still
         /// says: it hears of an arrival at its next scan only.
@@ -53,9 +61,18 @@ extension SeerrTitle {
 
         func canRequest(_ title: SeerrTitle) -> Bool { silent.isEmpty && isMissing(title) }
 
-        /// The servers' own links, for a title that no server has. A link takes a title and no season, so a show already
-        /// here is not asked for there.
-        @MainActor var places: [RequestLinks.Place] { silent.isEmpty && !isHere ? RequestLinks.shared.places : [] }
+        /// The servers' own links, for a title that is missing. A link takes a title and no season, so a show already
+        /// here is not asked for there, nor is anything asked of a server that has it or may have it.
+        @MainActor var places: [RequestLinks.Place] {
+            guard silent.isEmpty, !isHere else { return [] }
+            let owners = Set(copies.map(\.ref.providerID))
+            return RequestLinks.shared.places.filter { !owners.contains($0.id) && !away.contains($0.id) }
+        }
+
+        fileprivate mutating func missed(_ server: any MediaProvider) {
+            away.insert(server.id)
+            if concerns(server.id) { silent.append(server.displayName) }
+        }
 
         /// The servers to hear from before anything is asked for, in words: one of them may have it. nil when it changes
         /// nothing.
@@ -70,23 +87,23 @@ extension SeerrTitle {
     func look(on providers: [any MediaProvider], within limit: Duration = .seconds(10)) async -> Look {
         guard let match = DiscoverOwnership.title(asItem) else { return Look() }
         let answers = await providers.answers(within: limit) { [title] in try await JoinedProvider.owned(match, name: title, on: $0) }
-        var look = Look()
+        var look = Look(target: RequestTarget.providerID(among: providers))
         var having: [any MediaProvider] = []
         for (provider, answer) in zip(providers, answers) {
-            guard let answer else { look.silent.append(provider.displayName); continue }
+            guard let answer else { look.missed(provider); continue }
             guard let copy = answer.first(where: { match.matches(kind: $0.kind, ids: $0.externalIDs ?? [:]) }) else { continue }
             look.copies.append(copy)
             look.owners.append(provider.displayName)
-            having.append(provider)
+            if look.concerns(provider.id) { having.append(provider) }
         }
         guard id.type == .tv, !having.isEmpty else { return look }
-        let shows = Dictionary(zip(having.map(\.id), look.copies.map(\.ref)), uniquingKeysWith: { first, _ in first })
+        let shows = Dictionary(look.copies.map { ($0.ref.providerID, $0.ref) }, uniquingKeysWith: { first, _ in first })
         let lists = await having.answers(within: limit) { server in
             guard let show = shows[await server.id] else { return [] }
             return try await server.children(of: show)
         }
         for (provider, list) in zip(having, lists) {
-            guard let list else { look.silent.append(provider.displayName); continue }
+            guard let list else { look.missed(provider); continue }
             for season in list where season.kind == .season {
                 guard let number = season.seasonNumber else { continue }
                 look.seasons.insert(number)

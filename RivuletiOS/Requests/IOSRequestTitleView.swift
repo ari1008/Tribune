@@ -13,6 +13,8 @@ struct IOSRequestTitleView: View {
     /// What your servers have of it, nil until they said.
     @State private var look: SeerrTitle.Look?
     @State private var isLooking = false
+    /// Read again when another server is chosen for requests.
+    @AppStorage(RequestTarget.key) private var requestTarget = ""
     @EnvironmentObject private var browse: BrowseStore
     @State private var hasDetail = false
     @State private var ratings: [MediaRating] = []
@@ -71,7 +73,7 @@ struct IOSRequestTitleView: View {
             await findCopy()
         }
         .task(id: session.revision) { await load() }
-        .task(id: browse.providerOrder) { await findCopy() }
+        .task(id: browse.providerOrder + [requestTarget]) { await findCopy() }
         // Left open, the page goes from the request to the server's copy by itself.
         .task(id: status.isExpected) {
             while status.isExpected, (try? await Task.sleep(for: .seconds(60))) != nil {
@@ -102,7 +104,7 @@ struct IOSRequestTitleView: View {
         }
     }
 
-    /// The page's main action, unless a server already has the title.
+    /// The page's main action, unless a server already has the title: then it asks for what is missing.
     @ViewBuilder private var requestButton: some View {
         // Only the title page knows the seasons, so the button waits for it.
         if hasDetail, let look, look.canRequest(title) {
@@ -118,7 +120,7 @@ struct IOSRequestTitleView: View {
         Button {
             if id.type == .tv { choosingSeasons = true } else { request() }
         } label: {
-            Label(title.availability == .notRequested ? "Request" : "Request More Seasons", systemImage: "plus")
+            Label(title.availability == .notRequested && look?.seasons.isEmpty != false ? "Request" : "Request More Seasons", systemImage: "plus")
                 .opacity(isRequesting ? 0 : 1)
                 .overlay { if isRequesting { ProgressView() } }
         }

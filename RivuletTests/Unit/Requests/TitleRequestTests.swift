@@ -250,6 +250,101 @@ final class TitleRequestTests: XCTestCase {
         XCTAssertTrue(RequestLinks.shared.places.isEmpty)
     }
 
+    // MARK: A server chosen for requests
+
+    private let nas = StubMediaProvider(id: "emby:small", kind: .emby, displayName: "NAS")
+
+    private func choose(_ id: String) {
+        let before = UserDefaults.standard.object(forKey: RequestTarget.key)
+        addTeardownBlock { UserDefaults.standard.set(before, forKey: RequestTarget.key) }
+        RequestTarget.choose(id)
+    }
+
+    func test_whatTheChosenServerLacks_isAskedFor_andWatchedElsewhere() async throws {
+        choose("emby:small")
+        server.respond("GET /movie/5", #"{"id":5,"title":"Heat"}"#)
+        media.ownedItemsResult = [MediaFixtures.item("1", on: "emby:big", tmdb: "5")]
+        let request = try await request()
+        await request.load(subject(catalog(5)), on: [media, nas])
+        XCTAssertTrue(request.canRequest)
+        XCTAssertEqual(request.copies.map(\.ref.providerID), ["emby:big"])
+        XCTAssertFalse(request.isOnlyWatched)
+
+        nas.ownedItemsResult = [MediaFixtures.item("2", on: "emby:small", tmdb: "5")]
+        await request.lookAgain()
+        XCTAssertFalse(request.canRequest)
+        XCTAssertTrue(request.isOnlyWatched)
+    }
+
+    func test_theFilmPageOfAnotherServer_asksForTheChosenOne() async throws {
+        let film = MediaFixtures.item("1", on: "emby:big", .movie, tmdb: "5")
+        XCTAssertNil(subject(film), "no server chosen")
+        choose("emby:small")
+        XCTAssertNil(subject(MediaFixtures.item("2", on: "emby:small", .movie, tmdb: "5")), "it has the film")
+        media.ownedItemsResult = [film]
+        server.respond("GET /movie/5", #"{"id":5,"title":"Heat"}"#)
+        let request = try await request()
+        await request.load(subject(film), on: [media, nas])
+        XCTAssertTrue(request.canRequest)
+        XCTAssertFalse(request.isMore)
+        XCTAssertTrue(request.copies.isEmpty, "the page is that copy")
+
+        server.respond("GET /movie/5", #"{"id":5,"title":"Heat","mediaInfo":{"status":3}}"#)
+        try await request.request()
+        XCTAssertFalse(request.canRequest)
+        XCTAssertEqual(request.status, .approved)
+
+        nas.ownedItemsResult = [MediaFixtures.item("2", on: "emby:small", tmdb: "5")]
+        await request.lookAgain()
+        XCTAssertEqual(request.status, .notRequested, "it has arrived")
+        XCTAssertFalse(request.canRequest)
+    }
+
+    func test_onlyTheChosenServersSeasonsCount() async throws {
+        choose("emby:small")
+        respondShow()
+        media.ownedItemsResult = [show]
+        media.childrenByParent = ["9": (1...3).map { MediaFixtures.item("s\($0)", on: "emby:big", .season, season: $0) }]
+        let request = try await request()
+        await request.load(subject(show, seasons: [1, 2, 3]), on: [media, nas])
+        XCTAssertEqual(request.seasons.map(\.seasonNumber), [1, 2, 3, 4], "it has nothing of the show")
+        XCTAssertFalse(request.isMore)
+
+        nas.ownedItemsResult = [MediaFixtures.item("4", on: "emby:small", .show, tmdb: "7", title: "Lost")]
+        nas.childrenByParent = ["4": [MediaFixtures.item("s1", on: "emby:small", .season, season: 1)]]
+        await request.lookAgain()
+        XCTAssertEqual(request.seasons.map(\.seasonNumber), [2, 3])
+        XCTAssertTrue(request.isMore)
+    }
+
+    func test_onlyTheChosenServerHoldsUpARequest() async throws {
+        choose("emby:small")
+        server.respond("GET /movie/5", #"{"id":5,"title":"Heat"}"#)
+        media.ownedItemsError = MediaProviderError.unreachable
+        let request = try await request()
+        await request.load(subject(catalog(5)), on: [media, nas])
+        XCTAssertTrue(request.canRequest)
+        XCTAssertNil(request.unanswered)
+
+        media.ownedItemsError = nil
+        nas.ownedItemsError = MediaProviderError.unreachable
+        await request.lookAgain()
+        XCTAssertFalse(request.canRequest)
+        XCTAssertTrue(try XCTUnwrap(request.unanswered).contains("NAS"))
+    }
+
+    func test_aChosenServerThatIsSignedOut_countsForNothing() async throws {
+        choose("emby:gone")
+        server.respond("GET /movie/5", #"{"id":5,"title":"Heat"}"#)
+        let film = MediaFixtures.item("1", on: "emby:big", .movie, tmdb: "5")
+        media.ownedItemsResult = [film]
+        let request = try await request()
+        await request.load(subject(catalog(5)), on: [media, nas])
+        XCTAssertFalse(request.canRequest)
+        await request.load(subject(film), on: [media, nas])
+        XCTAssertFalse(request.canRequest)
+    }
+
     // MARK: An IPTV title
 
     private func streamed(_ title: String, _ kind: MediaKind = .movie, tmdb: String? = nil, year: Int? = nil) -> MediaItem {

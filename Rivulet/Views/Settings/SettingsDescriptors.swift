@@ -531,6 +531,10 @@ enum SettingsDescriptorStore {
             icon: "server.rack",
             description: "The server your requests go to."
         ),
+        RequestTarget.key: SettingDescriptor(
+            icon: "tray.and.arrow.down",
+            description: "Choose the server your requests arrive on. What it doesn't have can be requested, even when another server has it."
+        ),
         ReadyRequests.enabledKey: SettingDescriptor(
             icon: "bell.badge",
             description: "Shows a message when a movie or show you asked for can be watched. It comes while Rivulet is open."

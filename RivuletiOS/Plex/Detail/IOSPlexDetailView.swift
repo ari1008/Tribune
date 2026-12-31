@@ -10,6 +10,8 @@ struct IOSPlexDetailView: View {
     @EnvironmentObject private var browse: BrowseStore
     @StateObject private var sources = IOSTitleSources()
     @State private var request = TitleRequest()
+    /// Read again when another server is chosen for requests.
+    @AppStorage(RequestTarget.key) private var requestTarget = ""
     @State private var report = ProblemReport()
 
     @State private var detail: MediaItemDetail?
@@ -96,6 +98,7 @@ struct IOSPlexDetailView: View {
 
     private struct RequestKey: Equatable {
         let subject: TitleRequest.Subject?
+        let target: String
         let revision: Int
         let servers: [String]
     }
@@ -108,7 +111,7 @@ struct IOSPlexDetailView: View {
 
     private var requestKey: RequestKey {
         RequestKey(subject: detail.flatMap { TitleRequest.Subject($0.item, externalIDs: $0.externalIDs, seasons: seasons) },
-                   revision: SeerrSession.shared.revision, servers: browse.providerOrder)
+                   target: requestTarget, revision: SeerrSession.shared.revision, servers: browse.providerOrder)
     }
 
     /// "2024 · 2 seasons · Mystery · 12 · 4K"

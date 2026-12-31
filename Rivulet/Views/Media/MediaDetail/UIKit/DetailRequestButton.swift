@@ -35,10 +35,11 @@ final class DetailRequestButton {
     deinit { work?.cancel() }
 
     private func load() {
-        guard request.isOffered, isWhole || item.kind == .show else { return }
+        guard request.isOffered, isWhole || item.kind == .show || RequestTarget.isElsewhere(than: item.ref) else { return }
         work = Task { [weak self, item, externalIDs, isWhole, request] in
             var seasons: [MediaItem] = []
-            if !isWhole {
+            // A server chosen for requests is asked itself.
+            if !isWhole, RequestTarget.id == nil {
                 let provider = MediaProviderRegistry.shared.provider(for: item.ref.providerID)
                 seasons = ((try? await provider?.children(of: item.ref)) ?? []).filter { $0.kind == .season }
             }
@@ -79,11 +80,14 @@ final class DetailRequestButton {
     }
 
     /// The one word a show's button has room for; its full name is read aloud, and its menu says the rest.
-    private var word: String { request.status.label == nil ? String(localized: "Seasons") : String(localized: "Requested") }
+    private var word: String {
+        guard request.status.label == nil else { return String(localized: "Requested") }
+        return request.isMore ? String(localized: "Seasons") : String(localized: "Request")
+    }
 
     /// What the button says, nil when there is nothing to ask for.
     private var face: (title: String, symbol: String)? {
-        if let copy = request.copies.first {
+        if request.isOnlyWatched, let copy = request.copies.first {
             let server = MediaProviderRegistry.shared.provider(for: copy.ref.providerID)?.displayName ?? ""
             return (String(localized: "Watch on \(server)"), "play.fill")
         }
@@ -93,7 +97,7 @@ final class DetailRequestButton {
         }
         if let unanswered = request.unanswered { return (unanswered, "exclamationmark.triangle") }
         if request.isRequestShown || !request.places.isEmpty {
-            return isWhole ? (String(localized: "Request"), "tray.and.arrow.down")
+            return !request.isMore ? (String(localized: "Request"), "tray.and.arrow.down")
                 : (String(localized: "Request More Seasons"), "rectangle.stack.badge.plus")
         }
         return nil
@@ -104,10 +108,8 @@ final class DetailRequestButton {
     private func press() {
         guard request.choices.isEmpty else { return askWhich() }
         guard let host = host(), let title = request.title, let look = request.look, !request.isRequesting, !request.isLooking else { return }
-        if let copy = request.copies.first {
-            return host.present(PreviewCarouselViewController(items: [copy], selectedIndex: 0, sourceFrame: .zero, sourceTarget: nil,
-                                                              standaloneDetail: true, onDismiss: { _ in }), animated: true)
-        }
+        let copy = request.copies.first
+        if request.isOnlyWatched, let copy { return watch(copy) }
         if request.status == .notRequested, let unanswered = request.unanswered {
             return host.present(ConfirmationPopupViewController(
                 title: unanswered, message: String(localized: "It may have what's missing here. You can make a request once it answers."),
@@ -117,8 +119,13 @@ final class DetailRequestButton {
         let places = RequestTitleMenu.rows(for: request.places, title: title) { [weak host] in host?.present($0, animated: true) }
         host.present(RequestTitleMenu.make(for: title, status: request.status, look: look, places: places,
                                            sourceFrame: button.map { $0.view.convert($0.view.bounds, to: nil) },
-                                           watch: nil,
+                                           watch: copy.map { copy in { [weak self] in self?.watch(copy) } },
                                            request: { [weak self] in self?.send(seasons: $0) }, cancel: nil), animated: false)
+    }
+
+    private func watch(_ copy: MediaItem) {
+        host()?.present(PreviewCarouselViewController(items: [copy], selectedIndex: 0, sourceFrame: .zero, sourceTarget: nil,
+                                                      standaloneDetail: true, onDismiss: { _ in }), animated: true)
     }
 
     /// The name could stand for several titles. The picked one opens the usual menu, or the button says where it stands.

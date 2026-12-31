@@ -28,6 +28,7 @@ extension SettingsContent {
                 SettingsRowItem(id: "seerrUserInfo", title: "User", kind: .info(value: { account.userName })),
                 SettingsRowItem(id: ReadyRequests.enabledKey, title: "Tell Me When It's Ready", kind: .toggle(
                     get: { ReadyRequests.shared.isEnabled }, set: { UserDefaults.standard.set($0, forKey: ReadyRequests.enabledKey) })),
+            ] + requestTargetRows + [
                 SettingsRowItem(id: "seerrSignOut", title: "Sign Out", kind: .action(destructive: true, handler: { vc in
                     let popup = ConfirmationPopupViewController(
                         title: String(localized: "Sign Out of \(account.serverName)?"), message: String(localized: "You can sign back in at any time."),
@@ -43,6 +44,20 @@ extension SettingsContent {
         guard let draft = addSourceDraft else { return [] }
         return (seerrHome == nil ? [seerrAddress(draft).row] : []) + [.header("Sign In With")] + seerrMethods(draft)
             + (seerrMethod == .plex ? seerrPlex(draft) : seerrAccount(draft).map(\.row) + [seerrSignIn(draft)])
+            + (RequestLinks.isRequestingOffered ? requestTargetRows : [])
+    }
+
+    /// Which server's gaps can be asked for, once there are several.
+    private static var requestTargetRows: [SettingsRowItem] {
+        guard !RequestTarget.choices().isEmpty else { return [] }
+        return [SettingsRowItem(id: RequestTarget.key, title: "Request What's Missing From", kind: .cycle(
+            value: { RequestTarget.current(among: RequestTarget.choices())?.name ?? String(localized: "All Servers") },
+            next: {
+                // All the servers, then each of them.
+                let ids: [String?] = [nil] + RequestTarget.choices().map { Optional($0.id) }
+                let current = ids.firstIndex(of: RequestTarget.id) ?? 0
+                RequestTarget.choose(ids[(current + 1) % ids.count])
+            }))]
     }
 
     private static func seerrSignIn(_ draft: AddSourceDraft) -> SettingsRowItem {

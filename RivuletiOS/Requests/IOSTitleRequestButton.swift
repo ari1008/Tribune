@@ -3,7 +3,7 @@
 
 import SwiftUI
 
-/// Request on a title's own page: the film or show that no server has, or the seasons a show lacks. When a subscription's
+/// Request on a title's own page: the film or show that no server has, or not the one chosen for requests, or the seasons a show lacks. When a subscription's
 /// name could stand for several titles, it asks which one first.
 struct IOSTitleRequestButton: View {
     let request: TitleRequest
@@ -60,7 +60,7 @@ struct IOSTitleRequestButton: View {
         }
     }
 
-    private var isMore: Bool { request.subject?.seasonsHere != nil || request.status != .notRequested }
+    private var isMore: Bool { request.isMore || request.status != .notRequested }
 
     private func send(seasons: [Int] = []) {
         Task {

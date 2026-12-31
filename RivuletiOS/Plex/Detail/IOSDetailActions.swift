@@ -33,7 +33,7 @@ struct IOSDetailMainActions: View {
     }
 
     /// A TMDB title (Discover, the watchlist) has nothing to play: a server's copy is its main button, else asking for it,
-    /// else the list, as on tvOS.
+    /// else the list, as on tvOS. A copy on another server than the one requests are made for leaves both.
     @ViewBuilder
     private var catalogActions: some View {
         let copy = request.copies.first
@@ -43,8 +43,13 @@ struct IOSDetailMainActions: View {
                     .frame(maxWidth: .infinity)
             }
             .buttonStyle(.appProminent)
-        } else if request.canRequest {
-            IOSTitleRequestButton(request: request).buttonStyle(.appProminent)
+        }
+        if request.canRequest {
+            if copy == nil {
+                IOSTitleRequestButton(request: request).buttonStyle(.appProminent)
+            } else {
+                IOSTitleRequestButton(request: request).buttonStyle(.appRaised)
+            }
         }
         if browse.supportsWatchlist(item) {
             IOSWatchlistToggle(item: item) { isOn, toggle in

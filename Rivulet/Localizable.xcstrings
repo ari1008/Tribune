@@ -10099,6 +10099,16 @@
         }
       }
     },
+    "Choose the server your requests arrive on. What it doesn't have can be requested, even when another server has it." : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le serveur sur lequel arrivent vos demandes. Ce qu’il n’a pas peut être demandé, même si un autre serveur l’a."
+          }
+        }
+      }
+    },
     "Choose what appears in the sidebar and in what order. Home follows it: a library turned off here loses its Home rows." : {
       "localizations" : {
         "de" : {
@@ -38022,6 +38032,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Demander la saison %lld"
+          }
+        }
+      }
+    },
+    "Request What's Missing From" : {
+      "localizations" : {
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Demander ce qui manque sur"
           }
         }
       }
