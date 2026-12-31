@@ -49,9 +49,12 @@ class MainActivity : ComponentActivity() {
         (application as TribuneApp).run {
             people.came(SystemClock.elapsedRealtime(), isBusy = cast.isActive || music.isPlaying)
             catalog.refresh(); background.launch { alerts.refresh() }; background.launch { scores.cameForward() }
-            ready.cameForward(); downloads.lookForNext(); teamRecorder.cameForward(); updates.cameForward()
+            ready.cameForward(); downloads.lookForNext(); teamRecorder.cameForward()
         }
     }
+
+    /** Not in onStart: a TV's settings open beside the app, which never stops. */
+    override fun onResume() { super.onResume(); (application as TribuneApp).updates.cameForward() }
 
     /** While a TV plays, the keys on the side of the phone are its volume. */
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {

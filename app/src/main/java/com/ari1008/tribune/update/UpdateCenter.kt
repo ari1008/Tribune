@@ -38,7 +38,8 @@ sealed interface UpdateStep {
     data class Downloading(val progress: Float) : UpdateStep
     /** Android's own question, to be shown over the app. */
     data class Question(val screen: Intent) : UpdateStep
-    data object Installing : UpdateStep
+    /** [question] was shown and has had no answer: coming back by the app's icon closes Android's window without a word. */
+    data class Installing(val question: Intent? = null) : UpdateStep
     data class Failed(val why: UpdateTrouble) : UpdateStep
 }
 enum class UpdateTrouble { NETWORK, WRONG_FILE, NO_SPACE, RECORDING, REFUSED }
@@ -94,9 +95,7 @@ class UpdateCenter(private val app: TribuneApp, http: OkHttpClient) {
 
     /** Put off, or stopped on the way. */
     fun close() {
-        val now = state.value
-        if (now.step == UpdateStep.Offered) saved.edit { putString(LATER, "${now.release?.version}"); putLong(LATER_AT, System.currentTimeMillis()) }
-        saved.edit { remove(ASKED) }
+        saved.edit { putString(LATER, "${state.value.release?.version}"); putLong(LATER_AT, System.currentTimeMillis()); remove(ASKED) }
         work?.cancel()
         session?.let(installer::discard); session = null
         _state.update { it.copy(isOpen = false, step = UpdateStep.Offered) }
@@ -125,7 +124,7 @@ class UpdateCenter(private val app: TribuneApp, http: OkHttpClient) {
                 // One may have begun meanwhile, and the installation would cut it.
                 if (isRecording) { installer.discard(id); session = null; return@launch fail(UpdateTrouble.RECORDING) }
                 saved.edit(commit = true) { putString(INSTALLING, "${release.version}") }
-                _state.update { it.copy(step = UpdateStep.Installing) }
+                _state.update { it.copy(step = UpdateStep.Installing()) }
                 installer.install(id)
             } catch (_: WrongFile) { fail(UpdateTrouble.WRONG_FILE) } catch (_: ServerError) { fail(UpdateTrouble.NETWORK) }
             catch (_: IOException) { fail(if (app.cacheDir.usableSpace < 2 * release.bytes) UpdateTrouble.NO_SPACE else UpdateTrouble.NETWORK) }
@@ -136,7 +135,7 @@ class UpdateCenter(private val app: TribuneApp, http: OkHttpClient) {
     private fun fail(why: UpdateTrouble) = _state.update { it.copy(step = UpdateStep.Failed(why)) }
 
     /** Android's window was put up: the rest is up to the person. */
-    fun questionShown() = _state.update { it.copy(step = UpdateStep.Installing) }
+    fun questionShown(question: Intent) = _state.update { it.copy(step = UpdateStep.Installing(question)) }
 
     /** Success is never heard here: Android closes the app to replace it. */
     internal fun answered(id: Int, status: Int, question: Intent?) {

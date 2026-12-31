@@ -52,7 +52,7 @@ fun UpdateSheet(app: TribuneApp) {
     if (step is UpdateStep.Question) LaunchedEffect(step) {
         // Android refuses windows from an app behind another one.
         lifecycle.withResumed { context.startActivity(step.screen) }
-        updates.questionShown()
+        updates.questionShown(step.screen)
     }
     SheetFrame(stringResource(R.string.update_title), stringResource(R.string.update_versions, "${release.version}", BuildConfig.VERSION_NAME), updates::close) { first ->
         when (step) {
@@ -75,9 +75,11 @@ fun UpdateSheet(app: TribuneApp) {
                 ProgressLine(step.progress, Modifier.padding(horizontal = 8.dp, vertical = 10.dp).clip(CircleShape))
                 SheetLine(stringResource(R.string.cancel), Icons.stop, Modifier.focusRequester(first), onClick = updates::close)
             }
-            is UpdateStep.Question, UpdateStep.Installing -> {
+            is UpdateStep.Question, is UpdateStep.Installing -> {
                 Words(stringResource(R.string.update_installing))
-                SheetLine(stringResource(R.string.cancel), Icons.stop, Modifier.focusRequester(first), onClick = updates::close)
+                val question = (step as? UpdateStep.Installing)?.question
+                if (question != null) SheetLine(stringResource(R.string.update_see_question), Icons.info, Modifier.focusRequester(first)) { context.startActivity(question) }
+                SheetLine(stringResource(R.string.cancel), Icons.stop, if (question == null) Modifier.focusRequester(first) else Modifier, onClick = updates::close)
             }
             is UpdateStep.Failed -> {
                 Words(stringResource(when (step.why) {

@@ -1248,6 +1248,7 @@
     <string name="update_open_settings">Open settings</string>
     <string name="update_downloading">Downloading: %1$d%%</string>
     <string name="update_installing">Installing. If Android asks, choose “Update”. Tribune will close: open it again afterwards.</string>
+    <string name="update_see_question">Show Android’s question again</string>
     <string name="update_no_network">The download failed. Check your connection, then try again.</string>
     <string name="update_wrong_file">The file received is damaged or incomplete. Nothing was installed.</string>
     <string name="update_no_space">There is not enough room on this device. Free some space, then try again.</string>
