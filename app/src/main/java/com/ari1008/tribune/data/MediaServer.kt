@@ -16,6 +16,7 @@ interface MediaServer : TitleSource, CatalogSource {
     val downloads: ServerDownloads
     val music: MusicSource
     val photos: PhotoSource
+    val arranged: ArrangedSource
     /** What the "Why is it stuttering?" test may ask of it. */
     val tested: TestedServer? get() = null
     fun changed()
@@ -45,6 +46,10 @@ interface MediaServer : TitleSource, CatalogSource {
     suspend fun liked(): List<LikedTitle>
 
     suspend fun skips(id: String): List<SkipRange>
+    /** Empty for a file that has none. */
+    suspend fun chapters(id: String): List<Chapter> = emptyList()
+    /** Pictures of its moments; null when the server made none. What has to be kept meanwhile goes in [folder]. */
+    suspend fun previews(id: String, version: String?, folder: java.io.File): Previews? = null
     suspend fun playback(id: String, ask: (userId: String) -> PlaybackInfoRequest): PlaybackInfo
     fun fileUrl(titleId: String, source: EmbySource, session: String?): String
     fun subtitleUrl(titleId: String, source: EmbySource, index: Int): String
@@ -61,6 +66,8 @@ interface MediaServer : TitleSource, CatalogSource {
     suspend fun report(event: PlaybackEvent, report: PlaybackReport)
     /** Frees the server at once instead of after some minutes. */
     suspend fun stopConversion(session: String)
+    /** What this person saw and heard in a year; null when the server does not remember, or does not say. */
+    suspend fun plays(year: Int): com.ari1008.tribune.year.YearPlays? = null
     suspend fun signOut()
 }
 

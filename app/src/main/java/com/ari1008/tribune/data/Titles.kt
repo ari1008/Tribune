@@ -20,7 +20,7 @@ data class Picture(val address: String, val isSized: Boolean = false) {
     fun sized(width: Int): String = if (isSized) "$address${if ('?' in address) '&' else '?'}MaxWidth=$width&Quality=90" else address
 }
 
-data class Library(val id: String, val name: String, val kind: Kind)
+@Serializable data class Library(val id: String, val name: String, val kind: Kind)
 
 /** A film, series, season or episode, as every screen shows it. */
 @Serializable
@@ -93,7 +93,13 @@ data class TitleDetail(
     val cast: List<String> = emptyList(), val directors: List<String> = emptyList(),
     val studios: List<String> = emptyList(),
 )
-@Serializable data class SkipRange(val startMs: Long, val endMs: Long, val isCredits: Boolean)
+/** [said] is null in what was kept before it was told apart. */
+@Serializable data class SkipRange(val startMs: Long, val endMs: Long, val isCredits: Boolean, private val said: What? = null) {
+    enum class What { INTRO, RECAP, AD, CREDITS }
+    val what: What get() = said ?: if (isCredits) What.CREDITS else What.INTRO
+}
+/** A moment of a film its file gives a name to. */
+data class Chapter(val name: String?, val startMs: Long)
 
 class TitleMapper(private val client: EmbyClient) {
     private fun picture(itemId: String?, type: String, tag: String?): Picture? {
@@ -168,7 +174,10 @@ class TitleMapper(private val client: EmbyClient) {
 
     /** Jellyfin tells both ends of each. A recap is skipped like an intro. */
     fun skips(segments: Segments): List<SkipRange> = segments.items.filter { it.type in setOf("Intro", "Recap", "Outro") && it.endTicks > it.startTicks }
-        .map { SkipRange(it.startTicks / TICKS_PER_MS, it.endTicks / TICKS_PER_MS, it.type == "Outro") }.sortedBy { it.startMs }
+        .map { SkipRange(it.startTicks / TICKS_PER_MS, it.endTicks / TICKS_PER_MS, it.type == "Outro", if (it.type == "Recap") SkipRange.What.RECAP else null) }.sortedBy { it.startMs }
+
+    /** The marks of an intro or of the credits are not chapters. */
+    fun chapters(item: EmbyItem): List<Chapter> = item.chapters.orEmpty().filter { it.markerType == "Chapter" }.map { Chapter(it.name?.ifBlank { null }, it.startPositionTicks / TICKS_PER_MS) }.sortedBy { it.startMs }
 
     /** Only marked chapters count. An intro ends at its own end mark; the credits run to the end. */
     fun skips(item: EmbyItem): List<SkipRange> {

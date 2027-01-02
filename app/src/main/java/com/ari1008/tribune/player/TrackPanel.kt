@@ -76,6 +76,7 @@ import java.util.Locale
 
 private enum class Pane { TRACKS, ONLINE, LANGUAGES }
 private const val DELAY_STEP_MS = 100L
+private const val SOUND_STEP_MS = 50L
 
 /** The sound and the subtitles of what plays, and the subtitles found elsewhere. */
 @Composable
@@ -113,6 +114,7 @@ private fun Tracks(app: TribuneApp, playback: TitlePlayback, onSearch: () -> Uni
             val track = playback.audioTracks[i]
             Choice(name(track), track.index == playback.audioIndex, if (i == 0) first else Modifier) { playback.chooseAudio(track.index) }
         }
+        if (playback.audioTracks.isNotEmpty()) item { SoundDelay(playback) }
         item { Text(stringResource(R.string.subtitles), Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp), style = Type.section) }
         item { Choice(stringResource(R.string.subtitles_off), playback.subtitleIndex == null && beside.chosen == null, if (playback.audioTracks.isEmpty()) first else Modifier) { playback.pickSubtitle(null) } }
         items(playback.subtitles.size) { i ->
@@ -144,16 +146,21 @@ private fun Tracks(app: TribuneApp, playback: TitlePlayback, onSearch: () -> Uni
 }
 
 @Composable
-private fun Delay(playback: TitlePlayback) {
-    val ms = playback.beside.delayMs
+private fun SoundDelay(playback: TitlePlayback) = Shift(R.string.sound_delay, playback.soundDelayMs, R.string.sound_earlier, R.string.sound_later, SOUND_STEP_MS, playback::delaySound)
+
+@Composable
+private fun Delay(playback: TitlePlayback) = Shift(R.string.subtitle_delay, playback.beside.delayMs, R.string.subtitle_earlier, R.string.subtitle_later, DELAY_STEP_MS, playback::delaySubtitles)
+
+@Composable
+private fun Shift(title: Int, ms: Long, earlier: Int, later: Int, step: Long, onChange: (Long) -> Unit) {
     Column(Modifier.padding(start = 8.dp, top = 20.dp)) {
-        Text(stringResource(R.string.subtitle_delay), style = Type.section)
+        Text(stringResource(title), style = Type.section)
         Row(Modifier.padding(top = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
-            RoundButton(Icons.minus, stringResource(R.string.subtitle_earlier), { playback.delaySubtitles(ms - DELAY_STEP_MS) })
-            val shown = if (ms == 0L) "0" else String.format(Locale.forLanguageTag(ComposeLocale.current.toLanguageTag()), "%+.1f", ms / 1000.0)
+            RoundButton(Icons.minus, stringResource(earlier), { onChange(ms - step) })
+            val shown = if (ms == 0L) "0" else String.format(Locale.forLanguageTag(ComposeLocale.current.toLanguageTag()), if (step < 100) "%+.2f" else "%+.1f", ms / 1000.0)
             Text(stringResource(R.string.subtitle_seconds, shown), Modifier.width(72.dp), textAlign = TextAlign.Center, style = Type.label)
-            RoundButton(Icons.plus, stringResource(R.string.subtitle_later), { playback.delaySubtitles(ms + DELAY_STEP_MS) })
-            if (ms != 0L) RoundButton(Icons.replay, stringResource(R.string.subtitle_seconds, "0"), { playback.delaySubtitles(0) })
+            RoundButton(Icons.plus, stringResource(later), { onChange(ms + step) })
+            if (ms != 0L) RoundButton(Icons.replay, stringResource(R.string.subtitle_seconds, "0"), { onChange(0) })
         }
     }
 }

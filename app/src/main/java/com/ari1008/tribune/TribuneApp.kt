@@ -3,35 +3,12 @@
 
 package com.ari1008.tribune
 
-import com.ari1008.tribune.catalog.PlatformLogos
-import com.ari1008.tribune.player.Shuffle
-import com.ari1008.tribune.data.MyList
-import com.ari1008.tribune.data.PlexError
-import com.ari1008.tribune.data.PlexPeople
-import com.ari1008.tribune.data.PlexWatchlist
-import com.ari1008.tribune.home.HomeStore
-import com.ari1008.tribune.home.Trending
-import com.ari1008.tribune.recording.TeamRecorder
-import com.ari1008.tribune.player.SleepTimer
-import com.ari1008.tribune.player.StillWatching
-import com.ari1008.tribune.requests.SeerrClient
-import com.ari1008.tribune.requests.TitleKey
-import kotlinx.coroutines.async
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.flow.StateFlow
-import com.ari1008.tribune.data.EmbyClient
-import com.ari1008.tribune.live.Subscription
-import com.ari1008.tribune.manage.HomeManager
-import com.ari1008.tribune.manage.ServerAdmin
-import okhttp3.HttpUrl.Companion.toHttpUrl
-import com.ari1008.tribune.data.ChildSafeServer
-import com.ari1008.tribune.catalog.ChildCatalog
 import android.app.Application
 import android.content.Context
 import android.net.ConnectivityManager
+import androidx.core.content.edit
 import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
-import androidx.core.content.edit
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
 import coil3.disk.DiskCache
@@ -45,24 +22,32 @@ import com.ari1008.tribune.cast.CastBrowser
 import com.ari1008.tribune.cast.CastController
 import com.ari1008.tribune.cast.CastService
 import com.ari1008.tribune.catalog.CatalogFiles
+import com.ari1008.tribune.catalog.ChildCatalog
+import com.ari1008.tribune.catalog.FactSource
 import com.ari1008.tribune.catalog.FilmAwards
 import com.ari1008.tribune.catalog.LibraryCatalog
-import com.ari1008.tribune.catalog.FactSource
+import com.ari1008.tribune.catalog.PlatformLogos
 import com.ari1008.tribune.catalog.StreamingGuide
 import com.ari1008.tribune.data.Account
 import com.ari1008.tribune.data.AccountStore
 import com.ari1008.tribune.data.AllServers
-import com.ari1008.tribune.data.GroupStore
+import com.ari1008.tribune.data.ChildSafeServer
+import com.ari1008.tribune.data.EmbyClient
 import com.ari1008.tribune.data.EmbyServer
 import com.ari1008.tribune.data.EmbySignIn
+import com.ari1008.tribune.data.GroupStore
 import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.Ids
 import com.ari1008.tribune.data.Kind
 import com.ari1008.tribune.data.MediaServer
+import com.ari1008.tribune.data.MyList
 import com.ari1008.tribune.data.PlexApproval
+import com.ari1008.tribune.data.PlexError
+import com.ari1008.tribune.data.PlexPeople
 import com.ari1008.tribune.data.PlexRoute
 import com.ari1008.tribune.data.PlexServer
 import com.ari1008.tribune.data.PlexSignIn
+import com.ari1008.tribune.data.PlexWatchlist
 import com.ari1008.tribune.data.Refusals
 import com.ari1008.tribune.data.ServerKind
 import com.ari1008.tribune.data.ServerTag
@@ -73,23 +58,37 @@ import com.ari1008.tribune.data.TitleSource
 import com.ari1008.tribune.data.Vault
 import com.ari1008.tribune.data.owner
 import com.ari1008.tribune.data.thisDevice
+import com.ari1008.tribune.discover.Discover
 import com.ari1008.tribune.downloads.DownloadCenter
 import com.ari1008.tribune.films.IptvFilms
 import com.ari1008.tribune.films.PanelId
+import com.ari1008.tribune.home.HomeStore
+import com.ari1008.tribune.home.Trending
+import com.ari1008.tribune.invite.Invited
 import com.ari1008.tribune.live.LiveTv
+import com.ari1008.tribune.live.Subscription
 import com.ari1008.tribune.live.SubscriptionLine
 import com.ari1008.tribune.locks.AdultLock
 import com.ari1008.tribune.locks.FolderLock
 import com.ari1008.tribune.locks.LockCode
+import com.ari1008.tribune.manage.HomeManager
+import com.ari1008.tribune.manage.ServerAdmin
 import com.ari1008.tribune.music.MusicPlayer
 import com.ari1008.tribune.people.PeopleStore
 import com.ari1008.tribune.people.Viewer
+import com.ari1008.tribune.player.PlayTastes
+import com.ari1008.tribune.player.Shuffle
+import com.ari1008.tribune.player.SleepTimer
+import com.ari1008.tribune.player.StillWatching
 import com.ari1008.tribune.recording.RecordingCenter
 import com.ari1008.tribune.recording.ServerRecorder
+import com.ari1008.tribune.recording.TeamRecorder
 import com.ari1008.tribune.requests.ReadyNews
 import com.ari1008.tribune.requests.RequestCenter
 import com.ari1008.tribune.requests.RequestLinks
 import com.ari1008.tribune.requests.RequestTarget
+import com.ari1008.tribune.requests.SeerrClient
+import com.ari1008.tribune.requests.TitleKey
 import com.ari1008.tribune.services.Ratings
 import com.ari1008.tribune.services.ServiceHttp
 import com.ari1008.tribune.services.ServiceKeys
@@ -104,7 +103,6 @@ import com.ari1008.tribune.subtitles.SubtitleAccounts
 import com.ari1008.tribune.subtitles.SubtitleHttp
 import com.ari1008.tribune.subtitles.SubtitleTastes
 import com.ari1008.tribune.tailnet.Tailnet
-import com.ari1008.tribune.invite.Invited
 import com.ari1008.tribune.tracking.Scrobbler
 import com.ari1008.tribune.tracking.TokenStore
 import com.ari1008.tribune.tracking.Tracked
@@ -120,11 +118,15 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okio.Path.Companion.toOkioPath
 
@@ -147,7 +149,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     /** Who shares the app. */
     val people: PeopleStore by lazy {
         PeopleStore(getSharedPreferences("people", Context.MODE_PRIVATE), { LockCode(vault, "code_$it") }, ::personChanged) { who ->
-            sport.forget(who); homeStore.forget(who); tastes.forget(who); home.live.forget(who); home.films.forget(who); hub(who).forget(); hubs.remove(who)
+            sport.forget(who); homeStore.forget(who); tastes.forget(who); playTastes.forget(who); home.live.forget(who); home.films.forget(who); hub(who).forget(); hubs.remove(who)
             requests(who).signOut(); centers.remove(who); ready.forget(who)
             background.launch { teamRecorder.teams.forget(who) }; recordings.removeAll(who); subscriptions.remove(who)?.discard()
             val theirs = accounts.own(who)
@@ -157,17 +159,20 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private fun personChanged() {
         adults.shut(); folderLock.shut(); music.stop(); ready.leave(); myList.forget()
         _subscription.value = theirs()
-        sport.reload(); homeStore.reload(); tastes.reload(); subscriptions.values.forEach { it.live.reload(); it.films.reload() }; tracking.retryPending()
+        sport.reload(); homeStore.reload(); tastes.reload(); playTastes.reload(); subscriptions.values.forEach { it.live.reload(); it.films.reload() }; tracking.retryPending()
         gather()
     }
     private val viewer get() = people.state.value.suffix
 
     // Live TV: the home's subscription, and one each person may add for themselves
 
+    /** On mobile data, or a phone's shared connection. */
+    val isMetered: Boolean get() = getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false
+
     private val subscriptions = HashMap<String?, Subscription>()
     /** [who] added it for themselves; null for the home's. */
     fun subscription(who: String?): Subscription = subscriptions.getOrPut(who) {
-        val live = LiveTv(this, vault, direct, background, adults, folderLock, isMetered = { getSystemService(ConnectivityManager::class.java)?.isActiveNetworkMetered ?: false }, inUse = { recordings.plans.value.filter { it.who == who }.mapTo(HashSet()) { it.channel.id } }, viewer = { viewer }, own = who)
+        val live = LiveTv(this, vault, direct, background, adults, folderLock, isMetered = { isMetered }, inUse = { recordings.plans.value.filter { it.who == who }.mapTo(HashSet()) { it.channel.id } }, viewer = { viewer }, own = who)
         val broadcasts = BroadcastGuide(live, background)
         Subscription(who, live, IptvFilms(this, live, adults, background, who) { viewer }, broadcasts, SportsHub(sports, broadcasts, sport))
     }
@@ -211,6 +216,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     val subtitles by lazy { SubtitleAccounts(vault, services) }
     /** How the person here likes them. */
     val tastes by lazy { SubtitleTastes(getSharedPreferences("tastes", Context.MODE_PRIVATE)) { viewer } }
+    val playTastes by lazy { PlayTastes(getSharedPreferences("tastes", Context.MODE_PRIVATE)) { viewer } }
     val added by lazy { AddedSubtitles(filesDir.resolve("subtitles")) }
 
     private val serviceHttp by lazy { ServiceHttp(http.newBuilder().callTimeout(25, TimeUnit.SECONDS).testServices(this).build()) }
@@ -240,6 +246,9 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     fun requests(who: String?) = centers.getOrPut(who) { RequestCenter(vault, requestHttp, background, { keys.mdbList }, { Belongings.isShared(this) }, { server.value }, ::copies, { requestTarget.id.value }, who) }
     /** The copies the device already heard of, on any server. */
     fun copies(key: TitleKey): List<Title> = catalog.copies(Title("", if (key.isFilm) Kind.MOVIE else Kind.SERIES, "", ids = Ids(tmdb = key.tmdb)))
+    val years by lazy { com.ari1008.tribune.year.Years(this) { viewer } }
+    val introDb by lazy { com.ari1008.tribune.player.IntroDb(com.ari1008.tribune.services.ServiceHttp(http.newBuilder().callTimeout(15, TimeUnit.SECONDS).testServices(this).build())) }
+    val discover by lazy { Discover({ keys.tmdb }, { requests.client }, { catalog.entries }) }
     val ratings by lazy { Ratings { listOfNotNull(keys.mdbList, requests.seerr) } }
 
     /** The person's Trakt and Simkl accounts, and what they said of what they watched. */
@@ -493,8 +502,9 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
          } }
     }
 
+    private val pictureHttp by lazy { http.newBuilder().testServices(this).build() }
     override fun newImageLoader(context: Context): ImageLoader = ImageLoader.Builder(context)
-        .components { add(OkHttpNetworkFetcherFactory(callFactory = { http })) }
+        .components { add(OkHttpNetworkFetcherFactory(callFactory = { pictureHttp })) }
         .memoryCache { MemoryCache.Builder().maxSizePercent(context, 0.20).build() }
         .diskCache { DiskCache.Builder().directory(cacheDir.resolve("pictures").toOkioPath()).maxSizeBytes(200L * 1024 * 1024).build() }
         .crossfade(true).build()

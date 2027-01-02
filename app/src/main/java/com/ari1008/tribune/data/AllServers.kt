@@ -320,6 +320,7 @@ class AllServers(
     override suspend fun startedShows(library: Library, recent: Boolean) = of(library.id).startedShows(library, recent)
     override suspend fun identity(title: Title, version: String?) = of(title.id).identity(title, version)
     override suspend fun skips(id: String) = of(id).skips(id)
+    override suspend fun chapters(id: String) = of(id).chapters(id)
     override suspend fun playback(id: String, ask: (userId: String) -> PlaybackInfoRequest) = of(id).playback(id, ask)
     override fun fileUrl(titleId: String, source: EmbySource, session: String?) = of(titleId).fileUrl(titleId, source, session)
     override fun subtitleUrl(titleId: String, source: EmbySource, index: Int) = of(titleId).subtitleUrl(titleId, source, index)
@@ -343,6 +344,21 @@ class AllServers(
         override suspend fun progress(conversion: Conversion): Int? = ofOne()
         override suspend fun lastSeen(id: String) = of(id).downloads.lastSeen(id)
         override suspend fun tell(id: String, positionMs: Long, isPlayed: Boolean) = of(id).downloads.tell(id, positionMs, isPlayed)
+    }
+
+    /** Each server keeps its own lists. */
+    override val arranged: ArrangedSource = object : ArrangedSource {
+        override fun hasFolders(library: Library) = JOINED.none { it.second == library.id } && !LibraryGroups.isGroup(library.id) && of(library.id).arranged.hasFolders(library)
+        override suspend fun folder(library: Library, folder: String?, start: Int, limit: Int) = of(library.id).arranged.folder(library, folder, start, limit)
+        override val canMakeLists get() = servers.any { it.arranged.canMakeLists }
+        override suspend fun lists() = each { it.arranged.lists() }.flatMap { (server, lists) -> lists.map { it.copy(name = "${it.name} · ${label(server)}") } }
+        override suspend fun inList(id: String) = of(id).arranged.inList(id)
+        override suspend fun addTo(list: String, title: String) = of(list).arranged.addTo(list, title)
+        override suspend fun create(name: String, title: String) = of(title).arranged.create(name, title)
+        override suspend fun remove(list: String, entry: String) = of(list).arranged.remove(list, entry)
+        override suspend fun move(list: String, entry: String, after: String?, at: Int) = of(list).arranged.move(list, entry, after, at)
+        override suspend fun rename(list: String, name: String) = of(list).arranged.rename(list, name)
+        override suspend fun delete(list: String) = of(list).arranged.delete(list)
     }
 
     override val music: MusicSource = object : MusicSource {

@@ -271,7 +271,7 @@ fun TitleRow(id: String, heading: String, titles: List<Title>, wide: Boolean, hu
 @Composable
 fun ResumeCard(title: Title, spot: Modifier = Modifier, onClick: () -> Unit) {
     val m = LocalMetrics.current
-    Pressable(onClick, Modifier.width(m.resumeCard).aspectRatio(1.29f).then(spot), RoundedCornerShape(12.dp), label = describe(title)) {
+    Pressable(onClick, Modifier.width(m.resumeCard).aspectRatio(1.29f).then(spot), RoundedCornerShape(12.dp), label = describe(title), onLongClick = held(title)) {
         Artwork(title.still ?: title.backdrop ?: title.poster, m.resumeCard, "", Modifier.fillMaxSize().shadeBottom(Color.Black, from = 0.4f))
         Column(Modifier.align(Alignment.BottomStart).padding(if (m.isTv) 9.dp else 12.dp), Arrangement.spacedBy(if (m.isTv) 4.dp else 7.dp)) {
             if (title.logo != null) AsyncImage(title.logo.sized(320), null, Modifier.height(if (m.isTv) 26.dp else 36.dp).widthIn(max = m.resumeCard * 0.7f), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
@@ -297,7 +297,7 @@ fun ResumeRow(id: String, titles: List<Title>, onOpen: (Title) -> Unit) {
 @Composable
 fun PosterCard(title: Title, modifier: Modifier, width: Dp, spot: Modifier = Modifier, place: String? = null, onClick: () -> Unit) {
     Column(modifier) {
-        Pressable(onClick, Modifier.fillMaxWidth().aspectRatio(2f / 3f).then(spot), RoundedCornerShape(10.dp), label = listOfNotNull(describe(title), place).joinToString(", ")) {
+        Pressable(onClick, Modifier.fillMaxWidth().aspectRatio(2f / 3f).then(spot), RoundedCornerShape(10.dp), label = listOfNotNull(describe(title), place).joinToString(", "), onLongClick = held(title)) {
             Artwork(title.poster, width, title.headline, Modifier.fillMaxSize())
             if (title.played) SeenMark(Modifier.align(Alignment.TopEnd))
             Column(Modifier.align(Alignment.BottomStart).padding(8.dp), Arrangement.spacedBy(6.dp)) {
@@ -321,7 +321,7 @@ private fun SeenMark(modifier: Modifier) {
 @Composable
 fun WideCard(title: Title, modifier: Modifier, spot: Modifier = Modifier, onClick: () -> Unit) {
     Column(modifier) {
-        Pressable(onClick, Modifier.fillMaxWidth().aspectRatio(16f / 9f).then(spot), label = describe(title)) {
+        Pressable(onClick, Modifier.fillMaxWidth().aspectRatio(16f / 9f).then(spot), label = describe(title), onLongClick = held(title)) {
             Artwork(title.still ?: title.poster, LocalMetrics.current.wideCard, title.headline, Modifier.fillMaxSize())
             if (title.played) SeenMark(Modifier.align(Alignment.TopEnd))
             if (title.progress > 0) ProgressLine(title.progress, Modifier.align(Alignment.BottomStart).padding(8.dp).clip(CircleShape))

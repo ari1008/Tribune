@@ -115,6 +115,13 @@ class EmbyClient(val base: HttpUrl, val token: String?, private val device: Devi
         }
     }
 
+    suspend fun download(path: String, query: List<Pair<String, String>>, to: java.io.OutputStream) = withContext(Dispatchers.IO) {
+        http.newCall(Request.Builder().url(url(path, query)).header("Authorization", authorization).build()).await().use {
+            if (!it.isSuccessful) throw ServerError.NotFound()
+            try { it.body.byteStream().copyTo(to) } catch (_: IOException) { throw ServerError.Unreachable() }
+        }
+    }
+
     suspend fun lines(url: HttpUrl): List<String> = withContext(Dispatchers.IO) {
         http.newCall(Request.Builder().url(url).build()).await().use {
             if (it.code == 404) throw ServerError.NotFound()

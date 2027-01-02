@@ -140,5 +140,8 @@ class ChildSafeServer(private val inner: MediaServer, private val age: Int, /** 
         override suspend fun photos(library: String, folder: String?, query: PhotoQuery, start: Int, limit: Int) = Slice(emptyList<Photo>(), 0)
     }
 
+    override val arranged: ArrangedSource get() = NothingArranged
+    override suspend fun plays(year: Int) = null
+
     private companion object { const val SHORT_ROW = 8 }
 }

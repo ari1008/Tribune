@@ -62,7 +62,7 @@ import com.ari1008.tribune.requests.RequestsPage
 enum class Space(val id: String, val label: Int, val icon: ImageVector, val hue: Hue) {
     FILMS("space:films", R.string.search_films, Icons.play, Hue.RESUME), SERIES("space:series", R.string.search_series, Icons.tiles, Hue.SHOWS), LIST("space:list", R.string.my_list, Icons.check, Hue.FILMS), FAVORITES("space:favorites", R.string.favorites, Icons.heart, Hue.FAVORITES),
     RECORDINGS("space:recordings", R.string.recordings, Icons.record, Hue.LIVE), COLLECTIONS("space:collections", R.string.collections, Icons.library, Hue.COLLECTIONS), DOWNLOADS("space:downloads", R.string.downloads, Icons.download, Hue.DOWNLOADS),
-    REQUESTS("space:requests", R.string.requests, Icons.plus, Hue.REQUESTS), LIBRARIES("space:libraries", R.string.libraries, Icons.folder, Hue.PLAIN);
+    REQUESTS("space:requests", R.string.requests, Icons.plus, Hue.REQUESTS), LISTS("space:lists", R.string.video_lists, Icons.list, Hue.SHOWS), LIBRARIES("space:libraries", R.string.libraries, Icons.folder, Hue.PLAIN);
 
     companion object {
         /** A library's own id leads to the libraries. */
@@ -73,12 +73,12 @@ enum class Space(val id: String, val label: Int, val icon: ImageVector, val hue:
 /** What there is to show, so that no chip leads to an empty page. */
 data class SpaceContent(
     val films: Boolean, val series: Boolean, val list: Boolean, val favorites: Boolean, val recordings: Boolean,
-    val collections: Boolean, val downloads: Boolean, val requests: Boolean, val libraries: Boolean,
+    val collections: Boolean, val downloads: Boolean, val requests: Boolean, val libraries: Boolean, val lists: Boolean = false,
 ) {
     val chips: List<Space> get() = Space.entries.filter {
         when (it) {
             Space.FILMS -> films; Space.SERIES -> series; Space.LIST -> list; Space.FAVORITES -> favorites; Space.RECORDINGS -> recordings
-            Space.COLLECTIONS -> collections; Space.DOWNLOADS -> downloads; Space.REQUESTS -> requests; Space.LIBRARIES -> libraries
+            Space.COLLECTIONS -> collections; Space.DOWNLOADS -> downloads; Space.REQUESTS -> requests; Space.LIBRARIES -> libraries; Space.LISTS -> lists
         }
     }
 }
@@ -113,10 +113,11 @@ private fun SpaceChips(app: TribuneApp, server: MediaServer, libraries: List<Lib
     val collections by rememberCollections(app)
     val downloads by app.downloads.all.collectAsStateWithLifecycle()
     val seerr by app.requests.account.collectAsStateWithLifecycle()
+    val lists = rememberLoaded(server, VIDEO_LISTS) { server.arranged.lists() }.value.orEmpty()
     val content = SpaceContent(
         films = libraries.any { it.kind == Kind.MOVIE }, series = libraries.any { it.kind == Kind.SERIES }, list = !wished.isNullOrEmpty(), favorites = !favorites.isNullOrEmpty(),
         recordings = hasLive && (plans.any { it.who == who } || recorded.any { it.who == who } || dispatcharr.recordings.isNotEmpty()), collections = collections?.isEmpty == false,
-        downloads = !m.isTv && downloads.isNotEmpty(), requests = !isChild, libraries = libraries.isNotEmpty() || panel.isNotEmpty(),
+        downloads = !m.isTv && downloads.isNotEmpty(), requests = !isChild, libraries = libraries.isNotEmpty() || panel.isNotEmpty(), lists = lists.isNotEmpty(),
     )
     val feed by app.requests.feed.collectAsStateWithLifecycle()
     val catalog by app.catalog.state.collectAsStateWithLifecycle()
@@ -127,7 +128,7 @@ private fun SpaceChips(app: TribuneApp, server: MediaServer, libraries: List<Lib
         val count = { space: Space -> when (space) {
             Space.FILMS -> counts[Kind.MOVIE]; Space.SERIES -> counts[Kind.SERIES]; Space.LIST -> wished?.size; Space.FAVORITES -> favorites?.size
             Space.RECORDINGS -> recorded.count { it.who == who } + dispatcharr.recordings.size; Space.DOWNLOADS -> downloads.size
-            Space.REQUESTS -> if (seerr == null) null else feed.requested.size; Space.LIBRARIES -> libraries.count { it.name.isNotEmpty() } + panel.size; Space.COLLECTIONS -> null
+            Space.REQUESTS -> if (seerr == null) null else feed.requested.size; Space.LIBRARIES -> libraries.count { it.name.isNotEmpty() } + panel.size; Space.COLLECTIONS -> null; Space.LISTS -> lists.size
         }?.takeIf { it > 0 } }
         LaunchedEffect(seerr) { if (seerr != null && !isChild && !feed.hasLoaded) app.requests.load() }
         return Column(Modifier.fillMaxSize().underBar()) {
@@ -149,14 +150,15 @@ private fun SpaceChips(app: TribuneApp, server: MediaServer, libraries: List<Lib
     Column(Modifier.fillMaxSize().underBar(), Arrangement.spacedBy(if (m.isTv) 12.dp else 10.dp)) {
         PageHeader(stringResource(chosen.label), navigator::back)
         when (chosen) {
-            Space.FILMS -> Whole(server, libraries, Kind.MOVIE, navigator)
-            Space.SERIES -> Whole(server, libraries, Kind.SERIES, navigator)
+            Space.FILMS -> Whole(app, server, libraries, Kind.MOVIE, navigator)
+            Space.SERIES -> Whole(app, server, libraries, Kind.SERIES, navigator)
             Space.LIST -> WishedGrid(app, server, navigator)
             Space.FAVORITES -> FavoritesGrid(server, navigator)
             Space.RECORDINGS -> RecordingsPage(app, navigator, embedded = true)
             Space.COLLECTIONS -> CollectionsPage(app, server, navigator, embedded = true)
             Space.DOWNLOADS -> DownloadsPage(app, server, navigator, embedded = true)
             Space.REQUESTS -> RequestsPage(app, server, null, navigator, embedded = true)
+            Space.LISTS -> VideoLists(server, navigator)
             Space.LIBRARIES -> Libraries(app, server, libraries, panel, firstId.takeIf { it != Space.LIBRARIES.id }, navigator)
         }
     }
@@ -198,9 +200,9 @@ private val SORTS = listOf(Sort.ADDED to R.string.sort_added, Sort.TITLE to R.st
 
 /** Every film, or every series, of all the servers and their libraries in one grid, each title once. */
 @Composable
-private fun Whole(server: MediaServer, libraries: List<Library>, kind: Kind, navigator: Navigator) {
+private fun Whole(app: TribuneApp, server: MediaServer, libraries: List<Library>, kind: Kind, navigator: Navigator) {
     val all = remember(libraries, kind) { wholeOf(libraries, kind) }
-    SortedGrid(server, all.joinToString("+") { it.id }, navigator, showsServer = server.parts.size > 1, isShared = all.singleOrNull()?.name?.isEmpty() == true) { sort, unwatched ->
+    SortedGrid(app, server, all, all.joinToString("+") { it.id }, navigator, showsServer = server.parts.size > 1, isShared = all.singleOrNull()?.name?.isEmpty() == true) { sort, unwatched ->
         if (all.size == 1) return@SortedGrid { server.titles(all[0], sort, unwatched, it) }
         var listing: JoinedListing? = null
         return@SortedGrid { start ->
@@ -216,17 +218,28 @@ private const val PAGE = 60
 fun wholeOf(libraries: List<Library>, kind: Kind): List<Library> = libraries.filter { it.kind == kind }.let { all -> all.firstOrNull { it.name.isEmpty() }?.let(::listOf) ?: all }
 
 @Composable
-private fun SortedGrid(server: MediaServer, id: String, navigator: Navigator, showsServer: Boolean, isShared: Boolean, load: (Sort, Boolean) -> suspend (start: Int) -> TitlePage) {
+private fun SortedGrid(app: TribuneApp, server: MediaServer, libraries: List<Library>, id: String, navigator: Navigator, showsServer: Boolean, isShared: Boolean, load: (Sort, Boolean) -> suspend (start: Int) -> TitlePage) {
     var sort by rememberSaveable { mutableStateOf(Sort.ADDED) }
     var unwatched by rememberSaveable { mutableStateOf(false) }
+    var narrowed by rememberSaveable(stateSaver = TitleFilter.Saver) { mutableStateOf(TitleFilter()) }
+    var isChoosing by remember { mutableStateOf(false) }
+    val known = rememberWithin(app, libraries)
     val every by server.silent.collectAsStateWithLifecycle()
     // A list of several servers is read again once one of them is back.
     val silent = if (isShared) every else emptyList()
     Shelf(gap = 8.dp, vertical = 0.dp) {
         items(SORTS.size) { i -> Chip(stringResource(SORTS[i].second), SORTS[i].first == sort, { sort = SORTS[i].first }, Modifier.remembersFocus("sort:$i")) }
         item { Chip(stringResource(R.string.unwatched_only), unwatched, { unwatched = !unwatched }, Modifier.remembersFocus("unwatched")) }
+        if (known.size > 1) item { Chip(narrowed.words() ?: stringResource(R.string.filter), !narrowed.isEmpty, { isChoosing = true }, Modifier.remembersFocus("filter")) }
+        libraries.singleOrNull()?.takeIf { server.arranged.hasFolders(it) }?.let { library -> item { Chip(stringResource(R.string.folders), false, { navigator.open(Page.Folder(library, null, library.name)) }, Modifier.remembersFocus("folders"), icon = Icons.folder) } }
     }
     if (silent.isNotEmpty()) Text(stringResource(R.string.server_silent, silent.joinToString(", ")), Modifier.padding(horizontal = LocalMetrics.current.margin), Palette.secondary, style = Type.small)
+    if (isChoosing) FilterSheet(known, narrowed, { narrowed = it }) { isChoosing = false }
+    if (!narrowed.isEmpty) {
+        // From what the device knows of the libraries: the servers do not all sort by these.
+        val shown = remember(known, narrowed, sort, unwatched) { narrowed.of(known, sort, unwatched) }
+        return if (shown.isEmpty()) Message(stringResource(R.string.filter_none)) else TitleGrid(shown, navigator, place = if (showsServer) ({ server.label(server.of(it.id)) }) else null)
+    }
     val ask = remember(id, sort, unwatched, silent) { load(sort, unwatched) }
     ListingGrid(server, "library:$id:$sort:$unwatched" + silent.joinToString("") { ":$it" }, navigator, place = if (showsServer) ({ server.label(server.of(it.id)) }) else null, load = ask)
 }
@@ -246,24 +259,24 @@ private fun Libraries(app: TribuneApp, server: MediaServer, all: List<Library>, 
     key(shown) {
         when {
             library == null -> PanelLibrary(app, shown == PANEL_SERIES, navigator)
-            LibraryGroups.isGroup(library.id) -> Joined(server, library, navigator)
+            LibraryGroups.isGroup(library.id) -> Joined(app, server, library, navigator)
             library.kind == Kind.MUSIC -> MusicLibrary(app, server, library, navigator)
             library.kind == Kind.PHOTOS -> PhotoLibrary(server.of(library.id), library, navigator)
-            else -> SortedGrid(server, library.id, navigator, showsServer = false, isShared = false) { sort, unwatched -> { server.titles(library, sort, unwatched, it) } }
+            else -> SortedGrid(app, server, listOf(library), library.id, navigator, showsServer = false, isShared = false) { sort, unwatched -> { server.titles(library, sort, unwatched, it) } }
         }
     }
 }
 
 /** Several libraries shown as one, or the one of them that is picked. */
 @Composable
-private fun Joined(server: MediaServer, library: Library, navigator: Navigator) {
+private fun Joined(app: TribuneApp, server: MediaServer, library: Library, navigator: Navigator) {
     val group = rememberLoaded(server, "library groups") { server.groups() }.value?.firstOrNull { it.id == library.id }
     val members = group?.members.orEmpty().map { it.library }
     var picked by rememberSaveable { mutableStateOf<String?>(null) }
     val one = members.firstOrNull { it.id == picked }
     if (members.size > 1) ChipRow(listOf(null) + members, one, { it?.let { part -> "${part.name} · ${server.label(server.of(part.id))}" } ?: stringResource(R.string.search_all) }, { "part:${it?.id}" }) { picked = it?.id }
     key(one?.id) {
-        SortedGrid(server, (one ?: library).id + "|" + members.joinToString("+") { it.id }, navigator, showsServer = one == null, isShared = one == null) { sort, unwatched -> { server.titles(one ?: library, sort, unwatched, it) } }
+        SortedGrid(app, server, one?.let(::listOf) ?: members, (one ?: library).id + "|" + members.joinToString("+") { it.id }, navigator, showsServer = one == null, isShared = one == null) { sort, unwatched -> { server.titles(one ?: library, sort, unwatched, it) } }
     }
 }
 

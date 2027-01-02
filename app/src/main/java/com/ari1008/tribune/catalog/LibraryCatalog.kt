@@ -105,6 +105,8 @@ class LibraryCatalog(
         }.await()
     }
     val entries: List<CatalogEntry> get() = shown?.entries.orEmpty()
+    /** What those libraries hold, each title once. Empty until they were read. */
+    suspend fun within(libraries: Set<String>): List<CatalogEntry> = withContext(Dispatchers.Default) { shown?.parts?.values.orEmpty().flatMap { it.libraries }.filter { it.id in libraries }.flatMap { it.entries }.distinctBy { it.key } }
     /** The films and series someone is credited on, by their name: each server has its own number for them. */
     suspend fun withPerson(name: String): List<Title> = withContext(Dispatchers.Default) { entries.filter { e -> e.credits.any { it.person.name == name } }.sortedByDescending { it.title.year ?: 0 }.map { it.title } }
 

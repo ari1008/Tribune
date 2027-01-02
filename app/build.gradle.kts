@@ -13,8 +13,8 @@ android {
         minSdk = 24
         // Not 37: Android 17 would then close the home network, where the server is, until a permission is given. 36 keeps it open.
         targetSdk = 36
-        versionCode = 32
-        versionName = "2.8"
+        versionCode = 33
+        versionName = "2.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     buildTypes {

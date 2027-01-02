@@ -3,10 +3,19 @@
 
 package com.ari1008.tribune.data
 
-import com.ari1008.tribune.downloads.Conversion
 import android.util.LruCache
 import com.ari1008.tribune.alerts.LikedTitle
 import com.ari1008.tribune.catalog.CatalogPage
+import com.ari1008.tribune.downloads.Conversion
+import com.ari1008.tribune.year.Play
+import com.ari1008.tribune.year.Spent
+import com.ari1008.tribune.year.YearPlays
+import com.ari1008.tribune.year.YearReview
+import java.io.IOException
+import java.time.ZoneId
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -22,10 +31,6 @@ import kotlinx.serialization.SerializationException
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.IOException
-import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
-import java.util.concurrent.TimeUnit
 
 /** Everything Tribune asks a Plex server. [locate] finds it again when it no longer answers where it was. */
 class PlexServer(
@@ -36,6 +41,7 @@ class PlexServer(
     override val downloads = PlexDownloads(this)
     override val music by lazy { PlexMusic(this) }
     override val photos by lazy { PlexPhotos(this) }
+    override val arranged by lazy { PlexArranged(this) }
     override val tested by lazy { PlexTested(this, http) }
     override val remembered = LruCache<String, Any>(60)
     private val _changes = MutableStateFlow(0)
@@ -174,7 +180,7 @@ class PlexServer(
     }
 
     internal suspend fun item(id: String): PlexItem =
-        get("library/metadata/$id", "includeOnDeck" to "1", "includeMarkers" to "1", "includeGuids" to "1").items.firstOrNull() ?: throw ServerError.NotFound()
+        get("library/metadata/$id", "includeOnDeck" to "1", "includeMarkers" to "1", "includeChapters" to "1", "includeGuids" to "1").items.firstOrNull() ?: throw ServerError.NotFound()
 
     override suspend fun detail(id: String): TitleDetail = PlexMapper.detail(item(id)) ?: throw ServerError.NotFound()
 
@@ -208,6 +214,26 @@ class PlexServer(
         )
     }
 
+    /** The owner's token tells of everyone, and theirs is the first account; anyone else's tells of them alone. */
+    override suspend fun plays(year: Int): YearPlays {
+        val time = YearReview.bounds(year, ZoneId.systemDefault())
+        val statistics = PlexJson.decodeFromString<PlexYear>(send("GET", "statistics/media", "timespan" to "3", "at>" to "${time.first}")).box
+        val only = 1.takeIf { statistics.accounts.size > 1 }
+        val plays = ArrayList<PlexPlay>()
+        while (true) {
+            val box = PlexJson.decodeFromString<PlexYear>(send("GET", "status/sessions/history/all", "viewedAt>" to "${time.first}", "viewedAt<" to "${time.last}", "X-Plex-Container-Start" to "${plays.size}", "X-Plex-Container-Size" to "2000", "accountID" to only?.toString())).box
+            plays += box.plays
+            if (box.plays.isEmpty() || plays.size >= (box.totalSize ?: 0)) break
+        }
+        return YearPlays(
+            plays.filter { only == null || it.accountID == only }.mapNotNull { one ->
+                val kind = when (one.type) { "movie" -> Kind.MOVIE; "episode" -> Kind.EPISODE; "track" -> Kind.MUSIC; else -> return@mapNotNull null }
+                Play(one.viewedAt ?: return@mapNotNull null, kind, one.ratingKey ?: one.title, one.title, one.grandparentTitle, one.parentIndex, PlexMapper.picture(one.grandparentThumb ?: one.thumb), PlexMapper.picture(one.grandparentArt))
+            },
+            statistics.media.filter { only == null || it.accountID == only }.mapNotNull { Spent(it.at, when (it.metadataType) { 1 -> Kind.MOVIE; 4 -> Kind.EPISODE; 10 -> Kind.MUSIC; else -> return@mapNotNull null }, it.duration) },
+        )
+    }
+
     // Playback
 
     /** The pieces of a title last asked for: an address is made of the file's own path, which a source has no room for. */
@@ -216,6 +242,22 @@ class PlexServer(
     private fun part(titleId: String, version: String?): PlexPart? = files["$titleId|$version"] ?: files.entries.firstOrNull { version == null && it.key.startsWith("$titleId|") }?.value
 
     override suspend fun skips(id: String): List<SkipRange> = PlexMapper.skips(item(id))
+    override suspend fun chapters(id: String) = PlexMapper.chapters(item(id))
+    override suspend fun previews(id: String, version: String?, folder: java.io.File): Previews? {
+        val part = part(id, version)?.id ?: return null
+        for (size in listOf("sd", "hd")) {
+            val kept = withContext(Dispatchers.IO) { java.io.File.createTempFile("moments", ".bif", folder) }
+            val found = try {
+                withContext(Dispatchers.IO) {
+                    http.newCall(Request.Builder().url(PlexRoute.real(address("library/parts/$part/indexes/$size").toHttpUrl(), PlexRoute.Way(PlexRoute.base(account.serverUrl), account.token)).newBuilder().removeAllQueryParameters("X-Plex-Token").build()).header("X-Plex-Token", account.token).build()).await().use { answer ->
+                        answer.isSuccessful && kept.outputStream().use { answer.body.byteStream().copyTo(it) } > 0
+                    }
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) { kept.delete(); throw e } catch (_: Exception) { false }
+            if (found) BifPreviews.open(kept)?.let { return it } else kept.delete()
+        }
+        return null
+    }
     override fun resolve(serverRelative: String) = address(serverRelative)
     override val isReachedByAppOnly get() = true
 

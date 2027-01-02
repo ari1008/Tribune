@@ -62,7 +62,7 @@ import java.util.Date
 
 /** A part of the account that has a page of its own. */
 @Serializable
-enum class AccountPart(val title: Int) { SERVERS(R.string.servers), LIVE(R.string.tab_live), MUSIC(R.string.music), WIDGETS(R.string.widgets), TRANSFER(R.string.transfer), ABOUT(R.string.account_about) }
+enum class AccountPart(val title: Int) { PLAYBACK(R.string.playback), SERVERS(R.string.servers), LIVE(R.string.tab_live), MUSIC(R.string.music), WIDGETS(R.string.widgets), TRANSFER(R.string.transfer), ABOUT(R.string.account_about) }
 
 /** One line to each thing that can be set, under a few headings: who, where from, what with, and this device. */
 @Composable
@@ -106,6 +106,7 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
                 AccountLine("home", stringResource(R.string.tab_home), stringResource(R.string.account_home_about), Icons.home, Hue.RESUME, first = access.isChild && me == null) { navigator.open(Page.HomeSettings) }
                 AccountLine("subtitles", stringResource(R.string.subtitles), null, Icons.subtitles, Hue.SHOWS) { navigator.open(Page.Subtitles) }
                 if (!m.isTv) AccountLine("downloads", stringResource(R.string.downloads), null, Icons.download, Hue.DOWNLOADS) { navigator.open(Page.Downloads) }
+                AccountLine("playback", stringResource(R.string.playback), stringResource(R.string.playback_about), Icons.play, Hue.RESUME) { part(AccountPart.PLAYBACK) }
                 if (!access.isChild) AccountLine("music", stringResource(R.string.music), null, Icons.note, Hue.COLLECTIONS) { part(AccountPart.MUSIC) }
                 if (widgetsHere() != null) AccountLine("widgets", stringResource(R.string.widgets), null, Icons.tiles, Hue.SPORT) { part(AccountPart.WIDGETS) }
                 if (access.isManager) AccountLine("transfer", stringResource(R.string.transfer), null, Icons.code, Hue.PLAIN) { part(AccountPart.TRANSFER) }
@@ -148,6 +149,7 @@ fun AccountPartPage(app: TribuneApp, server: MediaServer, access: Access, part: 
             ActionButton(stringResource(R.string.server_add), { navigator.open(Page.AddServer) }, Modifier.remembersFocus("addServer"), Icons.plus)
         }
         AccountPart.LIVE -> { LiveSection(app, access, navigator); FilmsSection(app, access, navigator) }
+        AccountPart.PLAYBACK -> PlayTasteSection(app)
         AccountPart.MUSIC -> MusicSection(app)
         AccountPart.WIDGETS -> WidgetButtons()
         AccountPart.TRANSFER -> {

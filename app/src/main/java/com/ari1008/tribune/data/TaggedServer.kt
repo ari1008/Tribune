@@ -75,9 +75,13 @@ class TaggedServer(val inner: MediaServer, val tag: ServerTag) : MediaServer by 
     override suspend fun identity(title: Title, version: String?) = inner.identity(title.off(), version)
     override suspend fun after(episode: Title) = inner.after(episode.off())?.on()
 
+    override suspend fun plays(year: Int) = inner.plays(year)?.let { all -> com.ari1008.tribune.year.YearPlays(all.plays.map { it.copy(poster = it.poster.on(), art = it.art.on()) }, all.spent) }
+
     // Playback
 
     override suspend fun skips(id: String) = inner.skips(tag.off(id))
+    override suspend fun chapters(id: String) = inner.chapters(tag.off(id))
+    override suspend fun previews(id: String, version: String?, folder: java.io.File) = inner.previews(tag.off(id), version, folder)
     override suspend fun playback(id: String, ask: (userId: String) -> PlaybackInfoRequest) = inner.playback(tag.off(id), ask)
     override fun fileUrl(titleId: String, source: EmbySource, session: String?) = inner.fileUrl(tag.off(titleId), source, session)
     override fun subtitleUrl(titleId: String, source: EmbySource, index: Int) = inner.subtitleUrl(tag.off(titleId), source, index)
@@ -126,5 +130,20 @@ class TaggedServer(val inner: MediaServer, val tag: ServerTag) : MediaServer by 
         override suspend fun photos(library: String, folder: String?, query: PhotoQuery, start: Int, limit: Int) = its.photos(tag.off(library), folder?.let(tag::off), query, start, limit).each { it.on() }
         override suspend fun years(library: String) = its.years(tag.off(library))
         override suspend fun details(photo: Photo) = its.details(photo.copy(id = tag.off(photo.id)))
+    } }
+
+    override val arranged: ArrangedSource by lazy { object : ArrangedSource {
+        private val its = inner.arranged
+        override fun hasFolders(library: Library) = its.hasFolders(library.off())
+        override suspend fun folder(library: Library, folder: String?, start: Int, limit: Int) = its.folder(library.off(), folder?.let(tag::off), start, limit).each { it.copy(id = tag.on(it.id), title = it.title?.on()) }
+        override val canMakeLists get() = its.canMakeLists
+        override suspend fun lists() = its.lists().map { it.copy(id = tag.on(it.id), picture = it.picture.on()) }
+        override suspend fun inList(id: String) = its.inList(tag.off(id)).map { it.copy(title = it.title.on()) }
+        override suspend fun addTo(list: String, title: String) = its.addTo(tag.off(list), tag.off(title))
+        override suspend fun create(name: String, title: String) = its.create(name, tag.off(title))
+        override suspend fun remove(list: String, entry: String) = its.remove(tag.off(list), entry)
+        override suspend fun move(list: String, entry: String, after: String?, at: Int) = its.move(tag.off(list), entry, after, at)
+        override suspend fun rename(list: String, name: String) = its.rename(tag.off(list), name)
+        override suspend fun delete(list: String) = its.delete(tag.off(list))
     } }
 }

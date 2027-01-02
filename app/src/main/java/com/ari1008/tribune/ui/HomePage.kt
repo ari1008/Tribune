@@ -81,12 +81,14 @@ import com.ari1008.tribune.live.OnAirRow
 import com.ari1008.tribune.live.rememberMine
 import com.ari1008.tribune.live.rememberNow
 import com.ari1008.tribune.people.peopleHere
+import com.ari1008.tribune.year.YearCard
+import com.ari1008.tribune.year.rememberYear
+import java.time.LocalTime
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalTime
 
 /** Those of several servers put together have no name of their own. */
 @Composable
@@ -119,6 +121,7 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
     val silent by server.silent.collectAsStateWithLifecycle()
     val heroes = rememberHeroes(app, server, home, layout.hero, favorites)
     val open = { title: Title -> navigator.open(Page.Detail(title.id)) }
+    val year = rememberYear(app, server)
     val list = rememberLazyListState()
     // On a wide screen the picture goes up behind the bar, which leaves with it.
     val bar = LocalBarFade.current
@@ -134,6 +137,7 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
         // Without a word, its films would seem to be gone.
         if (silent.isNotEmpty()) item("silent") { Text(stringResource(R.string.server_silent, silent.joinToString(", ")), Modifier.padding(horizontal = m.margin).padding(top = 12.dp), Palette.secondary, style = Type.small) }
         if (m.isPhone) item("shortcuts") { Shortcuts(app, home.libraries, navigator) }
+        year?.let { review -> item("year") { YearCard(review) { navigator.open(Page.Year(review.year)) } } }
         for (id in rows) when (id) {
             // Straight to the picture: this row is for carrying on.
             HomeRows.RESUME -> if (home.resume.isNotEmpty()) item(id) { ResumeRow(id, home.resume) { navigator.open(Page.Play(it.id)) } }
@@ -179,12 +183,11 @@ private fun rememberHeroes(app: TribuneApp, server: MediaServer, home: Home, sou
 private fun Shortcuts(app: TribuneApp, libraries: List<Library>, navigator: Navigator) {
     val films by app.films.state.collectAsStateWithLifecycle()
     val isChild = peopleHere(app).childAge != null
-    val seerr by app.requests.account.collectAsStateWithLifecycle()
     Shelf(Modifier.padding(top = 16.dp), gap = 8.dp, vertical = 0.dp) {
         if (libraries.any { it.kind == Kind.SERIES }) item("series") { Chip(stringResource(R.string.search_series), false, { navigator.open(Page.Library(Space.SERIES.id)) }) }
         if (libraries.any { it.kind == Kind.MOVIE }) item("films") { Chip(stringResource(R.string.search_films), false, { navigator.open(Page.Library(Space.FILMS.id)) }) }
         if (!films.isEmpty && !isChild) item("panel") { Chip(stringResource(R.string.iptv_section), false, { navigator.open(Page.Library(if (films.films > 0) PANEL_FILMS else PANEL_SERIES)) }) }
-        if (seerr != null && !isChild) item("discover") { Chip(stringResource(R.string.discover), false, { navigator.open(Page.Requests()) }) }
+        if (!isChild) item("discover") { Chip(stringResource(R.string.discover), false, { navigator.open(Page.Discover) }) }
         item("collections") { Chip(stringResource(R.string.collections), false, { navigator.open(Page.Collections) }) }
         item("tonight") { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }) }
     }

@@ -85,9 +85,11 @@ object PlexMapper {
     )
     private fun name(media: PlexMedia) = media.title?.ifBlank { null } ?: media.parts.firstOrNull()?.file?.substringAfterLast('/')?.substringAfterLast('\\').orEmpty()
 
-    /** Adverts are skipped like an intro. */
+    fun chapters(item: PlexItem): List<Chapter> = item.chapters.map { Chapter(it.tag?.ifBlank { null }, it.startTimeOffset) }.sortedBy { it.startMs }
+
+    /** Adverts are told apart from an intro. */
     fun skips(item: PlexItem): List<SkipRange> = item.markers.filter { it.type in setOf("intro", "commercial", "credits") && it.endTimeOffset > it.startTimeOffset }
-        .map { SkipRange(it.startTimeOffset, it.endTimeOffset, it.type == "credits") }.sortedBy { it.startMs }
+        .map { SkipRange(it.startTimeOffset, it.endTimeOffset, it.type == "credits", if (it.type == "commercial") SkipRange.What.AD else null) }.sortedBy { it.startMs }
 
     private val PlexStream.range get() = when { isDolbyVision -> "DOVI"; colorTrc == "smpte2084" -> "HDR10"; colorTrc == "arib-std-b67" -> "HLG"; else -> null }
 

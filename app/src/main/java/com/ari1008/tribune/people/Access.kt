@@ -39,7 +39,7 @@ data class Access(
         is Page.Settings -> when (page.part) { AccountPart.SERVERS, AccountPart.TRANSFER -> isManager; AccountPart.LIVE, AccountPart.MUSIC -> !isChild; else -> true }
         is Page.PersonSettings -> isManager || !isChild && page.id == people.activeId
         Page.OwnLive -> !isManager && !isChild && (!hasLive || ownsLive)
-        Page.Alerts, is Page.Requests, is Page.Wanted, Page.SeerrAccount, Page.Tracking,
+        Page.Alerts, is Page.Requests, is Page.Wanted, Page.Discover, is Page.Year, is Page.Known, is Page.Filmography, Page.SeerrAccount, Page.Tracking,
         is Page.Album, is Page.Artist, is Page.MusicList, is Page.MusicGenre, Page.MusicSearch, Page.Playing,
         is Page.Photos, is Page.PhotoMap, is Page.PhotoView -> !isChild
         else -> true

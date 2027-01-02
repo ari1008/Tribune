@@ -3,13 +3,6 @@
 
 package com.ari1008.tribune.requests
 
-import com.ari1008.tribune.ui.RequestedServer
-import com.ari1008.tribune.ui.Hue
-import com.ari1008.tribune.ui.GlassCard
-import com.ari1008.tribune.ui.meltBottom
-import com.ari1008.tribune.ui.PageFrame
-import com.ari1008.tribune.ui.PosterCard
-import com.ari1008.tribune.data.Wished
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
@@ -75,11 +68,14 @@ import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.PlexSignIn
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleSource
+import com.ari1008.tribune.data.Wished
+import com.ari1008.tribune.discover.TrailerButton
 import com.ari1008.tribune.films.PanelReply
 import com.ari1008.tribune.home.isWhole
-import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.live.SheetFrame
 import com.ari1008.tribune.live.SheetLine
+import com.ari1008.tribune.people.peopleHere
+import com.ari1008.tribune.recording.rememberNotificationAsk
 import com.ari1008.tribune.services.Rating
 import com.ari1008.tribune.services.ServiceError
 import com.ari1008.tribune.tracking.KeepRemote
@@ -89,16 +85,21 @@ import com.ari1008.tribune.ui.Artwork
 import com.ari1008.tribune.ui.Chip
 import com.ari1008.tribune.ui.Field
 import com.ari1008.tribune.ui.FormPage
+import com.ari1008.tribune.ui.GlassCard
+import com.ari1008.tribune.ui.Hue
 import com.ari1008.tribune.ui.Icons
 import com.ari1008.tribune.ui.LocalMetrics
 import com.ari1008.tribune.ui.Message
 import com.ari1008.tribune.ui.Navigator
 import com.ari1008.tribune.ui.Page
+import com.ari1008.tribune.ui.PageFrame
 import com.ari1008.tribune.ui.PageHeader
 import com.ari1008.tribune.ui.PageScroll
 import com.ari1008.tribune.ui.Palette
+import com.ari1008.tribune.ui.PosterCard
 import com.ari1008.tribune.ui.Pressable
 import com.ari1008.tribune.ui.RatingsRow
+import com.ari1008.tribune.ui.RequestedServer
 import com.ari1008.tribune.ui.RoundButton
 import com.ari1008.tribune.ui.SectionTitle
 import com.ari1008.tribune.ui.Shelf
@@ -106,13 +107,13 @@ import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.Waiting
 import com.ari1008.tribune.ui.duration
 import com.ari1008.tribune.ui.explain
+import com.ari1008.tribune.ui.meltBottom
 import com.ari1008.tribune.ui.openedPage
 import com.ari1008.tribune.ui.remembersFocus
 import com.ari1008.tribune.ui.shadeStart
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import com.ari1008.tribune.recording.rememberNotificationAsk
 
 /** Null for a title nobody asked for: its card needs no mark. */
 private val Standing.look: Pair<String, ImageVector>? @Composable get() = if (state == Availability.DOWNLOADING) stringResource(R.string.request_downloading, percent ?: 0) to Icons.download else state.look?.let { stringResource(it.first) to it.second }
@@ -278,6 +279,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<ServiceError?>(null) }
     var choosing by remember { mutableStateOf(false) }
+    val trailer by produceState<String?>(null, title.key) { value = app.discover.trailer(title.key) }
     fun ask(work: suspend () -> Unit) {
         if (busy) return
         busy = true; error = null
@@ -311,6 +313,7 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
             if (canRequest) ActionButton(stringResource(if (busy) R.string.request_sending else if (title.key.isFilm) R.string.request_film else R.string.request_seasons), {
                 if (title.key.isFilm) ask { center.request(title.key); if (!m.isTv) mayNotify(); app.background.launch { app.ready.refresh() } } else choosing = true
             }, wide.remembersFocus("request", first = copy == null), Icons.plus, main = copy == null, enabled = !busy)
+            TrailerButton(trailer, wide)
             for (place in places) AskButton(place, RequestLinks.message(title), wide, first = copy == null && !canRequest && waiting.isEmpty() && place === places[0])
             for (one in waiting) ActionButton(
                 if (title.key.isFilm || one.request.seasonNumbers.isEmpty()) stringResource(R.string.request_cancel) else stringResource(R.string.request_cancel_seasons, one.request.seasonNumbers.joinToString(", ")),

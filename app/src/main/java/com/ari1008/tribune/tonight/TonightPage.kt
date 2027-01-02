@@ -3,9 +3,6 @@
 
 package com.ari1008.tribune.tonight
 
-import com.ari1008.tribune.ui.inset
-import com.ari1008.tribune.ui.Hue
-import com.ari1008.tribune.ui.GlassCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -43,8 +40,8 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
-import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Home
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.live.Reading
 import com.ari1008.tribune.live.hour
@@ -56,6 +53,8 @@ import com.ari1008.tribune.sport.rememberSportScene
 import com.ari1008.tribune.sport.shownName
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.Artwork
+import com.ari1008.tribune.ui.GlassCard
+import com.ari1008.tribune.ui.Hue
 import com.ari1008.tribune.ui.Icons
 import com.ari1008.tribune.ui.LocalMetrics
 import com.ari1008.tribune.ui.Navigator
@@ -68,10 +67,13 @@ import com.ari1008.tribune.ui.SectionTitle
 import com.ari1008.tribune.ui.Shelf
 import com.ari1008.tribune.ui.TitleRow
 import com.ari1008.tribune.ui.Type
+import com.ari1008.tribune.ui.WideTabHeader
 import com.ari1008.tribune.ui.facts
+import com.ari1008.tribune.ui.inset
+import com.ari1008.tribune.ui.openedPage
 import com.ari1008.tribune.ui.rememberLoaded
 import com.ari1008.tribune.ui.remembersFocus
-import com.ari1008.tribune.ui.openedPage
+import com.ari1008.tribune.ui.wideTab
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -123,8 +125,8 @@ fun TonightPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     var pick by rememberSaveable { mutableIntStateOf(0) }
     val episodes = remember(home) { TonightPlan.episodes(home?.resume.orEmpty()) }
 
-    Column(Modifier.fillMaxSize().openedPage(), Arrangement.spacedBy(8.dp)) {
-        PageHeader(stringResource(R.string.tonight), navigator::back)
+    Column(Modifier.fillMaxSize().wideTab(), Arrangement.spacedBy(8.dp)) {
+        WideTabHeader(app, navigator, stringResource(R.string.tonight))
         PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item("matches") {
                 GlassCard {

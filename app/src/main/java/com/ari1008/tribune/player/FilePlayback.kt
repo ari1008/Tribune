@@ -52,7 +52,11 @@ abstract class FilePlayback(context: Context, app: TribuneApp, sources: MediaSou
             error = ServerError.NotPlayable(); isWaiting = false
             return
         }
-        if (!isSettled) { isSettled = true; firstSubtitle(null)?.let(::chooseSubtitle) }
+        if (!isSettled) {
+            isSettled = true
+            firstSound(audioIndex)?.takeIf { it != audioIndex && sounds[it].isSupported }?.let { audioIndex = it; chooseAudio(it) }
+            firstSubtitle(null)?.let(::chooseSubtitle)
+        }
     }
 
     private fun track(index: Int, format: Format) = Track(

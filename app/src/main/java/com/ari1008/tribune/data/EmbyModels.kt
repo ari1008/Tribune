@@ -50,6 +50,13 @@ const val TICKS_PER_MS = 10_000L
     val name: String = "",
     val type: String = "",
     val collectionType: String? = null,
+    val isFolder: Boolean = false,
+    /** Jellyfin's pictures of its moments. */
+    val trickplay: Map<String, Map<String, Trickplay>>? = null,
+    /** "Video" or "Audio", for a list. */
+    val mediaType: String? = null,
+    /** Its place in the list it was asked from. */
+    val playlistItemId: String? = null,
     val locationType: String? = null,
     val overview: String? = null,
     val productionYear: Int? = null,
@@ -187,3 +194,7 @@ const val MAX_BITRATE = 400_000_000L
     val itemId: String, val mediaSourceId: String?, val playSessionId: String, val positionTicks: Long,
     val isPaused: Boolean, val canSeek: Boolean = true, val playMethod: String,
 )
+
+/** The "Playback Reporting" plugin. */
+@Serializable class ReportQuestion(val customQueryString: String, @kotlinx.serialization.EncodeDefault val replaceUserId: Boolean = false)
+@Serializable class ReportAnswer(/** In small letters, unlike the server's own. */ @OptIn(kotlinx.serialization.ExperimentalSerializationApi::class) @kotlinx.serialization.json.JsonNames("results") val results: List<List<String?>>? = null)

@@ -3,9 +3,13 @@
 
 package com.ari1008.tribune.data
 
-import com.ari1008.tribune.catalog.CatalogPage
 import android.util.LruCache
 import com.ari1008.tribune.alerts.LikedTitle
+import com.ari1008.tribune.catalog.CatalogPage
+import com.ari1008.tribune.year.PlaybackReporting
+import com.ari1008.tribune.year.Spent
+import com.ari1008.tribune.year.YearPlays
+import java.time.ZoneId
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.coroutineScope
@@ -39,6 +43,7 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
     override val downloads = EmbyDownloads(this)
     override val music by lazy { EmbyMusic(this) }
     override val photos by lazy { EmbyPhotos(this) }
+    override val arranged by lazy { EmbyArranged(this) }
     override val tested by lazy { EmbyTested(this, http) }
     /** Names the server and the account, on this device only. */
     override val owner get() = "${account.serverId}|${account.userId}"
@@ -211,10 +216,32 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
         changed()
     }
 
+    override suspend fun plays(year: Int): YearPlays? {
+        val zone = ZoneId.systemDefault()
+        suspend fun ask(question: String) = client.post<ReportAnswer>("user_usage_stats/submit_custom_query", EmbyJson.encodeToString(ReportQuestion(question))).results.orEmpty()
+        val question = PlaybackReporting.ofYear(account.userId, year) ?: return null
+        if (!PlaybackReporting.covers(year, ask(PlaybackReporting.OLDEST).firstOrNull()?.firstOrNull()?.toLongOrNull(), zone)) return null
+        val lines = PlaybackReporting.plays(PlaybackReporting.lines(ask(question)), zone)
+        // What the server still has gives its pictures and its name of today.
+        val titles = lines.filter { it.type != "Audio" }.map { it.id }.distinct().chunked(100).flatMap { ids -> client.get<ItemsResult>(userItems, "Ids" to ids.joinToString(","), FIELDS).items.map(map::title) }.associateBy { it.id }
+        return YearPlays(
+            lines.mapNotNull { line -> PlaybackReporting.play(line)?.let { play -> titles[line.id]?.let { play.copy(name = it.name, group = it.seriesName ?: play.group, season = it.seasonNumber ?: play.season, poster = it.poster, art = it.backdrop) } ?: play } },
+            lines.mapNotNull { line -> PlaybackReporting.play(line)?.let { Spent(line.at, it.kind, line.seconds) } },
+        )
+    }
+
     // Playback
 
     override suspend fun skips(id: String): List<SkipRange> =
         if (isJellyfin) map.skips(client.get<Segments>("MediaSegments/$id")) else map.skips(client.get<EmbyItem>("$userItems/$id"))
+    override suspend fun chapters(id: String) = map.chapters(client.get("$userItems/$id"))
+    override suspend fun previews(id: String, version: String?, folder: java.io.File): Previews? = try {
+        if (isJellyfin) Trickplay.of(client.get<EmbyItem>("Items/$id", "UserId" to account.userId, "Fields" to "Trickplay").trickplay, version)?.let { info ->
+            SheetPreviews(info) { sheet -> java.io.ByteArrayOutputStream().also { client.download("Videos/$id/Trickplay/${info.width}/$sheet.jpg", listOfNotNull(version?.let { "MediaSourceId" to it }), it) }.toByteArray() }
+        } else java.io.File.createTempFile("moments", ".bif", folder).let { kept ->
+            try { kept.outputStream().use { client.download("Videos/$id/index.bif", listOfNotNull("Width" to "320", version?.let { "MediaSourceId" to it }), it) }; BifPreviews.open(kept) } catch (e: Exception) { kept.delete(); throw e }
+        }
+    } catch (_: ServerError) { null }
     override fun resolve(serverRelative: String) = client.resolve(serverRelative)
 
     override suspend fun playback(id: String, ask: (userId: String) -> PlaybackInfoRequest): PlaybackInfo {
@@ -252,9 +279,10 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
         else -> "Movie,Series,Video"
     }
 
-    private companion object {
-        const val EPISODES = 1000
-        const val RECENT = 100
-        val FIELDS = "Fields" to "ProductionYear,PremiereDate,ChildCount,CommunityRating,OfficialRating,Overview,Genres,ProviderIds,SortName,DateCreated,DateLastMediaAdded"
+    internal companion object {
+        private const val EPISODES = 1000
+        private const val RECENT = 100
+        const val LISTED = "ProductionYear,PremiereDate,ChildCount,CommunityRating,OfficialRating,Overview,Genres,ProviderIds,SortName,DateCreated,DateLastMediaAdded"
+        private val FIELDS = "Fields" to LISTED
     }
 }

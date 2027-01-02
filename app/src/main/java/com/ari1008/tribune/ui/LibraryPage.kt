@@ -58,6 +58,7 @@ import com.ari1008.tribune.data.Sort
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitlePage
 import com.ari1008.tribune.data.TitleSource
+import com.ari1008.tribune.discover.AbsentRow
 import com.ari1008.tribune.live.SheetLine
 import com.ari1008.tribune.music.MusicLibrary
 import com.ari1008.tribune.people.peopleHere
@@ -258,8 +259,8 @@ fun PersonPage(app: TribuneApp, server: MediaServer, page: Page.Person, navigato
         PageHeader(page.name, navigator::back)
         val list = titles.value
         when {
-            list != null && list.isEmpty() -> Message(stringResource(R.string.empty_library))
-            list != null -> TitleGrid(list, navigator, takesFocus = true)
+            list != null && list.isEmpty() && !app.discover.knowsTitles -> Message(stringResource(R.string.empty_library))
+            list != null -> TitleGrid(list, navigator, header = { AbsentRow(app, page.name, navigator) }, takesFocus = true)
             titles.error != null -> Message(explain(titles.error!!), action = stringResource(R.string.retry), onAction = titles::retry)
             else -> Waiting()
         }

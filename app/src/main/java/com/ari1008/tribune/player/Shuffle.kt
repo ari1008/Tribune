@@ -6,7 +6,7 @@ package com.ari1008.tribune.player
 import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleSource
 
-/** The episodes of a series in an order of chance, one after the other until something else is played. */
+/** The episodes of a series in an order of chance, or the titles of a list in its own, one after the other until something else is played. */
 class Shuffle {
     private var order: List<String> = emptyList()
 
@@ -15,6 +15,14 @@ class Shuffle {
         val all = mix(episodes.filter { it.seasonNumber != 0 }.ifEmpty { episodes })
         order = all.map { it.id }
         return all.firstOrNull()
+    }
+    /** A list in an order of chance. */
+    fun mix(titles: List<Title>): Title? = follow(titles.shuffled())
+    /** A list as it stands, from [at]. A title that is there twice plays once: nothing would tell where it is. */
+    fun follow(titles: List<Title>, at: String? = null): Title? {
+        val all = titles.distinctBy { it.id }
+        order = all.map { it.id }
+        return if (at == null) all.firstOrNull() else all.firstOrNull { it.id == at }
     }
     fun stop() { order = emptyList() }
     fun isMixed(id: String) = id in order

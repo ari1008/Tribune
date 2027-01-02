@@ -3,8 +3,6 @@
 
 package com.ari1008.tribune.player
 
-import com.ari1008.tribune.films.WatchRules
-import com.ari1008.tribune.data.MAX_BITRATE
 import android.content.Context
 import android.net.Uri
 import androidx.annotation.OptIn
@@ -29,15 +27,17 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.MediaSession
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.data.EmbyReports
-import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.EmbySource
 import com.ari1008.tribune.data.EmbyStream
+import com.ari1008.tribune.data.MAX_BITRATE
+import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.PlaybackInfoRequest
 import com.ari1008.tribune.data.PlaybackReport
 import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.data.SkipRange
 import com.ari1008.tribune.data.TICKS_PER_MS
 import com.ari1008.tribune.data.Title
+import com.ari1008.tribune.films.WatchRules
 import com.ari1008.tribune.stutter.StutterFacts
 import com.ari1008.tribune.stutter.StutterSubject
 import com.ari1008.tribune.subtitles.MovieHash
@@ -47,6 +47,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -76,11 +77,32 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
         close()
         sourceId = versionId
         begin(title)
+        // Chosen by hand, it holds for the episodes that follow.
+        if (!hasLimited) limitKbps = app.playTastes.state.value.let { if (app.isMetered) it.awayKbps else it.homeKbps }
         load(atMs ?: title.positionMs, convert = false, first = true)
         // Neither holds the picture back.
-        scope.launch { skips = runCatching { server.skips(title.id) }.getOrDefault(emptyList()) }
+        scope.launch {
+            skips = runCatching { server.skips(title.id) }.getOrDefault(emptyList())
+            val number = title.number
+            if (app.playTastes.state.value.asksOutside && title.kind == com.ari1008.tribune.data.Kind.EPISODE && number != null && skips.none { it.what == com.ari1008.tribune.data.SkipRange.What.INTRO }) {
+                val imdb = runCatching { server.identity(title) }.getOrNull()?.ids?.imdb ?: return@launch
+                val more = app.introDb.of(imdb, title.seasonNumber ?: 1, number, title.runtimeMs)
+                if (this@EmbyPlayback.title?.id == title.id) skips = IntroDb.merged(skips, more)
+            }
+        }
+        scope.launch { chapters = runCatching { server.chapters(title.id) }.getOrDefault(emptyList()) }
         scope.launch { next = runCatching { app.shuffle.next(title, all) }.getOrNull() }
     }
+    // Asked for when somebody first looks for a moment: on a phone's own line, they would cost too much.
+    private var previews: Pair<String, kotlinx.coroutines.Deferred<com.ari1008.tribune.data.Previews?>>? = null
+    override suspend fun preview(ms: Long): android.graphics.Bitmap? {
+        val playing = title ?: return null
+        val version = versionId
+        val key = "${playing.id}|$version"
+        if (previews?.first != key) { forgetPreviews(); previews = key to scope.async { if (app.isMetered) null else runCatching { server.previews(playing.id, version, app.cacheDir) }.getOrNull() } }
+        return previews?.second?.await()?.at(ms)
+    }
+    private fun forgetPreviews() { previews?.second?.let { asked -> app.background.launch { runCatching { asked.await()?.close() } } }; previews = null }
     // Another server may have what follows.
     override fun playNext() {
         val following = next ?: return
@@ -101,7 +123,9 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
 
     /** Those that make it lighter. */
     override val qualities: List<Int> get() = opening?.source?.bitrate.let { own -> QUALITIES_KBPS.filter { own == null || it * 1000L < own } }
+    private var hasLimited = false
     override fun limit(kbps: Int?) {
+        hasLimited = true
         if (kbps == limitKbps) return
         limitKbps = kbps
         load(player.currentPosition, convert = kbps != null || pictureFailed)
@@ -114,7 +138,10 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
         loading?.cancel()
         loading = scope.launch {
             try {
-                val ready = ask(playing, convert)
+                var ready = ask(playing, convert)
+                // Some servers send the file as it is whatever the limit.
+                val limit = limitKbps
+                if (!ready.converted && limit != null && (ready.source.bitrate ?: 0) > limit * 1000L) ready = try { ask(playing, convert = true) } catch (_: ServerError.NotPlayable) { ready }
                 stopReporting()
                 opening = ready
                 if (first) {
@@ -126,10 +153,13 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
                 texts = ready.source.mediaStreams.filter { it.type == "Subtitle" && (it.isTextSubtitleStream || !it.isExternal) }
                 subtitles = texts.map { it.track() }
                 if (first) {
+                    val sound = firstSound(audioIndex)
+                    val isOther = sound != audioIndex
+                    audioIndex = sound
                     val usual = ready.source.defaultSubtitleStreamIndex?.takeIf { it >= 0 && beside.chosen == null }
                     subtitleIndex = firstSubtitle(usual)
                     // The server is drawing another one on the picture.
-                    if (ready.converted && subtitleIndex != usual && (drawnByServer(usual) || drawnByServer(subtitleIndex))) {
+                    if (ready.converted && (isOther || subtitleIndex != usual && (drawnByServer(usual) || drawnByServer(subtitleIndex)))) {
                         player.playWhenReady = true
                         return@launch load(startMs, convert = true)
                     }
@@ -277,6 +307,7 @@ class EmbyPlayback(context: Context, app: TribuneApp, private val all: MediaServ
     }
 
     override fun close() {
+        forgetPreviews()
         loading?.cancel()
         stopReporting()
         pictureFailed = false

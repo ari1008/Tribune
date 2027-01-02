@@ -19,6 +19,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.session.MediaSession
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.data.Chapter
 import com.ari1008.tribune.data.Identity
 import com.ari1008.tribune.data.SkipRange
 import com.ari1008.tribune.data.TestedServer
@@ -81,7 +82,48 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     var size by mutableStateOf(VideoSize.UNKNOWN); private set
     var finished by mutableStateOf(false); protected set
     protected var skips by mutableStateOf<List<SkipRange>>(emptyList())
-    val skip: SkipRange? get() = skips.firstOrNull { positionMs in it.startMs until it.endMs - 1500 }
+    private val here: SkipRange? get() = skips.firstOrNull { positionMs in it.startMs until it.endMs - 1500 }
+    /** What a press would skip, for who wants to be asked. */
+    val skip: SkipRange? get() = here?.takeIf { app.playTastes.state.value.of(it) == PlayTaste.Skip.BUTTON }
+    /** Skipped by themselves already: who goes back to one wants to see it. */
+    private val skipped = HashSet<Long>()
+    var chapters by mutableStateOf<List<Chapter>>(emptyList()); protected set
+    /** What is on screen at that moment; null when nobody made pictures of it. */
+    open suspend fun preview(ms: Long): android.graphics.Bitmap? = null
+
+    /** The card of the next episode is up, from the credits or at the end. */
+    var offersNext by mutableStateOf(false); private set
+    /** Seconds before it starts; null while it waits for a press. */
+    var nextIn by mutableStateOf<Int?>(null); private set
+    private var wantsCredits = false
+    private var countdown: Job? = null
+
+    private fun offerNext() {
+        if (offersNext || next == null || app.sleep.stopsAtEnd) return
+        offersNext = true
+        val seconds = app.playTastes.state.value.countdown.takeIf { it > 0 } ?: return
+        nextIn = seconds
+        countdown = scope.launch {
+            while ((nextIn ?: 0) > 0) { delay(1_000); if (player.playWhenReady) nextIn = nextIn?.minus(1) }
+            followAlone()
+        }
+    }
+    private fun withdrawNext() { countdown?.cancel(); countdown = null; offersNext = false; nextIn = null }
+    /** The credits are watched to their end. */
+    fun refuseNext() { wantsCredits = true; withdrawNext(); if (player.playbackState == Player.STATE_ENDED) { close(); finished = true } }
+    /** The next one starts without anybody having asked. */
+    private fun followAlone() {
+        if (app.sleep.stopsAtEnd) return withdrawNext()
+        if (mayAsk && app.stillWatching.mustAsk) { player.pause(); withdrawNext(); wantsCredits = true; asksIfThere = true } else { app.stillWatching.episodeStartedAlone(); playNext() }
+    }
+
+    private fun watchMarks() {
+        val range = here
+        val taste = app.playTastes.state.value
+        if (range == null || range.what != SkipRange.What.CREDITS) { if (player.playbackState != Player.STATE_ENDED) { wantsCredits = false; if (offersNext) withdrawNext() } }
+        else if (taste.credits == PlayTaste.Credits.NEXT && !wantsCredits && player.isPlaying) offerNext()
+        if (range != null && player.isPlaying && taste.of(range) == PlayTaste.Skip.AUTO && skipped.add(range.startMs)) seekTo(range.endMs)
+    }
 
     // Here and not in the class that uses it: the clock below starts before its own fields exist.
     protected val pictures = PictureWatch(limitMs = 3_000, restMs = 5_000)
@@ -113,6 +155,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
             while (true) {
                 if (!isWaiting || player.isPlaying) positionMs = startsAt + player.currentPosition.coerceAtLeast(0)
                 bufferedMs = startsAt + player.bufferedPosition
+                watchMarks()
                 tick()
                 delay(400)
             }
@@ -186,6 +229,9 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     /** Those on screen are out of time: others are tried, one after the other. */
     fun nextOnline() = bring(byHand = true)
 
+    /** The sound a title starts with: the language the person always wants, else [usual]. */
+    protected fun firstSound(usual: Int?): Int? = PlayTaste.sound(audioTracks, app.playTastes.state.value.sound, usual) ?: usual
+
     /** The subtitle a title starts with, once its tracks are known. [usual] is the server's choice. */
     protected fun firstSubtitle(usual: Int?): Int? {
         // One was picked for this very title.
@@ -237,6 +283,10 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     private val track get() = beside.chosen ?: subtitleIndex?.let { "own:$it" }
     private fun applyDelay() { showDelay(track?.let { t -> key?.let { app.added.of(it).delays[t] } } ?: 0) }
     private fun showDelay(ms: Long) { beside.delayMs = ms; shift.ms = ms }
+    /** How late the sound is heard; below zero is early. For this viewing alone: it makes up for a screen or a speaker. */
+    var soundDelayMs by mutableLongStateOf(0L); private set
+    fun delaySound(ms: Long) { soundDelayMs = ms.coerceIn(-MAX_SOUND_DELAY_MS, MAX_SOUND_DELAY_MS); shift.pictureMs = -soundDelayMs }
+
     /** Above zero shows them later. */
     fun delaySubtitles(ms: Long) {
         val kept = ms.coerceIn(-MAX_DELAY_MS, MAX_DELAY_MS)
@@ -275,6 +325,7 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
     protected fun begin(title: Title) {
         scrobbler.stop(positionMs, durationMs)
         search?.stop(); noticeEnd?.cancel(); notice = null
+        withdrawNext(); wantsCredits = false; skipped.clear(); chapters = emptyList()
         beside.clear(); shift.ms = 0; stalls.begin()
         audioTracks = emptyList(); subtitles = emptyList()
         this.title = title
@@ -333,8 +384,10 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
             scrobbler.stop(positionMs, durationMs)
             when {
                 next == null || app.sleep.stopsAtEnd -> { close(); finished = true }
-                mayAsk && app.stillWatching.mustAsk -> asksIfThere = true
-                else -> { app.stillWatching.episodeStartedAlone(); playNext() }
+                mayAsk && app.stillWatching.mustAsk -> { withdrawNext(); asksIfThere = true }
+                // Nobody sees the card in a small window.
+                !mayAsk && app.playTastes.state.value.countdown > 0 -> followAlone()
+                else -> offerNext()
             }
         }
     }
@@ -360,7 +413,12 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
         moved()
     }
 
+    fun jumpSeconds(way: Int) = app.playTastes.state.value.let { if (way < 0) it.back else it.forward }
+    /** [way] is -1 for back and 1 for forward. */
+    fun jump(way: Int) = seekTo(positionMs + way * jumpSeconds(way) * 1_000L)
+
     fun release() {
+        withdrawNext()
         scrobbler.stop(positionMs, durationMs)
         close()
         scope.cancel()
@@ -368,5 +426,5 @@ abstract class TitlePlayback(context: Context, protected val app: TribuneApp, so
         player.release()
     }
 
-    private companion object { const val SEEK_MS = 10_000L; const val MAX_DELAY_MS = 15_000L }
+    private companion object { const val SEEK_MS = 10_000L; const val MAX_DELAY_MS = 15_000L; const val MAX_SOUND_DELAY_MS = 1_000L }
 }

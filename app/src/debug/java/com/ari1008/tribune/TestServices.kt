@@ -14,6 +14,7 @@ import java.net.InetAddress
 fun OkHttpClient.Builder.testServices(context: Context) = addInterceptor { chain ->
     val fake = File(context.filesDir, "fake-services").takeIf { it.exists() }?.readText()?.trim() ?: return@addInterceptor chain.proceed(chain.request())
     val url = chain.request().url
+    if (url.host == "localhost") return@addInterceptor chain.proceed(chain.request())
     chain.proceed(chain.request().newBuilder().url("$fake/${url.host}${url.encodedPath}${url.encodedQuery?.let { "?$it" }.orEmpty()}".toHttpUrl()).build())
 }
 

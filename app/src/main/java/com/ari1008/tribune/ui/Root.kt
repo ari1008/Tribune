@@ -3,108 +3,95 @@
 
 package com.ari1008.tribune.ui
 
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.setValue
-import com.ari1008.tribune.player.SleepNotice
-import com.ari1008.tribune.recording.LineCheck
-import com.ari1008.tribune.people.OwnLivePage
-import com.ari1008.tribune.people.OwnUserPage
-import com.ari1008.tribune.people.PersonPage
-import com.ari1008.tribune.people.WhoPage
-import com.ari1008.tribune.manage.ManagePage
-import com.ari1008.tribune.manage.ManageUserPage
-import com.ari1008.tribune.manage.NewUserPage
-import com.ari1008.tribune.people.PeopleStore
-import com.ari1008.tribune.people.Access
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.IntrinsicSize
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.height
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
-import com.ari1008.tribune.people.ViewerBadge
-import com.ari1008.tribune.people.peopleHere
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import com.ari1008.tribune.recording.MatchStartAsk
-import kotlinx.coroutines.delay
-import com.ari1008.tribune.requests.ReadyNotice
-import com.ari1008.tribune.requests.RequestCenter
-import kotlinx.coroutines.withTimeoutOrNull
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.filterNotNull
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.MutableFloatState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.staticCompositionLocalOf
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
-import com.ari1008.tribune.invite.InvitePage
-import com.ari1008.tribune.invite.Invited
-import com.ari1008.tribune.invite.InvitedOver
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.alerts.AlertsPage
 import com.ari1008.tribune.cast.CastAway
 import com.ari1008.tribune.cast.CastBar
 import com.ari1008.tribune.cast.CastPage
 import com.ari1008.tribune.catalog.CollectionKind
-import com.ari1008.tribune.catalog.CollectionScope
 import com.ari1008.tribune.catalog.CollectionPage
+import com.ari1008.tribune.catalog.CollectionScope
 import com.ari1008.tribune.catalog.CollectionsPage
 import com.ari1008.tribune.catalog.SagaPage
 import com.ari1008.tribune.data.MediaServer
 import com.ari1008.tribune.data.PlexError
+import com.ari1008.tribune.discover.DiscoverPage
+import com.ari1008.tribune.discover.FilmographyPage
+import com.ari1008.tribune.discover.KnownPage
 import com.ari1008.tribune.films.PanelId
+import com.ari1008.tribune.invite.InvitePage
+import com.ari1008.tribune.invite.Invited
+import com.ari1008.tribune.invite.InvitedOver
 import com.ari1008.tribune.live.CatchUpPage
-import com.ari1008.tribune.live.ReplayPage
 import com.ari1008.tribune.live.LiveFoldersPage
 import com.ari1008.tribune.live.LivePage
 import com.ari1008.tribune.live.LiveSettingsPage
 import com.ari1008.tribune.live.MultiviewPage
 import com.ari1008.tribune.live.ReplayId
+import com.ari1008.tribune.live.ReplayPage
 import com.ari1008.tribune.live.WatchPage
+import com.ari1008.tribune.manage.ManagePage
+import com.ari1008.tribune.manage.ManageUserPage
+import com.ari1008.tribune.manage.NewUserPage
 import com.ari1008.tribune.music.AlbumPage
 import com.ari1008.tribune.music.ArtistPage
 import com.ari1008.tribune.music.MusicBar
@@ -112,16 +99,29 @@ import com.ari1008.tribune.music.MusicGenrePage
 import com.ari1008.tribune.music.MusicSearchPage
 import com.ari1008.tribune.music.PlayingPage
 import com.ari1008.tribune.music.PlaylistPage
+import com.ari1008.tribune.people.Access
+import com.ari1008.tribune.people.OwnLivePage
+import com.ari1008.tribune.people.OwnUserPage
 import com.ari1008.tribune.people.PeoplePage
+import com.ari1008.tribune.people.PeopleStore
+import com.ari1008.tribune.people.PersonPage
+import com.ari1008.tribune.people.ViewerBadge
+import com.ari1008.tribune.people.WhoPage
+import com.ari1008.tribune.people.peopleHere
 import com.ari1008.tribune.photos.PhotoList
 import com.ari1008.tribune.photos.PhotoMapPage
 import com.ari1008.tribune.photos.PhotoViewPage
 import com.ari1008.tribune.photos.PhotosPage
 import com.ari1008.tribune.player.PlayerPage
 import com.ari1008.tribune.player.RecordedId
+import com.ari1008.tribune.player.SleepNotice
+import com.ari1008.tribune.recording.LineCheck
 import com.ari1008.tribune.recording.LineGuard
+import com.ari1008.tribune.recording.MatchStartAsk
 import com.ari1008.tribune.recording.RecorderPage
 import com.ari1008.tribune.recording.RecordingsPage
+import com.ari1008.tribune.requests.ReadyNotice
+import com.ari1008.tribune.requests.RequestCenter
 import com.ari1008.tribune.requests.RequestsPage
 import com.ari1008.tribune.requests.SeerrAccountPage
 import com.ari1008.tribune.requests.TitleKey
@@ -139,6 +139,12 @@ import com.ari1008.tribune.tracking.TrackingPage
 import com.ari1008.tribune.transfer.ReceiveForm
 import com.ari1008.tribune.transfer.SendPage
 import com.ari1008.tribune.update.UpdateSheet
+import com.ari1008.tribune.year.YearPage
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -189,8 +195,18 @@ sealed interface Page {
     /** The titles sorted by service, mood, award, person… */
     @Serializable data object Collections : Page
     @Serializable data class Collection(val kind: CollectionKind, val scope: CollectionScope = CollectionScope.ALL) : Page
+    /** A folder of a library's disk, or its top. */
+    @Serializable data class Folder(val library: com.ari1008.tribune.data.Library, val folder: String?, val name: String) : Page
+    /** Films and episodes someone put one after the other. */
+    @Serializable data class VideoList(val id: String, val name: String, val isSmart: Boolean = false) : Page
     /** A collection the server keeps. */
     @Serializable data class Saga(val id: String, val name: String) : Page
+    /** What there is to see beyond the servers, and one title or person of it. */
+    @Serializable data object Discover : Page
+    @Serializable data class Known(val key: TitleKey) : Page
+    @Serializable data class Filmography(val person: Int, val name: String) : Page
+    /** What someone watched in a year. */
+    @Serializable data class Year(val year: Int) : Page
     @Serializable data object Tonight : Page
     /** The accounts with the services that rate titles or know where they stream. */
     @Serializable data object Services : Page
@@ -259,11 +275,13 @@ class Navigator(first: List<Page>) {
 val LocalBarFade = staticCompositionLocalOf<MutableFloatState?> { null }
 
 /** In the order they have on every device. */
-enum class Tab(val page: Page, val label: Int, val icon: ImageVector) {
+enum class Tab(val page: Page, val label: Int, val icon: ImageVector, /** A phone has it at the top of Home instead. */ val isWide: Boolean = false) {
     HOME(Page.Home, R.string.tab_home, Icons.home),
     LIVE(Page.Live, R.string.tab_live, Icons.live),
     SPORT(Page.Sport, R.string.sport, Icons.sport),
+    DISCOVER(Page.Discover, R.string.discover, Icons.plus, isWide = true),
     SPACE(Page.Library(), R.string.tab_library, Icons.person),
+    TONIGHT(Page.Tonight, R.string.tonight, Icons.moon, isWide = true),
     SEARCH(Page.Search, R.string.tab_search, Icons.search);
 
     companion object {
@@ -370,8 +388,8 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     val rated = toRate
     if (rated != null) RatingSheet(app.tracking, rated) { app.tracking.toRate.value = null }
     else if (!access.isChild) UpdateSheet(app)
-    val tab = Tab.of(page)?.takeIf(access::shows)
     val metrics = LocalMetrics.current
+    val tab = Tab.of(page)?.takeIf { access.shows(it) && !(metrics.isPhone && it.isWide) }
     // With a remote, Back goes up one step at a time: from the page to its tab, then to Home, then out of the app.
     val bar = remember { FocusRequester() }
     val under = remember { FocusRequester() }
@@ -389,6 +407,8 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
         }
     }
     val fade = remember { mutableFloatStateOf(0f) }
+    var held by remember(page) { mutableStateOf<com.ari1008.tribune.data.Title?>(null) }
+    held?.let { TitleMenu(app, server, it, navigator) { held = null } }
     BackHandler(metrics.isTv && tab != null && !isInBar) {
         // Faded out, it would refuse the remote.
         fade.floatValue = 0f
@@ -399,7 +419,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
         saved.SaveableStateProvider("${navigator.pages.size}:$page") {
             // Null until something was focused here: the page then says what comes first.
             val memory = rememberSaveable { mutableStateOf<String?>(null) }
-            CompositionLocalProvider(LocalFocusMemory provides memory, LocalBarFade provides fade) {
+            CompositionLocalProvider(LocalFocusMemory provides memory, LocalBarFade provides fade, LocalTitleMenu provides { held = it }) {
                 when (page) {
                     Page.Home -> HomePage(app, server, navigator)
                     Page.Live -> LivePage(app, navigator)
@@ -428,7 +448,13 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                     Page.LiveFolders -> LiveFoldersPage(app, navigator)
                     Page.Collections -> CollectionsPage(app, server, navigator)
                     is Page.Collection -> CollectionPage(app, page.kind, page.scope, navigator)
+                    is Page.Folder -> FolderPage(server, page, navigator)
+                    is Page.VideoList -> VideoListPage(app, server, page, navigator)
                     is Page.Saga -> SagaPage(server, page, navigator)
+                    is Page.Year -> YearPage(app, server, page.year, navigator)
+                    Page.Discover -> DiscoverPage(app, server, navigator)
+                    is Page.Known -> KnownPage(app, server, page.key, navigator)
+                    is Page.Filmography -> FilmographyPage(app, page, navigator)
                     Page.Tonight -> TonightPage(app, server, navigator)
                     Page.Services -> ServicesPage(app, navigator)
                     Page.Tailscale -> TailnetPage(app, navigator)
@@ -493,7 +519,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
 /** A capsule of glass with the tabs, and the search in its own round one, within reach of the thumb. */
 @Composable
 private fun BottomBar(tab: Tab?, access: Access, navigator: Navigator) {
-    val tabs = Tab.entries.filter(access::shows)
+    val tabs = Tab.entries.filter { access.shows(it) && !it.isWide }
     Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp).height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Row(Modifier.weight(1f).glass(CircleShape).padding(4.dp)) {
             tabs.filter { it != Tab.SEARCH }.forEach { item ->
@@ -522,7 +548,8 @@ private fun TopBar(app: TribuneApp, tab: Tab?, access: Access, navigator: Naviga
     // The page goes up behind the bar, and is not below it for the remote.
     val leaves = Modifier.focusProperties { down = page }
     Box(modifier.fillMaxWidth().then(enter).padding(horizontal = m.margin)) {
-        Row(Modifier.align(if (m.isTv) Alignment.Center else Alignment.CenterStart).glassOver(CircleShape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        // A narrow window keeps the account clear of the tabs.
+        Row(Modifier.align(if (m.isTv) Alignment.Center else Alignment.CenterStart).then(if (m.isTv) Modifier else Modifier.padding(end = m.chip + 12.dp)).glassOver(CircleShape).then(if (m.isTv) Modifier else Modifier.horizontalScroll(rememberScrollState())).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
             Tab.entries.filter(access::shows).forEach { item ->
                 val here = item == tab
                 Pressable({ if (!here || navigator.top != item.page) navigator.tab(item.page) }, (if (here) Modifier.focusRequester(current) else Modifier).then(leaves).semantics { selected = here }, CircleShape, grows = false, outlined = false, label = stringResource(item.label)) { focused ->
@@ -530,7 +557,7 @@ private fun TopBar(app: TribuneApp, tab: Tab?, access: Access, navigator: Naviga
                     val white = m.isTv && focused
                     val ink = if (white) Palette.onWhite else Palette.text
                     Box(Modifier.background(if (white) Color.White else if (here) Palette.chosen else Color.Transparent).height(m.chip - 4.dp).padding(horizontal = 16.dp), Alignment.Center) {
-                        if (item == Tab.SEARCH) Icon(item.icon, null, Modifier.size(20.dp), ink)
+                        if (item == Tab.SEARCH || item == Tab.TONIGHT) Icon(item.icon, null, Modifier.size(20.dp), ink)
                         else Text(stringResource(item.label), color = ink, style = Type.label)
                     }
                 }
@@ -548,6 +575,16 @@ fun AccountButton(app: TribuneApp, navigator: Navigator, modifier: Modifier = Mo
     if (me == null) RoundButton(Icons.person, label, { navigator.open(Page.Account) }, modifier, size)
     else Pressable({ navigator.open(Page.Account) }, modifier, CircleShape, label = label) { ViewerBadge(me, size) }
 }
+
+/** Above a page a phone opens from Home and a wider screen from its bar. */
+@Composable
+fun WideTabHeader(app: TribuneApp, navigator: Navigator, name: String) = when (LocalMetrics.current.form) {
+    Form.PHONE -> PageHeader(name, navigator::back)
+    Form.TABLET -> MainHeader(app, navigator, name)
+    Form.TV -> Unit
+}
+@Composable
+fun Modifier.wideTab(): Modifier = if (LocalMetrics.current.isPhone) openedPage() else underBar()
 
 /** The name of a main page on a phone, with its buttons and the account at the end. A wider screen has them in its bar. */
 @Composable

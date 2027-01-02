@@ -58,6 +58,7 @@ object PlexYes : KSerializer<Boolean> {
 @Serializable data class PlexGuid(val id: String? = null)
 @Serializable data class PlexImage(val type: String? = null, val url: String? = null)
 @Serializable data class PlexMarker(val type: String? = null, val startTimeOffset: Long = 0, val endTimeOffset: Long = 0)
+@Serializable data class PlexChapter(val tag: String? = null, val startTimeOffset: Long = 0)
 @Serializable data class PlexNext(@SerialName("Metadata") val items: List<PlexItem> = emptyList())
 
 @Serializable data class PlexItem(
@@ -72,10 +73,10 @@ object PlexYes : KSerializer<Boolean> {
     @SerialName("Role") val roles: List<PlexTag> = emptyList(), @SerialName("Director") val directors: List<PlexTag> = emptyList(),
     @SerialName("Writer") val writers: List<PlexTag> = emptyList(),
     @SerialName("Guid") val guids: List<PlexGuid> = emptyList(), @SerialName("Image") val images: List<PlexImage> = emptyList(),
-    @SerialName("Marker") val markers: List<PlexMarker> = emptyList(), @SerialName("Media") val media: List<PlexMedia> = emptyList(),
+    @SerialName("Marker") val markers: List<PlexMarker> = emptyList(), @SerialName("Chapter") val chapters: List<PlexChapter> = emptyList(), @SerialName("Media") val media: List<PlexMedia> = emptyList(),
     @SerialName("OnDeck") val onDeck: PlexNext? = null,
     val librarySectionID: String? = null, val composite: String? = null, @Serializable(PlexYes::class) @SerialName("smart") val isSmart: Boolean = false,
-    val key: String? = null, val addedAt: Long? = null, @SerialName("Geolocation") val geolocation: PlexPlace? = null,
+    val playlistItemID: String? = null, val key: String? = null, val addedAt: Long? = null, @SerialName("Geolocation") val geolocation: PlexPlace? = null,
 )
 @Serializable data class PlexPlace(@SerialName("Coordinates") val point: PlexPoint? = null)
 @Serializable data class PlexPoint(val latitude: Double, val longitude: Double)
@@ -98,6 +99,18 @@ object PlexYes : KSerializer<Boolean> {
     @Serializable(PlexYes::class) @SerialName("forced") val isForced: Boolean = false,
     @Serializable(PlexYes::class) @SerialName("selected") val isSelected: Boolean = false,
 )
+
+@Serializable data class PlexYear(@SerialName("MediaContainer") val box: PlexYearBox)
+@Serializable data class PlexYearBox(
+    val totalSize: Int? = null, @SerialName("Metadata") val plays: List<PlexPlay> = emptyList(), @SerialName("StatisticsMedia") val media: List<PlexSpent> = emptyList(),
+    /** Those the token may know of. */ @SerialName("Account") val accounts: List<PlexWho> = emptyList(),
+)
+@Serializable data class PlexWho(val id: Int)
+@Serializable data class PlexPlay(
+    val ratingKey: String? = null, val title: String = "", val type: String? = null, val grandparentTitle: String? = null, val parentIndex: Int? = null, val viewedAt: Long? = null, val accountID: Int? = null,
+    val thumb: String? = null, val grandparentThumb: String? = null, val grandparentArt: String? = null,
+)
+@Serializable data class PlexSpent(val accountID: Int? = null, val at: Long = 0, val metadataType: Int? = null, val duration: Long = 0)
 
 // plex.tv
 

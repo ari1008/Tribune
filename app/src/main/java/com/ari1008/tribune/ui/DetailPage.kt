@@ -5,25 +5,6 @@ package com.ari1008.tribune.ui
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Icon
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.res.pluralStringResource
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.withStyle
-import com.ari1008.tribune.data.Version
-import com.ari1008.tribune.downloads.DownloadRules
-import com.ari1008.tribune.downloads.ShowCopy
-import com.ari1008.tribune.home.isWhole
-import com.ari1008.tribune.live.SheetFrame
-import com.ari1008.tribune.live.SheetLine
-import com.ari1008.tribune.subtitles.Languages
-import kotlinx.coroutines.Dispatchers
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +25,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -58,11 +41,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.ari1008.tribune.R
@@ -74,15 +67,25 @@ import com.ari1008.tribune.data.Title
 import com.ari1008.tribune.data.TitleCopy
 import com.ari1008.tribune.data.TitleDetail
 import com.ari1008.tribune.data.TitleSource
-import com.ari1008.tribune.requests.rememberProblemTarget
-import com.ari1008.tribune.requests.ProblemSheet
+import com.ari1008.tribune.data.Version
+import com.ari1008.tribune.discover.playTrailer
+import com.ari1008.tribune.discover.rememberTrailer
+import com.ari1008.tribune.downloads.DownloadRules
+import com.ari1008.tribune.downloads.ShowCopy
 import com.ari1008.tribune.films.PanelId
-import com.ari1008.tribune.requests.Problem
+import com.ari1008.tribune.home.isWhole
+import com.ari1008.tribune.live.SheetFrame
+import com.ari1008.tribune.live.SheetLine
 import com.ari1008.tribune.requests.LackedButton
+import com.ari1008.tribune.requests.Problem
+import com.ari1008.tribune.requests.ProblemSheet
 import com.ari1008.tribune.requests.WantButton
+import com.ari1008.tribune.requests.rememberProblemTarget
 import com.ari1008.tribune.services.Rating
+import com.ari1008.tribune.subtitles.Languages
 import com.ari1008.tribune.tracking.RatingSheet
 import com.ari1008.tribune.tracking.Tracked
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 @Composable
@@ -274,6 +277,8 @@ private fun QuickActions(app: TribuneApp, source: TitleSource, title: Title, tar
     val wished by app.myList.titles.collectAsStateWithLifecycle()
     val isWished = remember(wished, title) { app.myList.has(title) }
     var isOpen by remember { mutableStateOf(false) }
+    val trailer = rememberTrailer(app, title)
+    val context = LocalContext.current
     val problem = rememberProblemTarget(app, source as? MediaServer, title)
     var isReporting by remember { mutableStateOf(false) }
     var told by remember(title.id) { mutableStateOf(emptySet<Problem>()) }
@@ -291,24 +296,29 @@ private fun QuickActions(app: TribuneApp, source: TitleSource, title: Title, tar
         if (title.kind == Kind.SERIES) QuickAction(stringResource(R.string.shuffle), Icons.shuffle, Modifier.remembersFocus("shuffle")) {
             scope.launch { runCatching { source.episodes(title.id, null) }.onSuccess { all -> app.shuffle.start(all)?.let { navigator.open(Page.Play(it.id, atMs = 0, isMixed = true)) } } }
         }
+        if (trailer != null) QuickAction(stringResource(R.string.trailer), Icons.play, Modifier.remembersFocus("trailer")) { playTrailer(context, trailer) }
         if (problem != null) QuickAction(stringResource(R.string.problem_button), Icons.warning, Modifier.remembersFocus("problem")) { isReporting = true }
-        if (hasMore(m, title, target)) QuickAction(stringResource(R.string.more), Icons.more, Modifier.remembersFocus("more")) { isOpen = true }
+        if (hasMore(app, m, title, target)) QuickAction(stringResource(R.string.more), Icons.more, Modifier.remembersFocus("more")) { isOpen = true }
     }
     if (isReporting) problem?.let { ProblemSheet(app, it.copy(reported = it.reported + told), { sent -> if (it.seasons.isEmpty() && it.episode == null) told = told + sent }) { isReporting = false } }
     if (isOpen) MoreSheet(app, source, title, target, navigator) { isOpen = false }
 }
 
-private fun hasMore(m: Metrics, title: Title, target: Title?) = (target?.positionMs ?: 0) > 0 || title.kind == Kind.EPISODE && title.seriesId != null || title.kind == Kind.SERIES && !m.isTv
+private fun hasMore(app: TribuneApp, m: Metrics, title: Title, target: Title?) = (target?.positionMs ?: 0) > 0 || title.kind == Kind.EPISODE && title.seriesId != null || title.kind == Kind.SERIES && !m.isTv || app.server.value?.let { server -> title.kind != Kind.VIDEO && server.of(title.id).arranged.canMakeLists } == true
 
 @Composable
 private fun MoreSheet(app: TribuneApp, source: TitleSource, title: Title, target: Title?, navigator: Navigator, onClose: () -> Unit) {
     val keep = rememberDownload(app)
     val scope = rememberCoroutineScope()
+    var isListing by remember { mutableStateOf(false) }
+    val server = (source as? MediaServer)?.of(title.id)
+    if (isListing && server != null) return ToListSheet(server, title.id, onClose)
     SheetFrame(title.headline, null, onClose) { first ->
         var isFirst = true
         @Composable fun line(text: String, icon: ImageVector, act: () -> Unit) { val spot = if (isFirst) Modifier.focusRequester(first) else Modifier; isFirst = false; SheetLine(text, icon, spot) { onClose(); act() } }
         if (target != null && target.positionMs > 0) line(stringResource(R.string.from_start), Icons.replay) { navigator.open(Page.Play(target.id, atMs = 0)) }
         if (title.kind == Kind.EPISODE) title.seriesId?.let { series -> line(stringResource(R.string.see_series), Icons.info) { navigator.open(Page.Detail(series)) } }
+        if (server?.arranged?.canMakeLists == true) { val spot = if (isFirst) Modifier.focusRequester(first) else Modifier; isFirst = false; SheetLine(stringResource(R.string.music_to_playlist), Icons.list, spot) { isListing = true } }
         if (title.kind == Kind.SERIES && !LocalMetrics.current.isTv) for (count in listOf(3, 5, 10)) line(stringResource(R.string.download_next, count), Icons.download) {
             // Not this window's: it closes at once.
             app.background.launch(Dispatchers.Main) { runCatching { source.episodes(title.id, null) }.onSuccess { keep(DownloadRules.next(it, count), null) } }
