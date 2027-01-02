@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.recording
 
+import com.ari1008.tribune.ui.backdrop
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
 import com.ari1008.tribune.live.LinesInUse
@@ -84,7 +85,7 @@ fun rememberLineRisk(app: TribuneApp, channel: String?): LineRisk? {
 fun LineQuestion(app: TribuneApp, risk: LineRisk, onBack: () -> Unit) {
     val back = remember { FocusRequester() }
     LaunchedEffect(risk.key) { runCatching { back.requestFocus() } }
-    Column(Modifier.fillMaxSize().background(Palette.background).padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().backdrop().padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Text(stringResource(R.string.recording_now), style = Type.page)
         Text(stringResource(R.string.recording_risk, risk.title ?: stringResource(R.string.recording), hour(risk.until)), Modifier.widthIn(max = 520.dp), Palette.secondary, textAlign = TextAlign.Center)
         ActionButton(stringResource(R.string.recording_leave), onBack, Modifier.focusRequester(back), main = true)
@@ -130,7 +131,7 @@ fun LineFullPage(why: LiveError.LineFull, onRetry: () -> Unit, onClose: () -> Un
 private fun LineNotice(text: String, buttons: @Composable (FocusRequester) -> Unit) {
     val first = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
-    Column(Modifier.fillMaxSize().background(Palette.background).padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxSize().backdrop().padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
         Icon(Icons.person, null, Modifier.size(40.dp), Palette.secondary)
         Text(stringResource(R.string.line_taken), style = Type.page, textAlign = TextAlign.Center)
         Text(text, Modifier.widthIn(max = 520.dp), Palette.secondary, textAlign = TextAlign.Center)
@@ -160,7 +161,7 @@ fun LineCheck(app: TribuneApp, channel: String?, name: suspend () -> String?, on
         isFull = full
     }
     if (risk != null || isFull == false) return content()
-    if (isFull == null) return Box(Modifier.fillMaxSize().background(Palette.background)) { Waiting() }
+    if (isFull == null) return Box(Modifier.fillMaxSize().backdrop()) { Waiting() }
     BackHandler(onBack = onBack)
     LineNotice(title?.let { stringResource(R.string.line_taken_before, it) } ?: stringResource(R.string.line_taken_before_this)) { first ->
         ActionButton(stringResource(R.string.recording_watch_anyway), { isFull = false })

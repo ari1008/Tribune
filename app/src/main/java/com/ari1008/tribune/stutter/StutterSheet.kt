@@ -64,7 +64,7 @@ private fun Report(facts: StutterFacts) {
     val cause = StutterDiagnosis.cause(facts)
     val isTrouble = cause !is StutterCause.NothingWrong && cause != StutterCause.NothingToTest
     Row(Modifier.padding(horizontal = 8.dp, vertical = 8.dp), Arrangement.spacedBy(14.dp)) {
-        Icon(if (isTrouble) Icons.info else Icons.check, null, Modifier.padding(top = 2.dp).size(22.dp), if (isTrouble) Palette.progress else Palette.text)
+        Icon(if (isTrouble) Icons.info else Icons.check, null, Modifier.padding(top = 2.dp).size(22.dp), if (isTrouble) Palette.error else Palette.text)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(headline(cause), style = Type.label)
             Text(advice(cause), color = Palette.secondary)
@@ -89,7 +89,7 @@ private fun Report(facts: StutterFacts) {
 @Composable
 private fun Fact(name: String, value: String, isBad: Boolean = false) = Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp), Arrangement.spacedBy(16.dp)) {
     Text(name, Modifier.weight(1f), style = Type.small)
-    Text(value, color = if (isBad) Palette.progress else Palette.secondary, style = Type.small, textAlign = TextAlign.End)
+    Text(value, color = if (isBad) Palette.error else Palette.secondary, style = Type.small, textAlign = TextAlign.End)
 }
 
 @Composable

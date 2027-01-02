@@ -139,10 +139,10 @@ private fun HomeContent(app: TribuneApp, server: MediaServer, home: Home, panel:
             HomeRows.RESUME -> if (home.resume.isNotEmpty()) item(id) { ResumeRow(id, home.resume) { navigator.open(Page.Play(it.id)) } }
             HomeRows.PLATFORMS -> collections?.platforms?.takeIf { it.isNotEmpty() }?.let { platforms -> item(id) { PlatformShelf(app, platforms, navigator) } }
             HomeRows.LIVE -> mine?.takeIf { it.isNotEmpty() }?.let { all -> item(id) { OnAirRow(id, stringResource(R.string.home_live), all, now, onAll = { navigator.tab(Page.Live) }) { navigator.open(Page.Watch(it.channel.id, MY_CHANNELS)) } } }
-            HomeRows.FAVORITES -> if (favorites.isNotEmpty()) item(id) { TitleRow(id, stringResource(R.string.favorites), favorites.take(ROW), wide = false, onOpen = open) }
+            HomeRows.FAVORITES -> if (favorites.isNotEmpty()) item(id) { TitleRow(id, stringResource(R.string.favorites), favorites.take(ROW), wide = false, Hue.FAVORITES, { navigator.open(Page.Library(Space.FAVORITES.id)) }, open) }
             // Apart from the server's rows, and named for what it is.
-            HomeRows.PANEL -> if (panel.isNotEmpty()) item(id) { TitleRow(id, stringResource(R.string.iptv_newest), panel, wide = false, onOpen = open) }
-            else -> home.rows.firstOrNull { HomeRows.library(it.library.id) == id }?.let { row -> item(id) { TitleRow(id, rowName(row.library), row.titles, wide = false, onOpen = open) } }
+            HomeRows.PANEL -> if (panel.isNotEmpty()) item(id) { TitleRow(id, stringResource(R.string.iptv_newest), panel, wide = false, Hue.LIVE, { navigator.open(Page.Library(PANEL_FILMS)) }, open) }
+            else -> home.rows.firstOrNull { HomeRows.library(it.library.id) == id }?.let { row -> item(id) { TitleRow(id, rowName(row.library), row.titles, wide = false, if (row.library.kind == Kind.SERIES) Hue.SHOWS else Hue.FILMS, { navigator.open(Page.Library(when (row.library.id) { AllServers.FILMS -> Space.FILMS.id; AllServers.SERIES -> Space.SERIES.id; else -> row.library.id })) }, open) } }
         }
     } }
 }
@@ -181,9 +181,9 @@ private fun Shortcuts(app: TribuneApp, libraries: List<Library>, navigator: Navi
     val isChild = peopleHere(app).childAge != null
     val seerr by app.requests.account.collectAsStateWithLifecycle()
     Shelf(Modifier.padding(top = 16.dp), gap = 8.dp, vertical = 0.dp) {
-        if (libraries.any { it.kind == Kind.SERIES }) item("series") { Chip(stringResource(R.string.search_series), false, { navigator.tab(Page.Library(Space.SERIES.id)) }) }
-        if (libraries.any { it.kind == Kind.MOVIE }) item("films") { Chip(stringResource(R.string.search_films), false, { navigator.tab(Page.Library(Space.FILMS.id)) }) }
-        if (!films.isEmpty && !isChild) item("panel") { Chip(stringResource(R.string.iptv_section), false, { navigator.tab(Page.Library(if (films.films > 0) PANEL_FILMS else PANEL_SERIES)) }) }
+        if (libraries.any { it.kind == Kind.SERIES }) item("series") { Chip(stringResource(R.string.search_series), false, { navigator.open(Page.Library(Space.SERIES.id)) }) }
+        if (libraries.any { it.kind == Kind.MOVIE }) item("films") { Chip(stringResource(R.string.search_films), false, { navigator.open(Page.Library(Space.FILMS.id)) }) }
+        if (!films.isEmpty && !isChild) item("panel") { Chip(stringResource(R.string.iptv_section), false, { navigator.open(Page.Library(if (films.films > 0) PANEL_FILMS else PANEL_SERIES)) }) }
         if (seerr != null && !isChild) item("discover") { Chip(stringResource(R.string.discover), false, { navigator.open(Page.Requests()) }) }
         item("collections") { Chip(stringResource(R.string.collections), false, { navigator.open(Page.Collections) }) }
         item("tonight") { Chip(stringResource(R.string.tonight), false, { navigator.open(Page.Tonight) }) }
@@ -237,7 +237,7 @@ private const val TURN_MS = 7_000L
 /** Fades into the page below, and under the bar above. */
 @Composable
 private fun HeroPicture(title: Title) {
-    Artwork(title.backdrop ?: title.poster, LocalConfiguration.current.screenWidthDp.dp, "", Modifier.fillMaxSize().shadeTop().shadeBottom())
+    Artwork(title.backdrop ?: title.poster, LocalConfiguration.current.screenWidthDp.dp, "", Modifier.fillMaxSize().shadeTop().meltBottom())
 }
 
 @Composable
@@ -252,11 +252,12 @@ private fun BoxScope.Slide(app: TribuneApp, server: MediaServer, title: Title, n
     val m = LocalMetrics.current
     // Beyond the last button is the next title, before the first the one before.
     fun turns(key: Key, by: Int) = Modifier.onKeyEvent { event -> (m.isTv && event.key == key).also { if (it && event.type == KeyEventType.KeyDown) onTurn(by) } }
-    if (m.isPhone) Artwork(title.backdrop ?: title.poster, 480.dp, "", Modifier.fillMaxSize().shadeBottom(Color.Black, from = 0.3f))
+    if (m.isPhone) Artwork(title.backdrop ?: title.poster, 480.dp, "", Modifier.fillMaxSize())
     val kind = when (title.kind) { Kind.MOVIE -> stringResource(R.string.kind_film); Kind.SERIES, Kind.EPISODE -> stringResource(R.string.kind_series); else -> null }
     Column(
-        (if (m.isPhone) Modifier.align(Alignment.BottomCenter).padding(16.dp) else Modifier.align(Alignment.BottomStart).padding(start = m.margin, end = m.margin, bottom = 34.dp)).widthIn(max = if (m.isPhone) Dp.Unspecified else 620.dp),
-        Arrangement.spacedBy(if (m.isTv) 9.dp else 12.dp), if (m.isPhone) Alignment.CenterHorizontally else Alignment.Start,
+        // On a phone the words stand on dark glass: they read on any picture, and the picture stays whole above.
+        (if (m.isPhone) Modifier.align(Alignment.BottomCenter).padding(10.dp).fillMaxWidth().glassOver(RoundedCornerShape(18.dp)).padding(14.dp) else Modifier.align(Alignment.BottomStart).padding(start = m.margin, end = m.margin, bottom = 34.dp)).widthIn(max = if (m.isPhone) Dp.Unspecified else 620.dp),
+        Arrangement.spacedBy(if (m.isTv) 9.dp else if (m.isPhone) 8.dp else 12.dp), Alignment.Start,
     ) {
         TitleName(title)
         Text(heroFacts(title, kind), style = Type.detail, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -289,6 +290,6 @@ private fun ListButton(app: TribuneApp, server: MediaServer, title: Title, modif
 @Composable
 fun TitleName(title: Title) {
     val m = LocalMetrics.current
-    if (title.logo != null) AsyncImage(title.logo.sized(640), title.headline, Modifier.height(when (m.form) { Form.PHONE -> 84.dp; Form.TABLET -> 120.dp; Form.TV -> 84.dp }).widthIn(max = if (m.form == Form.TABLET) 420.dp else 300.dp), contentScale = ContentScale.Fit, alignment = if (m.isPhone) Alignment.Center else Alignment.BottomStart)
-    else Text(title.headline, style = Type.hero, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = if (m.isPhone) TextAlign.Center else TextAlign.Start)
+    if (title.logo != null) AsyncImage(title.logo.sized(640), title.headline, Modifier.height(when (m.form) { Form.PHONE -> 56.dp; Form.TABLET -> 120.dp; Form.TV -> 84.dp }).widthIn(max = if (m.form == Form.TABLET) 420.dp else 300.dp), contentScale = ContentScale.Fit, alignment = Alignment.BottomStart)
+    else Text(title.headline, style = if (m.isPhone) Type.heading else Type.hero, maxLines = if (m.isPhone) 1 else 2, overflow = TextOverflow.Ellipsis)
 }

@@ -6,6 +6,16 @@ package com.ari1008.tribune.ui
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.os.Build
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
+import kotlinx.serialization.Serializable
+import com.ari1008.tribune.services.KeyedService
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -50,109 +60,114 @@ import com.ari1008.tribune.widgets.ToWatchWidget
 import java.text.DateFormat
 import java.util.Date
 
-@OptIn(ExperimentalLayoutApi::class)
+/** A part of the account that has a page of its own. */
+@Serializable
+enum class AccountPart(val title: Int) { SERVERS(R.string.servers), LIVE(R.string.tab_live), MUSIC(R.string.music), WIDGETS(R.string.widgets), TRANSFER(R.string.transfer), ABOUT(R.string.account_about) }
+
+/** One line to each thing that can be set, under a few headings: who, where from, what with, and this device. */
 @Composable
 fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator: Navigator) {
+    val m = LocalMetrics.current
+    val people = access.people
+    val seerr by app.requests.account.collectAsStateWithLifecycle()
+    val keys by app.keys.keys.collectAsStateWithLifecycle()
+    val tracking by app.tracking.state.collectAsStateWithLifecycle()
+    val live by app.live.state.collectAsStateWithLifecycle()
+    val home by app.manager.state.collectAsStateWithLifecycle()
+    val updates by app.updates.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { app.live.open(); if (access.isManager) app.manager.look() }
+    var stutters by remember { mutableStateOf(false) }
+    fun part(one: AccountPart) = navigator.open(Page.Settings(one))
     Column(Modifier.fillMaxSize().openedPage()) {
-    PageHeader(stringResource(R.string.tab_account), navigator::back)
-    PageScroll { Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.margin, vertical = 12.dp).navigationBarsPadding().widthIn(max = 620.dp),
-        Arrangement.spacedBy(14.dp),
-    ) {
-        val people = access.people
-        people.active?.let { me ->
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) { ViewerBadge(me, 44.dp); Text(me.name, style = Type.section) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(stringResource(R.string.people_change), app.people::offer, Modifier.remembersFocus("who", first = true), Icons.person)
-                if (!access.isManager && !access.isChild) ActionButton(stringResource(R.string.people_mine), { navigator.open(Page.PersonSettings(me.id)) }, Modifier.remembersFocus("mine"), Icons.lock)
+        PageHeader(stringResource(R.string.tab_account), navigator::back)
+        PageScroll { Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp).navigationBarsPadding().widthIn(max = 720.dp)) {
+            val me = people.active
+            AccountCard(stringResource(R.string.people), Hue.FAVORITES) {
+                if (me != null) Row(Modifier.padding(horizontal = m.inset, vertical = 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) { ViewerBadge(me, 44.dp); Text(me.name, style = Type.section) }
+                if (me != null) AccountLine("who", stringResource(R.string.people_change), null, Icons.person, Hue.FAVORITES, first = true, onClick = app.people::offer)
+                if (access.isManager) AccountLine("people", stringResource(if (people.isShared) R.string.people_manage else R.string.people_add), stringResource(R.string.account_people_about), Icons.plus, Hue.FAVORITES, first = me == null) { navigator.open(Page.People) }
+                else if (!access.isChild && me != null) AccountLine("mine", stringResource(R.string.people_mine), null, Icons.lock, Hue.FAVORITES) { navigator.open(Page.PersonSettings(me.id)) }
             }
+            if (access.isManager) AccountCard(stringResource(R.string.servers), Hue.FILMS) {
+                AccountLine("servers", stringResource(R.string.servers), server.parts.joinToString(", ") { server.label(it) }, Icons.library, Hue.FILMS) { part(AccountPart.SERVERS) }
+                AccountLine("addServer", stringResource(R.string.server_add), null, Icons.plus, Hue.FILMS) { navigator.open(Page.AddServer) }
+                if (server.parts.size > 1) AccountLine("joined", stringResource(R.string.joined_libraries), null, Icons.folder, Hue.FILMS) { navigator.open(Page.JoinedLibraries) }
+                if (home.isOffered) AccountLine("manage", stringResource(R.string.manage), null, Icons.shield, Hue.FILMS) { navigator.open(Page.Manage) }
+            }
+            if (!access.isChild) AccountCard(stringResource(R.string.services_short), Hue.REQUESTS) {
+                // First, and there from the start: nobody looks for it under another name.
+                AccountLine("requests", stringResource(R.string.requests), seerr?.let { stringResource(R.string.seerr_connected, it.serverName, it.userName) } ?: stringResource(R.string.seerr_connect), Icons.plus, Hue.REQUESTS) { navigator.open(Page.SeerrAccount) }
+                AccountLine("tracking", stringResource(R.string.tracking), tracking.clients.keys.joinToString(", ") { it.title }.ifEmpty { stringResource(R.string.account_tracking_none) }, Icons.eye, Hue.SHOWS) { navigator.open(Page.Tracking) }
+                if (access.isManager) AccountLine("services", stringResource(R.string.services), KeyedService.entries.filter { it in keys }.joinToString(", ") { it.title }.ifEmpty { null }, Icons.star, Hue.DOWNLOADS) { navigator.open(Page.Services) }
+                AccountLine("live", stringResource(R.string.tab_live), if (live.source != null) stringResource(R.string.live_count, live.channels.size) else stringResource(R.string.live_add), Icons.live, Hue.LIVE) { part(AccountPart.LIVE) }
+                if (access.isManager && app.tailnet.isAvailable) AccountLine("tailscale", "Tailscale", null, Icons.shield, Hue.PLAIN) { navigator.open(Page.Tailscale) }
+            }
+            AccountCard(stringResource(R.string.account_device), Hue.RESUME) {
+                AccountLine("home", stringResource(R.string.tab_home), stringResource(R.string.account_home_about), Icons.home, Hue.RESUME, first = access.isChild && me == null) { navigator.open(Page.HomeSettings) }
+                AccountLine("subtitles", stringResource(R.string.subtitles), null, Icons.subtitles, Hue.SHOWS) { navigator.open(Page.Subtitles) }
+                if (!m.isTv) AccountLine("downloads", stringResource(R.string.downloads), null, Icons.download, Hue.DOWNLOADS) { navigator.open(Page.Downloads) }
+                if (!access.isChild) AccountLine("music", stringResource(R.string.music), null, Icons.note, Hue.COLLECTIONS) { part(AccountPart.MUSIC) }
+                if (widgetsHere() != null) AccountLine("widgets", stringResource(R.string.widgets), null, Icons.tiles, Hue.SPORT) { part(AccountPart.WIDGETS) }
+                if (access.isManager) AccountLine("transfer", stringResource(R.string.transfer), null, Icons.code, Hue.PLAIN) { part(AccountPart.TRANSFER) }
+                AccountLine("stutter", stringResource(R.string.stutter), null, Icons.speed, Hue.LIVE) { stutters = true }
+                AccountLine("about", stringResource(R.string.account_about), updates.release?.let { stringResource(R.string.update_versions, "${it.version}", BuildConfig.VERSION_NAME) } ?: stringResource(R.string.version, BuildConfig.VERSION_NAME), Icons.info, Hue.PLAIN) { part(AccountPart.ABOUT) }
+            }
+        } }
+    }
+    if (stutters) StutterSheet(app, { null }) { stutters = false }
+}
+
+@Composable
+private fun AccountCard(title: String, hue: Hue, content: @Composable () -> Unit) = GlassCard { SectionTitle(title, Modifier.padding(bottom = 4.dp), hue = hue); content() }
+
+/** A thing that can be set, how it stands now, and the way to it. */
+@Composable
+internal fun AccountLine(id: String, name: String, about: String?, icon: ImageVector, hue: Hue, first: Boolean = false, onClick: () -> Unit) {
+    val m = LocalMetrics.current
+    Pressable(onClick, Modifier.fillMaxWidth().padding(horizontal = 6.dp).remembersFocus(id, first), RoundedCornerShape(14.dp), grows = false, outlined = false) { focused ->
+        val lit = focused && m.isTv
+        Row(Modifier.fillMaxWidth().background(if (lit) Color.White else Color.Transparent).padding(horizontal = m.inset - 6.dp, vertical = if (m.isTv) 7.dp else 11.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            Icon(icon, null, Modifier.size(if (m.isTv) 18.dp else 22.dp), if (lit) Palette.onWhite else hue.color)
+            Column(Modifier.weight(1f)) {
+                Text(name, color = if (lit) Palette.onWhite else Palette.text, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (!about.isNullOrEmpty()) Text(about, color = if (lit) Color(0xFF55555B) else Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Icon(Icons.chevron, null, Modifier.size(18.dp), if (lit) Palette.onWhite else Palette.secondary)
         }
-        if (access.isManager) {
-            val home by app.manager.state.collectAsStateWithLifecycle()
-            LaunchedEffect(Unit) { app.manager.look() }
-            if (home.isOffered) {
-                Text(stringResource(R.string.manage), Modifier.padding(top = 4.dp), style = Type.section)
-                Text(stringResource(R.string.manage_about), color = Palette.secondary)
-                ActionButton(stringResource(R.string.manage_open), { navigator.open(Page.Manage) }, Modifier.remembersFocus("manage"), Icons.shield)
-            }
+    }
+}
+
+/** One of the account's parts on its own page. */
+@Composable
+fun AccountPartPage(app: TribuneApp, server: MediaServer, access: Access, part: AccountPart, navigator: Navigator) = FormPage(stringResource(part.title), navigator) {
+    when (part) {
+        AccountPart.SERVERS -> {
             for (one in server.parts) SignedInServer(app, server, one)
             if (server.parts.distinctBy { it.account.serverId }.size > 1) FirstServer(app, server)
-            RequestedServer(app, server)
-            if (server.parts.size > 1) {
-                Text(stringResource(R.string.joined_libraries), Modifier.padding(top = 16.dp), style = Type.section)
-                Text(stringResource(R.string.joined_open_about), color = Palette.secondary)
-                ActionButton(stringResource(R.string.joined_open), { navigator.open(Page.JoinedLibraries) }, Modifier.remembersFocus("joined"), Icons.folder)
-            }
-            Text(stringResource(R.string.server_add_about), color = Palette.secondary)
+            Text(stringResource(R.string.server_add_about), Modifier.padding(top = 16.dp), Palette.secondary)
             ActionButton(stringResource(R.string.server_add), { navigator.open(Page.AddServer) }, Modifier.remembersFocus("addServer"), Icons.plus)
-            Text(stringResource(R.string.people), Modifier.padding(top = 16.dp), style = Type.section)
-            Text(stringResource(R.string.people_about), color = Palette.secondary)
-            ActionButton(stringResource(if (people.isShared) R.string.people_manage else R.string.people_add), { navigator.open(Page.People) }, Modifier.remembersFocus("people"), Icons.person)
         }
-        Text(stringResource(R.string.tab_home), Modifier.padding(top = 16.dp), style = Type.section)
-        Text(stringResource(R.string.home_settings_about), color = Palette.secondary)
-        ActionButton(stringResource(R.string.home_settings_open), { navigator.open(Page.HomeSettings) }, Modifier.remembersFocus("home"), Icons.home)
-        Text(stringResource(R.string.subtitles), Modifier.padding(top = 16.dp), style = Type.section)
-        Text(stringResource(R.string.subtitles_about), color = Palette.secondary)
-        ActionButton(stringResource(R.string.subtitles_open), { navigator.open(Page.Subtitles) }, Modifier.remembersFocus("subtitles"), Icons.subtitles)
-        if (!LocalMetrics.current.isTv) {
-            Text(stringResource(R.string.downloads), Modifier.padding(top = 16.dp), style = Type.section)
-            Text(stringResource(R.string.downloads_about), color = Palette.secondary)
-            ActionButton(stringResource(R.string.downloads_open), { navigator.open(Page.Downloads) }, Modifier.remembersFocus("downloads"), Icons.download)
-        }
-        if (!access.isChild) {
-            LiveSection(app, access, navigator)
-            FilmsSection(app, access, navigator)
-            MusicSection(app)
-        }
-        if (access.isManager) {
-            Text(stringResource(R.string.services), Modifier.padding(top = 16.dp), style = Type.section)
-            Text(stringResource(R.string.services_about), color = Palette.secondary)
-            ActionButton(stringResource(R.string.services_open), { navigator.open(Page.Services) }, Modifier.remembersFocus("services"), Icons.star)
-            if (app.tailnet.isAvailable) {
-                Text("Tailscale", Modifier.padding(top = 16.dp), style = Type.section)
-                Text(stringResource(R.string.tailnet_about), color = Palette.secondary)
-                ActionButton(stringResource(R.string.tailnet_open), { navigator.open(Page.Tailscale) }, Modifier.remembersFocus("tailscale"), Icons.home)
-            }
-        } else if (!access.isChild) {
-            val seerr by app.requests.account.collectAsStateWithLifecycle()
-            Text(stringResource(R.string.requests), Modifier.padding(top = 16.dp), style = Type.section)
-            Text(seerr?.let { stringResource(R.string.seerr_connected, it.serverName, it.userName) } ?: stringResource(R.string.seerr_yours), color = Palette.secondary)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(stringResource(if (seerr == null) R.string.online_connect else R.string.requests_open), { navigator.open(if (seerr == null) Page.SeerrAccount else Page.Requests()) }, Modifier.remembersFocus("requests"), Icons.plus)
-                if (seerr != null) ActionButton(stringResource(R.string.online_disconnect), app.requests::signOut)
-            }
-        }
-        if (!access.isChild) {
-            Text(stringResource(R.string.tracking), Modifier.padding(top = 16.dp), style = Type.section)
-            Text(stringResource(R.string.tracking_about), color = Palette.secondary)
-            ActionButton(stringResource(R.string.tracking_open_page), { navigator.open(Page.Tracking) }, Modifier.remembersFocus("tracking"), Icons.eye)
-        }
-        if (access.isManager) {
-            Text(stringResource(R.string.transfer), Modifier.padding(top = 16.dp), style = Type.section)
+        AccountPart.LIVE -> { LiveSection(app, access, navigator); FilmsSection(app, access, navigator) }
+        AccountPart.MUSIC -> MusicSection(app)
+        AccountPart.WIDGETS -> WidgetButtons()
+        AccountPart.TRANSFER -> {
             Text(stringResource(R.string.transfer_about), color = Palette.secondary)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ActionButton(stringResource(R.string.transfer_send_short), { navigator.open(Page.SendSettings) }, Modifier.remembersFocus("send"))
+                ActionButton(stringResource(R.string.transfer_send_short), { navigator.open(Page.SendSettings) }, Modifier.remembersFocus("send", first = true))
                 ActionButton(stringResource(R.string.transfer_receive_short), { navigator.open(Page.ReceiveSettings) }, Modifier.remembersFocus("receive"))
             }
         }
-        WidgetButtons()
-        var stutters by remember { mutableStateOf(false) }
-        Text(stringResource(R.string.stutter), Modifier.padding(top = 16.dp), style = Type.section)
-        Text(stringResource(R.string.stutter_about), color = Palette.secondary)
-        ActionButton(stringResource(R.string.stutter_run), { stutters = true }, Modifier.remembersFocus("stutter"), Icons.info)
-        if (stutters) StutterSheet(app, { null }) { stutters = false }
-        if (!access.isChild) UpdateSection(app)
-        Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)
-        Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)
-        Text(stringResource(R.string.open_source), color = Palette.secondary, style = Type.small)
-    } }
+        AccountPart.ABOUT -> {
+            if (!access.isChild) UpdateSection(app)
+            Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)
+            Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)
+            Text(stringResource(R.string.open_source), color = Palette.secondary, style = Type.small)
+        }
     }
 }
 
 @Composable
 private fun MusicSection(app: TribuneApp) {
-    Text(stringResource(R.string.music), Modifier.padding(top = 16.dp), style = Type.section)
     Switch(stringResource(R.string.music_level), stringResource(R.string.music_level_about), app.music.isLevelled, onChange = app.music::level)
     Text(stringResource(R.string.music_fade), style = Type.label)
     Text(stringResource(R.string.music_fade_about), color = Palette.secondary, style = Type.small)
@@ -195,14 +210,13 @@ private fun FirstServer(app: TribuneApp, all: MediaServer) {
 
 /** Which server's gaps can be asked for, once there are several and somewhere to ask. */
 @Composable
-private fun RequestedServer(app: TribuneApp, all: MediaServer) {
+internal fun RequestedServer(app: TribuneApp, all: MediaServer) {
     val account by app.requests.account.collectAsStateWithLifecycle()
     val chosen by app.requestTarget.id.collectAsStateWithLifecycle()
     val servers = all.parts.distinctBy { it.account.serverId }.sortedBy { all.label(it) }
     if (account == null || servers.size < 2) return
     val current = RequestTarget.among(all, chosen)
-    Text(stringResource(R.string.requests), Modifier.padding(top = 16.dp), style = Type.section)
-    Text(stringResource(R.string.request_target), style = Type.label)
+    Text(stringResource(R.string.request_target), Modifier.padding(top = 16.dp), style = Type.section)
     Text(stringResource(R.string.request_target_about), color = Palette.secondary)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Chip(stringResource(R.string.request_target_all), current == null, { app.requestFor(null) }, Modifier.remembersFocus("target:"))
@@ -245,7 +259,6 @@ private fun FilmsSection(app: TribuneApp, access: Access, navigator: Navigator) 
 @Composable
 private fun LiveSection(app: TribuneApp, access: Access, navigator: Navigator) {
     if (!access.hasLive) {
-        Text(stringResource(R.string.tab_live), Modifier.padding(top = 16.dp), style = Type.section)
         Text(stringResource(R.string.live_own_about), color = Palette.secondary)
         return ActionButton(stringResource(R.string.live_own_add), { navigator.open(Page.OwnLive) }, Modifier.remembersFocus("ownLive"), Icons.plus)
     }
@@ -255,7 +268,6 @@ private fun LiveSection(app: TribuneApp, access: Access, navigator: Navigator) {
     var asking by remember { mutableStateOf(false) }
     val recordings by app.recordings.all.collectAsStateWithLifecycle()
     val recorder by app.dispatcharr.state.collectAsStateWithLifecycle()
-    Text(stringResource(R.string.tab_live), Modifier.padding(top = 16.dp), style = Type.section)
     if (state.opened && state.source == null) {
         Text(stringResource(R.string.live_add_about), color = Palette.secondary)
         ActionButton(stringResource(R.string.live_add), { navigator.open(Page.Live) }, Modifier.remembersFocus("addLive"), Icons.plus)
@@ -281,12 +293,18 @@ private fun LiveSection(app: TribuneApp, access: Access, navigator: Navigator) {
     }
 }
 
+/** Null where no widget can be placed from here. */
+@Composable
+private fun widgetsHere(): AppWidgetManager? {
+    val context = LocalContext.current
+    return remember { if (Build.VERSION.SDK_INT >= 26 && !isTv(context)) AppWidgetManager.getInstance(context)?.takeIf { it.isRequestPinAppWidgetSupported } else null }
+}
+
 /** Asks the device's home page to take a widget, for those who never look in its list. */
 @Composable
 private fun WidgetButtons() {
     val context = LocalContext.current
-    val manager = remember { if (Build.VERSION.SDK_INT >= 26 && !isTv(context)) AppWidgetManager.getInstance(context)?.takeIf { it.isRequestPinAppWidgetSupported } else null } ?: return
-    Text(stringResource(R.string.widgets), Modifier.padding(top = 16.dp), style = Type.section)
+    val manager = widgetsHere() ?: return
     Text(stringResource(R.string.widgets_about), color = Palette.secondary)
     for ((name, widget) in listOf(R.string.widget_to_watch to ToWatchWidget::class.java, R.string.widget_arrivals to ArrivalsWidget::class.java, R.string.widget_teams to TeamsWidget::class.java))
         ActionButton(stringResource(name), { if (Build.VERSION.SDK_INT >= 26) manager.requestPinAppWidget(ComponentName(context, widget), null, null) }, icon = Icons.plus)

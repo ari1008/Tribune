@@ -1262,4 +1262,12 @@
     <string name="update_channel">Updates</string>
     <string name="update_done">Tribune is up to date</string>
     <string name="update_done_about">Version %1$s is installed. Tap to open.</string>
+    <string name="servers">Servers</string>
+    <string name="account_about">About and updates</string>
+    <string name="account_device">This device</string>
+    <string name="account_people_about">Each with their own history and settings</string>
+    <string name="account_home_about">The rows, their order and the large picture</string>
+    <string name="account_tracking_none">Trakt, Simkl and Letterboxd</string>
+    <string name="services_short">Services</string>
+    <string name="seerr_connect">Connect Seerr</string>
 </resources>

@@ -124,7 +124,7 @@ private fun Progress(state: TransferState, transfer: Transfer, isReceiving: Bool
         }
         TransferState.Connecting -> Text(stringResource(R.string.online_connecting), style = Type.label)
         is TransferState.Moving -> { Text(stringResource(R.string.transfer_moving, state.other), style = Type.label); ActionButton(stringResource(R.string.cancel), transfer::stop, Modifier.remembersFocus("stop", first = true)) }
-        is TransferState.Failed -> { Text(explain(state.error), color = Palette.progress); return false }
+        is TransferState.Failed -> { Text(explain(state.error), color = Palette.error); return false }
         else -> return false
     }
     return true

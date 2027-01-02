@@ -65,7 +65,7 @@ internal fun ScanPage(onClose: () -> Unit, onLink: (String) -> Unit) {
             Text(stringResource(R.string.invite_aim), color = Palette.secondary)
             // Any other code in sight is not a reason to stop looking.
             CodeCamera { if (Invitation.isOne(it)) onLink(it) else isOther = true }
-            if (isOther) Text(stringResource(R.string.invite_not_one), color = Palette.progress)
+            if (isOther) Text(stringResource(R.string.invite_not_one), color = Palette.error)
         } else if (hasCamera && wasAsked) Text(stringResource(R.string.invite_no_camera), color = Palette.secondary)
         Text(stringResource(R.string.invite_paste), color = Palette.secondary)
         Field(typed, { typed = it }, "rivulet://invite…", KeyboardType.Uri, last = true, onDone = { onLink(typed) })

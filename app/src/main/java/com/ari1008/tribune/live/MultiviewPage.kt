@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.live
 
+import com.ari1008.tribune.ui.backdrop
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -253,7 +254,7 @@ fun MultiviewPage(app: TribuneApp, first: List<String>, navigator: Navigator) {
 @Composable
 private fun TileState(playback: LivePlayback) {
     if (playback.failed) Column(Modifier.fillMaxSize().background(Palette.surface).padding(10.dp), Arrangement.spacedBy(6.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-        Icon(Icons.warning, null, Modifier.size(26.dp), Palette.progress)
+        Icon(Icons.warning, null, Modifier.size(26.dp), Palette.error)
         Text(stringResource(R.string.live_failed), style = Type.small, textAlign = TextAlign.Center)
         Text(stringResource(R.string.multiview_refused), color = Palette.secondary, style = Type.small, textAlign = TextAlign.Center)
     } else if (playback.isWaiting) Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator(Modifier.size(34.dp), Palette.progress, trackColor = Color.Transparent) }
@@ -297,7 +298,7 @@ private fun ChannelPicker(app: TribuneApp, state: LiveState, playing: Set<String
     var isUsed by remember { mutableStateOf(false) }
     LaunchedEffect(matches.isNotEmpty()) { if (m.isTv && !isUsed) { delay(100); runCatching { start.requestFocus() } }; isReady = true }
     val mine = remember(state.channels, state.favorites) { state.inGroup(MY_CHANNELS) }
-    Column(Modifier.fillMaxSize().background(Palette.background).pointerInput(Unit) { detectTapGestures { } }.onPreviewKeyEvent { isUsed = true; false }.safeDrawingPadding().padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
+    Column(Modifier.fillMaxSize().backdrop().pointerInput(Unit) { detectTapGestures { } }.onPreviewKeyEvent { isUsed = true; false }.safeDrawingPadding().padding(top = 12.dp), Arrangement.spacedBy(8.dp)) {
         Row(Modifier.padding(horizontal = m.margin), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), onClose)
             Text(stringResource(R.string.multiview_add), style = Type.page)

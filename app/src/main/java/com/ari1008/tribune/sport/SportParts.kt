@@ -98,10 +98,10 @@ fun TeamLogo(team: SportTeam?, size: Dp, modifier: Modifier = Modifier) {
     }
 }
 
-val SportTeam.shade: Color get() = tint?.let { (r, g, b) -> Color(r, g, b) } ?: Color(0xFF333336)
+val SportTeam.shade: Color get() = tint?.let { (r, g, b) -> Color(r, g, b) } ?: Palette.raisedPanel
 
 fun clubColors(event: SportEvent): Brush =
-    Brush.linearGradient(listOf(event.home?.team?.shade ?: Color(0xFF333336), Color(0xFF1A1A1C), event.away?.team?.shade ?: Color(0xFF333336)))
+    Brush.linearGradient(listOf(event.home?.team?.shade ?: Palette.raisedPanel, Palette.background, event.away?.team?.shade ?: Palette.raisedPanel))
 
 /** "Sat 26 Dec", as the language orders it. */
 @Composable

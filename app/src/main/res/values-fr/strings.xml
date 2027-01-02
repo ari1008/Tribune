@@ -1265,4 +1265,12 @@
     <string name="update_channel">Mises à jour</string>
     <string name="update_done">Tribune est à jour</string>
     <string name="update_done_about">La version %1$s est installée. Touche pour ouvrir.</string>
+    <string name="servers">Serveurs</string>
+    <string name="account_about">À propos et mises à jour</string>
+    <string name="account_device">Cet appareil</string>
+    <string name="account_people_about">Chacun avec son historique et ses réglages</string>
+    <string name="account_home_about">Les rangées, leur ordre et la grande image</string>
+    <string name="account_tracking_none">Trakt, Simkl et Letterboxd</string>
+    <string name="services_short">Services</string>
+    <string name="seerr_connect">Connecter Seerr</string>
 </resources>

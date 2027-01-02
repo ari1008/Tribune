@@ -3,6 +3,9 @@
 
 package com.ari1008.tribune.tonight
 
+import com.ari1008.tribune.ui.inset
+import com.ari1008.tribune.ui.Hue
+import com.ari1008.tribune.ui.GlassCard
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -124,18 +127,18 @@ fun TonightPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
         PageHeader(stringResource(R.string.tonight), navigator::back)
         PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item("matches") {
-                Column(Modifier.padding(top = 12.dp), Arrangement.spacedBy(6.dp)) {
-                    SectionTitle(stringResource(R.string.tonight_matches))
+                GlassCard {
+                    SectionTitle(stringResource(R.string.tonight_matches), hue = Hue.SPORT)
                     val shown = events
                     when {
-                        scene.follows.isEmpty -> ActionButton(stringResource(R.string.tonight_follow), { navigator.open(Page.SportBrowse) }, Modifier.padding(horizontal = m.margin, vertical = 6.dp).remembersFocus("follow", first = true), Icons.star)
+                        scene.follows.isEmpty -> ActionButton(stringResource(R.string.tonight_follow), { navigator.open(Page.SportBrowse) }, Modifier.padding(horizontal = inset, vertical = 10.dp).remembersFocus("follow", first = true), Icons.star)
                         shown == null -> Box(Modifier.fillMaxWidth().height(172.dp), Alignment.Center) { CircularProgressIndicator(Modifier.size(28.dp), Palette.progress, trackColor = Palette.track) }
-                        shown.isEmpty() -> Text(stringResource(R.string.tonight_no_match), Modifier.padding(horizontal = m.margin), Palette.secondary)
+                        shown.isEmpty() -> Text(stringResource(R.string.tonight_no_match), Modifier.padding(horizontal = inset, vertical = 10.dp), Palette.secondary)
                         else -> Shelf { items(shown, key = { it.id }) { EventCard(scene, it, channels[it.id].orEmpty(), Modifier.remembersFocus("card:${it.id}", first = it === shown[0])) } }
                     }
                 }
             }
-            if (episodes.isNotEmpty()) item("shows") { TitleRow("shows", stringResource(R.string.tonight_shows), episodes, wide = true) { navigator.open(Page.Play(it.id)) } }
+            if (episodes.isNotEmpty()) item("shows") { TitleRow("shows", stringResource(R.string.tonight_shows), episodes, wide = true, Hue.SHOWS) { navigator.open(Page.Play(it.id)) } }
             films.getOrNull(pick % films.size.coerceAtLeast(1))?.let { film ->
                 item("film") { Film(server, film, scene.now, events.orEmpty(), hasOthers = films.size > 1, onOther = { pick++ }) { navigator.open(Page.Detail(film.id)) } }
             }
@@ -149,7 +152,7 @@ private fun Film(server: MediaServer, listed: Title, now: Long, matches: List<Sp
     val m = LocalMetrics.current
     // The library is kept without its summaries.
     val film = rememberLoaded(server, "detail:${listed.id}") { server.detail(listed.id) }.value?.title ?: listed
-    Column(Modifier.padding(top = 22.dp, start = m.margin, end = m.margin), Arrangement.spacedBy(10.dp)) {
+    GlassCard { Column(Modifier.padding(horizontal = m.inset), Arrangement.spacedBy(10.dp)) {
         Row(Modifier.widthIn(max = 760.dp).fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
             Text(stringResource(R.string.tonight_film), Modifier.weight(1f), style = Type.section)
             if (hasOthers) ActionButton(stringResource(R.string.tonight_other), onOther, Modifier.remembersFocus("other"), Icons.replay)
@@ -168,5 +171,5 @@ private fun Film(server: MediaServer, listed: Title, now: Long, matches: List<Sp
                 }
             }
         }
-    }
+    } }
 }

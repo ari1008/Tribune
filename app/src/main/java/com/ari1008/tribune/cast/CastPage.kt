@@ -83,7 +83,7 @@ private const val SKIP_MS = 10_000L
 private fun SidePanel(title: String, onClose: () -> Unit, content: @Composable () -> Unit) {
     BackHandler { onClose() }
     Box(Modifier.fillMaxSize().background(Color(0x66000000)).pointerInput(Unit) { detectTapGestures { onClose() } }, Alignment.CenterEnd) {
-        Column(Modifier.widthIn(max = 380.dp).fillMaxHeight().background(Palette.surface).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding().padding(horizontal = 16.dp)) {
+        Column(Modifier.widthIn(max = 380.dp).fillMaxHeight().background(Palette.panel).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding().padding(horizontal = 16.dp)) {
             Text(title, Modifier.padding(start = 8.dp, top = 20.dp, bottom = 8.dp), style = Type.section)
             content()
         }
@@ -144,7 +144,7 @@ fun CastBar(app: TribuneApp, modifier: Modifier = Modifier, onOpen: () -> Unit) 
     val cast = app.cast
     val device = cast.device ?: return
     val item = cast.item ?: return
-    Row(modifier.fillMaxWidth().background(Palette.raised), verticalAlignment = Alignment.CenterVertically) {
+    Row(modifier.fillMaxWidth().background(Palette.raisedPanel), verticalAlignment = Alignment.CenterVertically) {
         Pressable(onOpen, Modifier.weight(1f), RoundedCornerShape(0.dp), grows = false) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                 Icon(Icons.cast, null, Modifier.size(22.dp), Palette.text)

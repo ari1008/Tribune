@@ -83,7 +83,7 @@ internal fun TrackPanel(app: TribuneApp, playback: TitlePlayback, onClose: () ->
     var pane by remember { mutableStateOf(Pane.TRACKS) }
     BackHandler { pane = when (pane) { Pane.TRACKS -> return@BackHandler onClose(); Pane.ONLINE -> Pane.TRACKS; Pane.LANGUAGES -> Pane.ONLINE } }
     Box(Modifier.fillMaxSize().background(Color(0x66000000)).pointerInput(Unit) { detectTapGestures { onClose() } }, Alignment.CenterEnd) {
-        Box(Modifier.width(380.dp).fillMaxHeight().background(Palette.surface).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding().padding(horizontal = 16.dp)) {
+        Box(Modifier.width(380.dp).fillMaxHeight().background(Palette.panel).pointerInput(Unit) { detectTapGestures { } }.safeDrawingPadding().padding(horizontal = 16.dp)) {
             val search = playback.search
             when {
                 pane == Pane.TRACKS || search == null -> Tracks(app, playback) { pane = Pane.ONLINE }

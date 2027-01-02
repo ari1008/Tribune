@@ -3,6 +3,19 @@
 
 package com.ari1008.tribune.ui
 
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Icon
+import com.ari1008.tribune.requests.RequestedRow
+import java.text.NumberFormat
 import com.ari1008.tribune.requests.WishedRow
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -44,13 +57,12 @@ import com.ari1008.tribune.people.subscriptionHere
 import com.ari1008.tribune.photos.PhotoLibrary
 import com.ari1008.tribune.recording.RecordingsPage
 import com.ari1008.tribune.requests.RequestsPage
-import com.ari1008.tribune.requests.placesHere
 
 /** What My Space is made of, in the order of its chips. [id] is what leads to one. */
-enum class Space(val id: String, val label: Int) {
-    FILMS("space:films", R.string.search_films), SERIES("space:series", R.string.search_series), LIST("space:list", R.string.my_list), FAVORITES("space:favorites", R.string.favorites),
-    RECORDINGS("space:recordings", R.string.recordings), COLLECTIONS("space:collections", R.string.collections), DOWNLOADS("space:downloads", R.string.downloads),
-    REQUESTS("space:requests", R.string.requests), LIBRARIES("space:libraries", R.string.libraries);
+enum class Space(val id: String, val label: Int, val icon: ImageVector, val hue: Hue) {
+    FILMS("space:films", R.string.search_films, Icons.play, Hue.RESUME), SERIES("space:series", R.string.search_series, Icons.tiles, Hue.SHOWS), LIST("space:list", R.string.my_list, Icons.check, Hue.FILMS), FAVORITES("space:favorites", R.string.favorites, Icons.heart, Hue.FAVORITES),
+    RECORDINGS("space:recordings", R.string.recordings, Icons.record, Hue.LIVE), COLLECTIONS("space:collections", R.string.collections, Icons.library, Hue.COLLECTIONS), DOWNLOADS("space:downloads", R.string.downloads, Icons.download, Hue.DOWNLOADS),
+    REQUESTS("space:requests", R.string.requests, Icons.plus, Hue.REQUESTS), LIBRARIES("space:libraries", R.string.libraries, Icons.folder, Hue.PLAIN);
 
     companion object {
         /** A library's own id leads to the libraries. */
@@ -101,33 +113,67 @@ private fun SpaceChips(app: TribuneApp, server: MediaServer, libraries: List<Lib
     val collections by rememberCollections(app)
     val downloads by app.downloads.all.collectAsStateWithLifecycle()
     val seerr by app.requests.account.collectAsStateWithLifecycle()
-    val places = placesHere(app, server)
     val content = SpaceContent(
         films = libraries.any { it.kind == Kind.MOVIE }, series = libraries.any { it.kind == Kind.SERIES }, list = !wished.isNullOrEmpty(), favorites = !favorites.isNullOrEmpty(),
         recordings = hasLive && (plans.any { it.who == who } || recorded.any { it.who == who } || dispatcharr.recordings.isNotEmpty()), collections = collections?.isEmpty == false,
-        downloads = !m.isTv && downloads.isNotEmpty(), requests = !isChild && (seerr != null || places.isNotEmpty()), libraries = libraries.isNotEmpty() || panel.isNotEmpty(),
+        downloads = !m.isTv && downloads.isNotEmpty(), requests = !isChild, libraries = libraries.isNotEmpty() || panel.isNotEmpty(),
     )
-    var picked by rememberSaveable { mutableStateOf(firstId?.let(Space::of)) }
-    // One picked stays even when the last thing in it goes.
-    val chips = Space.entries.filter { it in content.chips || it == picked }
-    val chosen = picked ?: chips.firstOrNull() ?: Space.LIBRARIES
+    val feed by app.requests.feed.collectAsStateWithLifecycle()
+    val catalog by app.catalog.state.collectAsStateWithLifecycle()
+    val chosen = firstId?.let(Space::of)
+    if (chosen == null) {
+        val counts = remember(catalog.titles) { app.catalog.entries.groupingBy { it.title.kind }.eachCount() }
+        // Nothing is said of what is not known yet.
+        val count = { space: Space -> when (space) {
+            Space.FILMS -> counts[Kind.MOVIE]; Space.SERIES -> counts[Kind.SERIES]; Space.LIST -> wished?.size; Space.FAVORITES -> favorites?.size
+            Space.RECORDINGS -> recorded.count { it.who == who } + dispatcharr.recordings.size; Space.DOWNLOADS -> downloads.size
+            Space.REQUESTS -> if (seerr == null) null else feed.requested.size; Space.LIBRARIES -> libraries.count { it.name.isNotEmpty() } + panel.size; Space.COLLECTIONS -> null
+        }?.takeIf { it > 0 } }
+        LaunchedEffect(seerr) { if (seerr != null && !isChild && !feed.hasLoaded) app.requests.load() }
+        return Column(Modifier.fillMaxSize().underBar()) {
+            if (m.isPhone) MainHeader(app, navigator, stringResource(R.string.tab_library), Modifier.padding(bottom = 4.dp))
+            if (content.chips.isEmpty()) return@Column Message(stringResource(R.string.empty_library))
+            PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(top = 8.dp, bottom = 24.dp)) {
+                val across = when (m.form) { Form.PHONE -> 2; Form.TABLET -> 3; Form.TV -> 4 }
+                val rows = content.chips.chunked(across)
+                items(rows.size, key = { rows[it][0].id }) { i ->
+                    Row(Modifier.padding(horizontal = m.cardMargin, vertical = 5.dp), Arrangement.spacedBy(10.dp)) {
+                        for (space in rows[i]) SpaceTile(space, count(space), if (space == Space.REQUESTS && seerr == null) stringResource(R.string.seerr_connect) else null, Modifier.weight(1f).remembersFocus(space.id, first = space == content.chips[0])) { navigator.open(Page.Library(space.id)) }
+                        repeat(across - rows[i].size) { Spacer(Modifier.weight(1f)) }
+                    }
+                }
+                if (seerr != null && !isChild && feed.requested.isNotEmpty()) item("asked") { RequestedRow(app, navigator) }
+            } }
+        }
+    }
     Column(Modifier.fillMaxSize().underBar(), Arrangement.spacedBy(if (m.isTv) 12.dp else 10.dp)) {
-        if (m.isPhone) MainHeader(app, navigator, stringResource(R.string.tab_library))
-        if (chips.isEmpty()) return@Column Message(stringResource(R.string.empty_library))
-        ChipRow(chips, chosen, { stringResource(it.label) }, { it.id }) { picked = it }
-        // Each keeps its own place and its own choices.
-        key(chosen) {
-            when (chosen) {
-                Space.FILMS -> Whole(server, libraries, Kind.MOVIE, navigator)
-                Space.SERIES -> Whole(server, libraries, Kind.SERIES, navigator)
-                Space.LIST -> WishedGrid(app, server, navigator)
-                Space.FAVORITES -> FavoritesGrid(server, navigator)
-                Space.RECORDINGS -> RecordingsPage(app, navigator, embedded = true)
-                Space.COLLECTIONS -> CollectionsPage(app, server, navigator, embedded = true)
-                Space.DOWNLOADS -> DownloadsPage(app, server, navigator, embedded = true)
-                Space.REQUESTS -> RequestsPage(app, server, null, navigator, embedded = true)
-                Space.LIBRARIES -> Libraries(app, server, libraries, panel, firstId?.takeIf { Space.of(it) == Space.LIBRARIES && it != Space.LIBRARIES.id }, navigator)
-            }
+        PageHeader(stringResource(chosen.label), navigator::back)
+        when (chosen) {
+            Space.FILMS -> Whole(server, libraries, Kind.MOVIE, navigator)
+            Space.SERIES -> Whole(server, libraries, Kind.SERIES, navigator)
+            Space.LIST -> WishedGrid(app, server, navigator)
+            Space.FAVORITES -> FavoritesGrid(server, navigator)
+            Space.RECORDINGS -> RecordingsPage(app, navigator, embedded = true)
+            Space.COLLECTIONS -> CollectionsPage(app, server, navigator, embedded = true)
+            Space.DOWNLOADS -> DownloadsPage(app, server, navigator, embedded = true)
+            Space.REQUESTS -> RequestsPage(app, server, null, navigator, embedded = true)
+            Space.LIBRARIES -> Libraries(app, server, libraries, panel, firstId.takeIf { it != Space.LIBRARIES.id }, navigator)
+        }
+    }
+}
+
+/** The way to a part of My Space: its icon, its name, and how much is in it. */
+@Composable
+private fun SpaceTile(space: Space, count: Int?, about: String?, modifier: Modifier, onOpen: () -> Unit) {
+    val m = LocalMetrics.current
+    val shape = RoundedCornerShape(if (m.isTv) 14.dp else 20.dp)
+    Pressable(onOpen, modifier, shape, outlined = false) { focused ->
+        val lit = focused && m.isTv
+        Column(Modifier.fillMaxWidth().then(if (lit) Modifier.background(Color.White, shape) else Modifier.glass(shape)).padding(if (m.isTv) 12.dp else 16.dp), Arrangement.spacedBy(if (m.isTv) 5.dp else 8.dp)) {
+            Icon(space.icon, null, Modifier.size(if (m.isTv) 20.dp else 26.dp), if (lit) Palette.onWhite else space.hue.color)
+            Text(stringResource(space.label), color = if (lit) Palette.onWhite else Palette.text, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // A line even when there is nothing to say, so that tiles stay level.
+            Text(about ?: count?.let { NumberFormat.getIntegerInstance().format(it) } ?: " ", color = if (lit) Color(0xFF55555B) else Palette.secondary, style = Type.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }

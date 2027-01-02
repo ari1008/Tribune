@@ -187,7 +187,7 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
     ) {
         AndroidView({ PlayerView(it).apply { useController = false; player = playback.player; setShutterBackgroundColor(android.graphics.Color.BLACK); isFocusable = false } }, Modifier.fillMaxSize())
         Box(Modifier.fillMaxSize().focusRequester(picture).onFocusChanged { onPicture = it.isFocused }.focusable(tv).pointerInput(Unit) { detectTapGestures { controls = !controls } })
-        if (!playback.failed && playback.isWaiting) CircularProgressIndicator(Modifier.align(Alignment.Center).size(56.dp), Palette.progress, trackColor = Color.Transparent)
+        if (!playback.failed && playback.isWaiting) CircularProgressIndicator(Modifier.align(Alignment.Center).size(56.dp), Palette.error, trackColor = Color.Transparent)
         val word = playback.switched?.let { stringResource(R.string.live_switched, it.title) } ?: if (playback.isSilent) stringResource(R.string.live_silent) else null
         if (word != null && !small.isOpen) Text(
             word, Modifier.align(Alignment.TopCenter).safeDrawingPadding().padding(top = 24.dp).background(Color(0xCC000000), CircleShape).padding(horizontal = 16.dp, vertical = 8.dp), style = Type.small,
@@ -205,12 +205,12 @@ fun WatchPage(app: TribuneApp, page: Page.Watch, onCast: () -> Unit, onOpen: (Pa
                         if (on != null && own == null && channel.keeps(on, now)) ActionButton(stringResource(R.string.live_start), { onOpen(Page.Play("${ReplayId(channel.replayId, on.start, on.stop, on.title)}")) }, icon = Icons.previous)
                         if (own != null) ActionButton(stringResource(R.string.recording_stop), { app.recordings.stop(own) }, icon = Icons.stop)
                         else ActionButton(stringResource(R.string.record), { recording = channel to on }, icon = Icons.record)
-                        RoundButton(if (starred) Icons.star else Icons.starOutline, stringResource(if (starred) R.string.live_in_mine else R.string.live_add_mine), { live.toggleFavorite(channel) }, size = m.button, tint = Palette.raised)
-                        if (copies.size > 1 && own == null) RoundButton(Icons.quality, stringResource(R.string.live_quality), { qualities = true }, size = m.button, tint = Palette.raised)
-                        if (state.allowsMultiview) RoundButton(Icons.tiles, stringResource(R.string.multiview), { onOpen(Page.Multiview(listOf(picked.id))) }, size = m.button, tint = Palette.raised)
-                        if (tv) RoundButton(Icons.info, stringResource(R.string.stutter), { stutters = true }, size = m.button, tint = Palette.raised)
-                        if (tv) RoundButton(app.sleep.icon, stringResource(R.string.sleep_timer), { sleeps = true }, size = m.button, tint = Palette.raised)
-                        else RoundButton(Icons.more, stringResource(R.string.player_more), { more = true }, size = m.button, tint = Palette.raised)
+                        RoundButton(if (starred) Icons.star else Icons.starOutline, stringResource(if (starred) R.string.live_in_mine else R.string.live_add_mine), { live.toggleFavorite(channel) }, size = m.button, tint = Palette.raisedPanel)
+                        if (copies.size > 1 && own == null) RoundButton(Icons.quality, stringResource(R.string.live_quality), { qualities = true }, size = m.button, tint = Palette.raisedPanel)
+                        if (state.allowsMultiview) RoundButton(Icons.tiles, stringResource(R.string.multiview), { onOpen(Page.Multiview(listOf(picked.id))) }, size = m.button, tint = Palette.raisedPanel)
+                        if (tv) RoundButton(Icons.info, stringResource(R.string.stutter), { stutters = true }, size = m.button, tint = Palette.raisedPanel)
+                        if (tv) RoundButton(app.sleep.icon, stringResource(R.string.sleep_timer), { sleeps = true }, size = m.button, tint = Palette.raisedPanel)
+                        else RoundButton(Icons.more, stringResource(R.string.player_more), { more = true }, size = m.button, tint = Palette.raisedPanel)
                     }
                     if (!tv) Row(Modifier.fillMaxWidth().padding(horizontal = m.margin), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         RoundButton(Icons.close, stringResource(R.string.close), onClose, tint = glass)
@@ -295,7 +295,7 @@ private fun Strip(live: LiveTv, state: LiveState, channels: List<Channel>, place
             val on = rememberProgrammes(live, channel, state.guide).firstOrNull { it.isOn(now) }
             Pressable({ onPick(i) }, Modifier.width(196.dp).then(if (i == place) here else Modifier).semantics { selected = i == place }, RoundedCornerShape(12.dp), grows = false, outlined = false) { focused ->
                 val lit = if (m.isTv) focused else i == place
-                Row(Modifier.fillMaxWidth().height(60.dp).background(if (lit) Color.White else if (i == place) Color(0xFF55555B) else Palette.raised).padding(horizontal = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+                Row(Modifier.fillMaxWidth().height(60.dp).background(if (lit) Color.White else if (i == place) Color(0xFF55555B) else Palette.raisedPanel).padding(horizontal = 10.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     Logo(channel, on?.progress(now), 42.dp)
                     Column(Modifier.weight(1f)) {
                         val soft = if (lit) Color(0xFF55555B) else Palette.secondary

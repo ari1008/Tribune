@@ -104,7 +104,7 @@ private fun LinkSheet(name: String, first: String, onClose: () -> Unit, onSave: 
     fun submit() { if (onSave(text)) onClose() else isRefused = true }
     SheetFrame(name, stringResource(R.string.link_about), onClose) { focus ->
         Column(Modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(12.dp)) {
-            if (isRefused) Text(stringResource(R.string.link_refused), color = Palette.progress)
+            if (isRefused) Text(stringResource(R.string.link_refused), color = Palette.error)
             Field(text, { text = it.take(500); isRefused = false }, "discord.gg/…", KeyboardType.Uri, modifier = Modifier.focusRequester(focus), last = true, onDone = ::submit)
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionButton(stringResource(R.string.live_save), ::submit, main = true)

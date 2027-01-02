@@ -3,6 +3,8 @@
 
 package com.ari1008.tribune.catalog
 
+import com.ari1008.tribune.ui.Hue
+import com.ari1008.tribune.ui.GlassCard
 import com.ari1008.tribune.data.Picture
 import coil3.compose.AsyncImage
 import androidx.compose.ui.text.font.FontWeight
@@ -107,7 +109,7 @@ fun CollectionsPage(app: TribuneApp, server: MediaServer, navigator: Navigator, 
                 people("directors", R.string.collections_directors, shown.directors)
                 people("writers", R.string.collections_writers, shown.writers)
                 people("actors", R.string.collections_actors, shown.actors)
-                if (sagas.isNotEmpty()) item("sagas") { TitleRow("sagas", stringResource(R.string.collections_sagas), sagas, wide = false) { navigator.open(Page.Saga(it.id, it.name)) } }
+                if (sagas.isNotEmpty()) item("sagas") { TitleRow("sagas", stringResource(R.string.collections_sagas), sagas, wide = false, Hue.COLLECTIONS) { navigator.open(Page.Saga(it.id, it.name)) } }
                 shelf("studios", R.string.collections_studios, shown.studios)
                 shelf("genres", R.string.collections_genres, shown.genres)
                 shelf("countries", R.string.collections_countries, shown.countries)
@@ -128,8 +130,8 @@ fun PlatformShelf(app: TribuneApp, platforms: List<SmartCollection>, navigator: 
     val logos by app.platformLogos.logos.collectAsStateWithLifecycle()
     // TMDB asks for JustWatch to be named wherever its data shows.
     val credit = if (app.catalog.guide?.isAvailable == true) "JustWatch" else null
-    Column(Modifier.padding(top = m.rowGap)) {
-        SectionTitle(stringResource(R.string.collections_platforms), aside = credit)
+    GlassCard {
+        SectionTitle(stringResource(R.string.collections_platforms), aside = credit, hue = Hue.COLLECTIONS)
         Shelf(gap = if (m.isTv) 18.dp else 12.dp) {
             items(platforms, key = { it.kind.value }) {
                 PlatformTile(it, logos[StreamingPlatform.valueOf(it.kind.value)], Modifier.remembersFocus("platforms:${it.kind.value}", first = takesFocus && it === platforms[0])) { navigator.open(Page.Collection(it.kind, scope)) }
@@ -158,8 +160,8 @@ private fun PlatformTile(platform: SmartCollection, logo: Picture?, spot: Modifi
 
 @Composable
 private fun CollectionShelf(id: String, title: String, collections: List<SmartCollection>, scope: CollectionScope, navigator: Navigator, takesFocus: Boolean) {
-    Column(Modifier.padding(top = 22.dp)) {
-        SectionTitle(title)
+    GlassCard {
+        SectionTitle(title, hue = Hue.COLLECTIONS)
         Shelf { items(collections, key = { it.kind.value }) { CollectionCard(it, Modifier.remembersFocus("$id:${it.kind.value}", first = takesFocus && it === collections[0])) { navigator.open(Page.Collection(it.kind, scope)) } } }
     }
 }
@@ -181,8 +183,8 @@ private fun CollectionCard(collection: SmartCollection, spot: Modifier, onOpen: 
 
 @Composable
 private fun PeopleShelf(id: String, title: String, people: List<PersonCollection>, navigator: Navigator) {
-    Column(Modifier.padding(top = 22.dp)) {
-        SectionTitle(title)
+    GlassCard {
+        SectionTitle(title, hue = Hue.COLLECTIONS)
         Shelf { items(people, key = { it.person.id }) { entry -> PersonCard(entry.person, pluralStringResource(R.plurals.titles, entry.count, entry.count), Modifier.remembersFocus("$id:${entry.person.id}"), navigator) } }
     }
 }

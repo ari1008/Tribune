@@ -100,7 +100,7 @@ import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.Waiting
 import com.ari1008.tribune.ui.explain
 import com.ari1008.tribune.ui.remembersFocus
-import com.ari1008.tribune.ui.shadeBottom
+import com.ari1008.tribune.ui.glassOver
 import com.ari1008.tribune.ui.underBar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -316,9 +316,9 @@ private fun LiveHome(app: TribuneApp, live: LiveTv, state: LiveState, navigator:
 private fun Featured(one: OnAir, now: Long, modifier: Modifier, onHold: () -> Unit, onWatch: () -> Unit) {
     val on = one.programme
     Box(modifier.fillMaxWidth().aspectRatio(0.95f).clip(RoundedCornerShape(20.dp)).background(Palette.surface).combinedClickable(onLongClick = onHold, onClick = onWatch)) {
-        if (on?.picture != null) WebPicture(on.picture, Modifier.fillMaxSize().shadeBottom())
+        if (on?.picture != null) WebPicture(on.picture, Modifier.fillMaxSize())
         LiveBadge(Modifier.align(Alignment.TopStart).padding(14.dp))
-        Column(Modifier.align(Alignment.BottomStart).padding(16.dp), Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.align(Alignment.BottomStart).padding(10.dp).fillMaxWidth().glassOver(RoundedCornerShape(18.dp)).padding(14.dp), Arrangement.spacedBy(12.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Logo(one.channel, on?.progress(now), 52.dp)
                 Column {
@@ -369,7 +369,7 @@ private fun ChannelLine(live: LiveTv, state: LiveState, channel: Channel, now: L
         val lit = focused && m.isTv
         val ink = if (lit) Palette.onWhite else Palette.text
         val soft = if (lit) Color(0xFF55555B) else Palette.secondary
-        Row(Modifier.fillMaxWidth().background(if (lit) Color.White else if (isChosen) Palette.raised else Color.Transparent).padding(8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(if (lit) Color.White else if (isChosen) Palette.chosen else Color.Transparent).padding(8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             when {
                 m.isTv -> Logo(channel, on?.progress(now), 38.dp)
                 on?.picture != null -> Box(Modifier.width(if (m.isPhone) 156.dp else 112.dp).aspectRatio(16f / 9f)) {
@@ -583,6 +583,6 @@ internal fun AddSource(live: LiveTv) {
             if (!isXtream) Field(guide, { guide = it }, stringResource(R.string.live_field_guide), KeyboardType.Uri, last = true, onDone = ::submit)
             ActionButton(stringResource(if (busy) R.string.live_reading_channels else R.string.live_add_button), ::submit, Modifier.fillMaxWidth(), main = true, enabled = ready)
         }
-        error?.let { Text(explain(it), Modifier.widthIn(max = 480.dp), Palette.progress) }
+        error?.let { Text(explain(it), Modifier.widthIn(max = 480.dp), Palette.error) }
     }
 }

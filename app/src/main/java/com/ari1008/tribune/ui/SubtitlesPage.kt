@@ -170,7 +170,7 @@ private fun Form(app: TribuneApp, service: SubtitleService, onDone: () -> Unit) 
         Field(name, { name = it }, stringResource(R.string.field_username), KeyboardType.Text)
         Field(password, { password = it }, stringResource(R.string.field_password), KeyboardType.Password, last = true, onDone = ::connect)
     }
-    error?.let { Text(explain(it), color = Palette.progress) }
+    error?.let { Text(explain(it), color = Palette.error) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton(stringResource(R.string.cancel), onDone)
         ActionButton(stringResource(if (busy) R.string.online_connecting else R.string.online_connect), ::connect, main = true, enabled = ready)

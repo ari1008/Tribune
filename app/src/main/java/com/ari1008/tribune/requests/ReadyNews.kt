@@ -215,7 +215,7 @@ fun ReadyNotice(app: TribuneApp, modifier: Modifier = Modifier) {
         val (title, text) = shown ?: return@AnimatedVisibility
         // Below the bar and its button.
         Row(
-            Modifier.padding(top = 84.dp, end = 40.dp).widthIn(max = 520.dp).background(Palette.raised, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 14.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
+            Modifier.padding(top = 84.dp, end = 40.dp).widthIn(max = 520.dp).background(Palette.raisedPanel, RoundedCornerShape(18.dp)).padding(horizontal = 20.dp, vertical = 14.dp).semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
             Arrangement.spacedBy(16.dp), Alignment.CenterVertically,
         ) {
             Icon(Icons.checkFilled, null, Modifier.size(28.dp), Palette.text)

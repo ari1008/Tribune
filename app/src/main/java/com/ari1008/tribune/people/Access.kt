@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.people
 
+import com.ari1008.tribune.ui.AccountPart
 import com.ari1008.tribune.films.PanelId
 import com.ari1008.tribune.live.ReplayId
 import com.ari1008.tribune.player.RecordedId
@@ -35,6 +36,7 @@ data class Access(
         Page.LiveSettings, Page.LiveFolders -> ownsLive
         Page.Recorder, Page.SendSettings, Page.ReceiveSettings, Page.AddServer, Page.Invite, Page.People, is Page.OwnUser, Page.Manage, is Page.ManageUser, is Page.NewUser -> isManager
         Page.Services, Page.Tailscale -> isManager
+        is Page.Settings -> when (page.part) { AccountPart.SERVERS, AccountPart.TRANSFER -> isManager; AccountPart.LIVE, AccountPart.MUSIC -> !isChild; else -> true }
         is Page.PersonSettings -> isManager || !isChild && page.id == people.activeId
         Page.OwnLive -> !isManager && !isChild && (!hasLive || ownsLive)
         Page.Alerts, is Page.Requests, is Page.Wanted, Page.SeerrAccount, Page.Tracking,

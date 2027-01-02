@@ -92,7 +92,7 @@ private fun KeyForm(app: TribuneApp, service: KeyedService, onDone: () -> Unit) 
     Text(stringResource(R.string.online_key_page, service.page.removePrefix("https://")), color = Palette.secondary)
     if (!LocalMetrics.current.isTv) ActionButton(stringResource(R.string.online_key_open), { runCatching { browser.openUri(service.page) } })
     Field(key, { key = it }, stringResource(R.string.online_key), KeyboardType.Password, last = true, onDone = ::connect)
-    error?.let { Text(explain(it), color = Palette.progress) }
+    error?.let { Text(explain(it), color = Palette.error) }
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         ActionButton(stringResource(R.string.cancel), onDone)
         ActionButton(stringResource(if (busy) R.string.online_connecting else R.string.online_connect), ::connect, main = true, enabled = !busy && key.isNotBlank())

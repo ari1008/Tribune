@@ -3,6 +3,8 @@
 
 package com.ari1008.tribune.sport
 
+import com.ari1008.tribune.ui.Hue
+import com.ari1008.tribune.ui.GlassCard
 import com.ari1008.tribune.ui.MainHeader
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -106,8 +108,8 @@ fun SportPage(app: TribuneApp, navigator: Navigator) {
                     }
                 }
                 if (highlights.isNotEmpty()) item("you") {
-                    Column(Modifier.padding(top = 10.dp)) {
-                        SectionTitle(stringResource(R.string.sport_for_you))
+                    GlassCard {
+                        SectionTitle(stringResource(R.string.sport_for_you), hue = Hue.SPORT)
                         Shelf { items(highlights, key = { it.id }) { EventCard(scene, it, state.broadcasts[it.id].orEmpty(), Modifier.remembersFocus("card:${it.id}")) } }
                     }
                 }
@@ -161,9 +163,9 @@ private fun DayStrip(day: Long, onPick: (Long) -> Unit) {
             val isOn = today + i == day
             val spoken = date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL).withLocale(locale))
             Pressable({ onPick(today + i) }, Modifier.remembersFocus("day:$i", first = isOn), RoundedCornerShape(12.dp), grows = false, label = spoken) { focused ->
-                val white = if (LocalMetrics.current.isTv) focused else isOn
+                val white = LocalMetrics.current.isTv && focused
                 val ink = if (white) Palette.onWhite else Palette.text
-                Column(Modifier.width(72.dp).height(52.dp).background(if (white) Color.White else if (isOn) Palette.raised else Color.Transparent), Arrangement.Center, Alignment.CenterHorizontally) {
+                Column(Modifier.width(72.dp).height(52.dp).background(if (white) Color.White else if (isOn) Palette.chosen else Color.Transparent), Arrangement.Center, Alignment.CenterHorizontally) {
                     Text(if (i == 0L) stringResource(R.string.sport_today) else date.dayOfWeek.getDisplayName(TextStyle.SHORT, locale), color = ink, style = Type.small, maxLines = 1)
                     Text("${date.dayOfMonth}", color = ink, style = Type.section)
                 }

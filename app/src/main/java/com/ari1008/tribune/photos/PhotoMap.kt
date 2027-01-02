@@ -140,7 +140,7 @@ fun PhotoMapPage(server: MediaServer, library: String, navigator: Navigator) {
 }
 
 @Composable
-private fun WorldMap(placed: PlacedPhotos, onOpen: (PhotoSpot) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(Palette.surface)) {
+private fun WorldMap(placed: PlacedPhotos, onOpen: (PhotoSpot) -> Unit) = BoxWithConstraints(Modifier.fillMaxSize().clipToBounds().background(Palette.panel)) {
     val m = LocalMetrics.current
     val density = LocalDensity.current
     val focus = LocalFocusManager.current

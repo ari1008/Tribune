@@ -80,7 +80,7 @@ fun InvitePage(app: TribuneApp, navigator: Navigator) {
             val url = Invitation.address(addresses[id].orEmpty())
             val through = machine(home)
             when {
-                url == null -> Text(stringResource(R.string.invite_address_wrong), color = Palette.progress)
+                url == null -> Text(stringResource(R.string.invite_address_wrong), color = Palette.error)
                 through != null -> Text(stringResource(R.string.invite_tailscale, through), color = Palette.secondary, style = Type.small)
                 Invitation.isAtHome(url) -> Text(stringResource(R.string.invite_at_home), color = Palette.secondary, style = Type.small)
             }

@@ -106,7 +106,7 @@ private fun NewCode(heading: Int, about: Int, button: Int, onChosen: (String) ->
     Field(code, { code = digits(it) }, stringResource(R.string.adult_code), KeyboardType.NumberPassword, modifier = Modifier.remembersFocus("code", first = true))
     Field(again, { again = digits(it) }, stringResource(R.string.adult_code_again), KeyboardType.NumberPassword, last = true, onDone = ::submit)
     ActionButton(stringResource(button), ::submit, Modifier.fillMaxWidth(), main = true, enabled = LockCode.isValid(code) && code == again)
-    if (differ) Text(stringResource(R.string.adult_codes_differ), color = Palette.progress)
+    if (differ) Text(stringResource(R.string.adult_codes_differ), color = Palette.error)
 }
 
 @Composable
@@ -118,8 +118,8 @@ private fun TypeCode(about: Int, onOpen: (String) -> LockCode.Attempt) = Form {
     Field(code, { code = digits(it) }, stringResource(R.string.adult_code), KeyboardType.NumberPassword, modifier = Modifier.remembersFocus("code", first = true), last = true, onDone = ::submit)
     ActionButton(stringResource(R.string.adult_open_button), ::submit, Modifier.fillMaxWidth(), main = true, enabled = LockCode.isValid(code))
     when (val a = answer) {
-        LockCode.Attempt.Wrong -> Text(stringResource(R.string.adult_wrong), color = Palette.progress)
-        is LockCode.Attempt.TooSoon -> Text(stringResource(R.string.adult_wait, ((a.until - System.currentTimeMillis()) / 1000).coerceAtLeast(1).toInt()), color = Palette.progress)
+        LockCode.Attempt.Wrong -> Text(stringResource(R.string.adult_wrong), color = Palette.error)
+        is LockCode.Attempt.TooSoon -> Text(stringResource(R.string.adult_wait, ((a.until - System.currentTimeMillis()) / 1000).coerceAtLeast(1).toInt()), color = Palette.error)
         else -> Unit
     }
 }

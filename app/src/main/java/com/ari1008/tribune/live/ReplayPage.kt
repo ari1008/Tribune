@@ -185,7 +185,7 @@ private fun StationLine(station: ReplayStation, isOpen: Boolean, spot: Modifier,
     val m = LocalMetrics.current
     Pressable(onClick, spot.fillMaxWidth().semantics { selected = isOpen }, RoundedCornerShape(12.dp), grows = false, outlined = false) { focused ->
         val lit = focused && m.isTv
-        Row(Modifier.fillMaxWidth().background(if (lit) Color.White else if (isOpen) Palette.raised else Color.Transparent).padding(8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().background(if (lit) Color.White else if (isOpen) Palette.chosen else Color.Transparent).padding(8.dp), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
             Logo(station.channel, null, if (m.isTv) 38.dp else 44.dp)
             Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
                 Text(if (station.days > 1) stringResource(R.string.replay_days, station.days) else stringResource(R.string.replay_one_day), color = if (lit) SOFT_ON_WHITE else Palette.secondary, style = Type.note, maxLines = 1)

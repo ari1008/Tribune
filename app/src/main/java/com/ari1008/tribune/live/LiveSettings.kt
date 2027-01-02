@@ -87,7 +87,7 @@ fun LiveSettingsPage(app: TribuneApp, navigator: Navigator) {
                 for (guide in state.backups) Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(guide.name, style = Type.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        if (guide.key in state.failedGuides) Text(stringResource(R.string.live_guide_failed), color = Palette.progress, style = Type.small)
+                        if (guide.key in state.failedGuides) Text(stringResource(R.string.live_guide_failed), color = Palette.error, style = Type.small)
                     }
                     RoundButton(Icons.delete, stringResource(R.string.remove), { live.changeBackups(state.backups - guide) }, size = 40.dp)
                 }

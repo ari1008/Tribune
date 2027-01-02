@@ -94,7 +94,7 @@ fun WhoPage(app: TribuneApp) {
                         }
                     }
                     opening?.let { Text(stringResource(R.string.people_opening, it.name), color = Palette.secondary) }
-                    refusal?.let { Text(explain(it), Modifier.widthIn(max = 460.dp), Palette.progress, textAlign = TextAlign.Center) }
+                    refusal?.let { Text(explain(it), Modifier.widthIn(max = 460.dp), Palette.error, textAlign = TextAlign.Center) }
                     if (canLeave) ActionButton(stringResource(R.string.cancel), store::cancel)
                 }
                 isProving -> Prove(app) { isProving = false }
@@ -139,6 +139,6 @@ private fun Prove(app: TribuneApp, onDone: () -> Unit) {
     Text(stringResource(R.string.people_code_forgot), style = Type.section)
     Text(stringResource(R.string.people_code_forgot_about, app.homeAccounts.joinToString(", ") { "${it.userName} · ${it.serverName}" }), Modifier.widthIn(max = 460.dp), Palette.secondary, textAlign = TextAlign.Center)
     ActionButton(stringResource(R.string.cancel), onDone)
-    if (isOther) Text(stringResource(R.string.people_code_forgot_other), Modifier.widthIn(max = 460.dp), Palette.progress, textAlign = TextAlign.Center)
+    if (isOther) Text(stringResource(R.string.people_code_forgot_other), Modifier.widthIn(max = 460.dp), Palette.error, textAlign = TextAlign.Center)
     SignInForms(app, needsPassword = true, asks = null) { account -> if (app.provedFirst(account)) onDone() else isOther = true }
 }

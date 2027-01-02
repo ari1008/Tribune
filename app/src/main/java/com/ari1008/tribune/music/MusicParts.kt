@@ -121,7 +121,7 @@ fun SongLine(app: TribuneApp, song: Song, navigator: Navigator, number: String? 
 private fun Marks(app: TribuneApp, song: Song) {
     val all = app.downloads.all.collectAsStateWithLifecycle()
     val isHere by remember(song.id) { derivedStateOf { all.value.any { it.title.id == song.id && it.state == DownloadState.DONE && it.owner == app.downloads.owner(app.server.value, song.id) } } }
-    if (song.favorite) Icon(Icons.heart, stringResource(R.string.music_favorite), Modifier.size(16.dp), Palette.progress)
+    if (song.favorite) Icon(Icons.heart, stringResource(R.string.music_favorite), Modifier.size(16.dp), Palette.error)
     if (isHere) Icon(Icons.downloaded, stringResource(R.string.downloaded), Modifier.size(16.dp), Palette.secondary)
 }
 
@@ -191,7 +191,7 @@ fun PlaylistSheet(app: TribuneApp, near: String, songs: suspend () -> List<Song>
 fun MusicBar(app: TribuneApp, modifier: Modifier = Modifier, onOpen: () -> Unit) {
     val music = app.music
     val song = music.song ?: return
-    Column(modifier.fillMaxWidth().background(Palette.raised)) {
+    Column(modifier.fillMaxWidth().background(Palette.raisedPanel)) {
         ProgressLine(if (music.durationMs > 0) music.positionMs.toFloat() / music.durationMs else 0f, Modifier.height(2.dp))
         Row(Modifier.padding(horizontal = if (LocalMetrics.current.isTv) LocalMetrics.current.margin else 0.dp), verticalAlignment = Alignment.CenterVertically) {
             Pressable(onOpen, Modifier.weight(1f), RoundedCornerShape(6.dp), grows = false) {

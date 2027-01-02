@@ -54,8 +54,10 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -127,17 +129,17 @@ fun Pressable(
     ) { content(focused) }
 }
 
-/** The white button of a page, or a grey one beside it. */
+/** The violet button of a page, or one of clear glass beside it. On a TV, white is where the remote is. */
 @Composable
 fun ActionButton(
     text: String, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, main: Boolean = false, enabled: Boolean = true,
 ) {
     val m = LocalMetrics.current
-    Pressable(onClick, modifier, RoundedCornerShape(m.corner), outlined = false, enabled = enabled, stretches = true) { focused ->
-        val white = if (m.isTv) focused else main
+    Pressable(onClick, modifier, CircleShape, outlined = false, enabled = enabled, stretches = true) { focused ->
+        val white = m.isTv && focused
         val ink = if (white) Palette.onWhite else Palette.text
         Row(
-            Modifier.background(if (white) Color.White else Palette.raised).defaultMinSize(minHeight = m.button).padding(horizontal = if (m.isTv) 15.dp else 18.dp),
+            Modifier.background(if (white) Color.White else if (main) Palette.main else Palette.raised).edged(!white, main).defaultMinSize(minHeight = m.button).padding(horizontal = if (m.isTv) 15.dp else 18.dp),
             Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally), Alignment.CenterVertically,
         ) {
             if (icon != null) Icon(icon, null, Modifier.size(if (m.isTv) 17.dp else 20.dp), ink)
@@ -146,10 +148,13 @@ fun ActionButton(
     }
 }
 
+/** The thin line around a button of glass, violet around a violet one. */
+private fun Modifier.edged(isOn: Boolean, violet: Boolean) = if (!isOn) this else if (violet) border(0.75.dp, Palette.mainEdge, CircleShape) else border(0.75.dp, Palette.edge, CircleShape)
+
 @Composable
 fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, size: Dp = LocalMetrics.current.chip, tint: Color = Palette.surface, ink: Color = Palette.text) {
     Pressable(onClick, modifier, CircleShape, outlined = false, label = label) { focused ->
-        Box(Modifier.size(size).background(if (focused) Color.White else tint), Alignment.Center) {
+        Box(Modifier.size(size).background(if (focused) Color.White else tint).edged(!focused && tint != Color.Transparent, false), Alignment.Center) {
             Icon(icon, null, Modifier.size(size * 0.5f), if (focused) Palette.onWhite else ink)
         }
     }
@@ -159,9 +164,8 @@ fun RoundButton(icon: ImageVector, label: String, onClick: () -> Unit, modifier:
 fun Chip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier, icon: ImageVector? = null, onLong: (() -> Unit)? = null) {
     val m = LocalMetrics.current
     Pressable(onClick, modifier.semantics { this.selected = selected }, CircleShape, outlined = false, onLongClick = onLong) { focused ->
-        // On a TV white is where the remote is, so the chosen chip is only lighter.
-        val white = if (m.isTv) focused else selected
-        Box(Modifier.background(if (white) Color.White else if (selected) Palette.raised else Palette.surface).defaultMinSize(minHeight = m.chip).padding(horizontal = if (m.isTv) 14.dp else 18.dp), Alignment.Center) {
+        val white = m.isTv && focused
+        Box(Modifier.background(if (white) Color.White else if (selected) Palette.chosen else Palette.surface).edged(!white, selected).defaultMinSize(minHeight = m.chip).padding(horizontal = if (m.isTv) 14.dp else 18.dp), Alignment.Center) {
             val ink = if (white) Palette.onWhite else Palette.text
             Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (icon != null) Icon(icon, null, Modifier.size(if (m.isTv) 15.dp else 18.dp), ink)
@@ -201,9 +205,16 @@ fun ProgressLine(progress: Float, modifier: Modifier = Modifier) {
 }
 
 /** A dark veil toward the bottom, so that text reads on any picture. */
-fun Modifier.shadeBottom(color: Color = Palette.background, from: Float = 0.35f) = drawWithContent {
+fun Modifier.shadeBottom(color: Color = Palette.overPicture, from: Float = 0.35f) = drawWithContent {
     drawContent()
     drawRect(Brush.verticalGradient(from to Color.Transparent, 1f to color))
+}
+
+/** A wide picture darkens toward the bottom, then goes out into the lights of the page. */
+fun Modifier.meltBottom(from: Float = 0.35f) = graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }.drawWithContent {
+    drawContent()
+    drawRect(Brush.verticalGradient(from to Color.Transparent, 1f to Palette.background.copy(alpha = 0.85f)))
+    drawRect(Brush.verticalGradient(0.62f to Color.Black, 1f to Color.Transparent), blendMode = BlendMode.DstIn)
 }
 
 /** What scrolls under the clock of a phone darkens, so that the clock can be read. */
@@ -225,32 +236,28 @@ fun Modifier.shadeStart(color: Color = Palette.background) = drawWithContent {
     drawRect(Brush.horizontalGradient(0f to color.copy(alpha = 0.9f), 0.7f to Color.Transparent))
 }
 
-/** The heading of a row, and what leads to all of it. */
 @Composable
-fun SectionTitle(text: String, modifier: Modifier = Modifier, /** In grey beside it. */ aside: String? = null, onAll: (() -> Unit)? = null) {
+internal fun HueMark(hue: Hue) { val tv = LocalMetrics.current.isTv; Box(Modifier.size(if (tv) 4.dp else 5.dp, if (tv) 13.dp else 16.dp).background(hue.color, CircleShape)) }
+
+/** The heading of a row: the mark of its kind, its name, and what leads to all of it. */
+@Composable
+fun SectionTitle(text: String, modifier: Modifier = Modifier, /** In grey beside it. */ aside: String? = null, hue: Hue = Hue.PLAIN, onAll: (() -> Unit)? = null) {
     val m = LocalMetrics.current
-    if (aside != null) return Row(modifier.fillMaxWidth().padding(horizontal = m.margin), Arrangement.spacedBy(10.dp)) {
-        Text(text, Modifier.alignByBaseline(), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Text(aside, Modifier.alignByBaseline(), Palette.secondary, style = Type.note, maxLines = 1)
-    }
-    if (onAll == null) return Text(text, modifier.padding(horizontal = m.margin), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
-    Row(modifier.fillMaxWidth().padding(start = m.margin, end = m.margin - 8.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Text(text, Modifier.weight(1f), style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        Pressable(onAll, grows = false) {
-            Row(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-                Text(stringResource(R.string.see_all), color = Palette.secondary, style = Type.card)
-                Icon(Icons.chevron, null, Modifier.size(18.dp), Palette.secondary)
-            }
-        }
+    val inset = LocalInset.current ?: m.margin
+    Row(modifier.fillMaxWidth().padding(start = inset, end = if (onAll == null) inset else inset - 8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        HueMark(hue)
+        Text(text, if (aside == null) Modifier.weight(1f) else Modifier, style = Type.section, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        if (aside != null) Text(aside, color = Palette.secondary, style = Type.note, maxLines = 1)
+        if (onAll != null) Pressable(onAll, grows = false) { Text(stringResource(R.string.see_all), Modifier.padding(horizontal = 8.dp, vertical = 6.dp), Palette.secondary, style = Type.detail) }
     }
 }
 
 /** A row of titles: wide pictures with their progress, or posters. */
 @Composable
-fun TitleRow(id: String, heading: String, titles: List<Title>, wide: Boolean, onOpen: (Title) -> Unit) {
+fun TitleRow(id: String, heading: String, titles: List<Title>, wide: Boolean, hue: Hue = Hue.PLAIN, onAll: (() -> Unit)? = null, onOpen: (Title) -> Unit) {
     val m = LocalMetrics.current
-    Column(Modifier.padding(top = m.rowGap)) {
-        SectionTitle(heading)
+    GlassCard {
+        SectionTitle(heading, hue = hue, onAll = onAll)
         Shelf {
             items(titles, key = { it.id }) { title ->
                 val spot = Modifier.remembersFocus("$id:${title.id}")
@@ -280,8 +287,8 @@ fun ResumeCard(title: Title, spot: Modifier = Modifier, onClick: () -> Unit) {
 
 @Composable
 fun ResumeRow(id: String, titles: List<Title>, onOpen: (Title) -> Unit) {
-    Column(Modifier.padding(top = LocalMetrics.current.rowGap)) {
-        SectionTitle(stringResource(R.string.continue_watching))
+    GlassCard {
+        SectionTitle(stringResource(R.string.continue_watching), hue = Hue.RESUME)
         Shelf { items(titles, key = { it.id }) { title -> ResumeCard(title, Modifier.remembersFocus("$id:${title.id}")) { onOpen(title) } } }
     }
 }

@@ -70,7 +70,7 @@ fun CodePad(note: String?, onCode: (String) -> Unit) {
             repeat(PeopleStore.CODE_LENGTH) { i -> Box(Modifier.size(14.dp).background(if (i < typed.length) Color.White else Color.Transparent, CircleShape).border(1.5.dp, Color.White, CircleShape)) }
         }
         // Always there, so that the keys do not move under the finger.
-        Text(note ?: " ", color = Palette.progress, textAlign = TextAlign.Center)
+        Text(note ?: " ", color = Palette.error, textAlign = TextAlign.Center)
         for (row in listOf(listOf(1, 2, 3), listOf(4, 5, 6), listOf(7, 8, 9))) Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             for (digit in row) Pressable({ press(digit) }, if (digit == 5) Modifier.focusRequester(five) else Modifier, CircleShape, outlined = false) { focused ->
                 Box(Modifier.size(size).background(if (focused) Color.White else Palette.surface), Alignment.Center) { Text("$digit", color = if (focused) Palette.onWhite else Palette.text, style = Type.section) }

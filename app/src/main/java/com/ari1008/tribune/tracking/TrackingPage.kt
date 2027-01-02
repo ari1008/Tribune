@@ -74,7 +74,7 @@ fun TrackingPage(app: TribuneApp, navigator: Navigator) {
                 if (!service.hasLikes) Text(stringResource(R.string.tracking_no_likes, service.title), color = Palette.secondary)
                 ActionButton(stringResource(R.string.online_disconnect), { hub.disconnect(service) }, first)
             } else {
-                if (service in state.expired) Text(stringResource(R.string.tracking_signed_out), color = Palette.progress)
+                if (service in state.expired) Text(stringResource(R.string.tracking_signed_out), color = Palette.error)
                 Connect(app, service, people.isManager, lead, first)
             }
         }
@@ -155,7 +155,7 @@ private fun Connect(app: TribuneApp, service: TrackingService, isManager: Boolea
         return
     }
     if (!isTyping) {
-        error?.let { Text(explain(it), color = Palette.progress) }
+        error?.let { Text(explain(it), color = Palette.error) }
         when {
             id != null -> Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 ActionButton(stringResource(if (work != null) R.string.online_connecting else R.string.online_connect), { connect(id) }, spot, main = true)
@@ -169,7 +169,7 @@ private fun Connect(app: TribuneApp, service: TrackingService, isManager: Boolea
     for (step in if (service == TrackingService.TRAKT) TRAKT_STEPS else SIMKL_STEPS) Text(stringResource(step), color = Palette.secondary)
     if (isTv) { Text(service.register.removePrefix("https://"), style = Type.label); QrCode(service.register, service.register, 150.dp) }
     else ActionButton(stringResource(R.string.tracking_create, service.title), { runCatching { browser.openUri(service.register) } })
-    error?.let { Text(explain(it), color = Palette.progress) }
+    error?.let { Text(explain(it), color = Palette.error) }
     Field(typed, { typed = it }, stringResource(R.string.tracking_client_id), KeyboardType.Ascii, last = true, onDone = { connect(typed) })
     Text(stringResource(R.string.tracking_client_about), color = Palette.secondary, style = Type.small)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {

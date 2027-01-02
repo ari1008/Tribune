@@ -46,6 +46,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -136,24 +137,25 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
     Box(Modifier.fillMaxSize()) {
         PageScroll { LazyColumn(Modifier.fillMaxSize().shadeClock(), list, PaddingValues(bottom = 32.dp)) {
             item("top") { Top(detail, version, main) }
-            title.overview?.let { text -> item("overview") { Overview(text) } }
-            item("actions") { QuickActions(app, source, title, target, navigator) }
+            title.overview?.let { text -> item("overview") { GlassCard(top = 16.dp) { Overview(text) } } }
+            item("actions") { GlassCard(top = 12.dp) { QuickActions(app, source, title, target, navigator) } }
             if (detail.versions.isNotEmpty() || places.isNotEmpty()) item("source") {
                 SourceLine(places, title, detail.versions, version, { version = it }) { navigator.replace(Page.Detail(it)) }
             }
             if (seasons.isNotEmpty()) {
-                item("seasons") { SeasonsHeading(seasons, season) { season = it } }
-                if (episodes.isEmpty() && loaded?.value != null) item("none") { Text(stringResource(R.string.no_episodes), Modifier.padding(horizontal = m.margin, vertical = 8.dp), Palette.secondary) }
+                item("seasons") { Box(Modifier.padding(top = m.rowGap).glassPart(isFirst = true, isLast = episodes.isEmpty() && loaded?.value == null)) { SeasonsHeading(seasons, season) { season = it } } }
+                if (episodes.isEmpty() && loaded?.value != null) item("none") { Text(stringResource(R.string.no_episodes), Modifier.glassPart(isLast = true).fillMaxWidth().padding(horizontal = m.inset, vertical = 12.dp), Palette.secondary) }
             }
-            if (m.isPhone) items(episodes, key = { "episode:${it.id}" }) { EpisodeLine(app, it, elsewhere(it), it.id == nextUp?.id, navigator) { navigator.open(Page.Play(it.id)) } }
-            else if (episodes.isNotEmpty()) item("episodes") { EpisodeRow(app, episodes, nextUp, elsewhere, navigator) }
+            // One line of the list each: a season can have hundreds, and only those in sight are drawn.
+            if (m.isPhone) items(episodes, key = { "episode:${it.id}" }) { Box(Modifier.glassPart(isFirst = seasons.isEmpty() && it === episodes.first(), isLast = it === episodes.last())) { EpisodeLine(app, it, elsewhere(it), it.id == nextUp?.id, navigator) { navigator.open(Page.Play(it.id)) } } }
+            else if (episodes.isNotEmpty()) item("episodes") { Box(Modifier.glassPart(isFirst = seasons.isEmpty(), isLast = true)) { CompositionLocalProvider(LocalInset provides m.inset) { EpisodeRow(app, episodes, nextUp, elsewhere, navigator) } } }
             if (extras.isNotEmpty()) item("extras") { ExtrasRow(extras) { navigator.open(Page.Play(it.id, atMs = 0)) } }
-            if (similar.isNotEmpty()) item("similar") { TitleRow("similar", stringResource(R.string.similar), similar, wide = false) { navigator.open(Page.Detail(it.id)) } }
+            if (similar.isNotEmpty()) item("similar") { TitleRow("similar", stringResource(R.string.similar), similar, wide = false, Hue.COLLECTIONS) { navigator.open(Page.Detail(it.id)) } }
             if (detail.people.isNotEmpty()) item("people") { People(detail.people) { navigator.open(Page.Person(it.id, it.name)) } }
             else if (detail.cast.isNotEmpty() || detail.directors.isNotEmpty()) item("names") {
-                Column(Modifier.padding(top = m.rowGap), Arrangement.spacedBy(8.dp)) {
+                GlassCard {
                     SectionTitle(stringResource(R.string.cast))
-                    Column(Modifier.padding(horizontal = m.margin).widthIn(max = 720.dp), Arrangement.spacedBy(6.dp)) {
+                    Column(Modifier.padding(horizontal = inset, vertical = 8.dp).widthIn(max = 720.dp), Arrangement.spacedBy(6.dp)) {
                         if (detail.directors.isNotEmpty()) Text(stringResource(R.string.directed_by, detail.directors.joinToString(", ")), color = Palette.secondary, style = Type.detail)
                         if (detail.cast.isNotEmpty()) Text(stringResource(R.string.played_by, detail.cast.take(12).joinToString(", ")), color = Palette.secondary, style = Type.detail)
                     }
@@ -161,7 +163,7 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
             }
             item("facts") { Facts(detail, detail.versions.firstOrNull { it.id == version } ?: detail.versions.firstOrNull(), ratings) }
         } }
-        if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.background.copy(alpha = 0.6f))
+        if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.overPicture)
     }
 }
 
@@ -169,7 +171,7 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
 @Composable
 fun RatingsRow(ratings: List<Rating>) {
     val locale = LocalConfiguration.current.locales[0]
-    FlowRow(Modifier.padding(horizontal = LocalMetrics.current.margin, vertical = 10.dp), Arrangement.spacedBy(24.dp), Arrangement.spacedBy(10.dp)) {
+    FlowRow(Modifier.padding(horizontal = inset, vertical = 10.dp), Arrangement.spacedBy(24.dp), Arrangement.spacedBy(10.dp)) {
         for (rating in ratings) Column(Modifier.semantics(mergeDescendants = true) {}) {
             Text(rating.text(locale), style = Type.section)
             Text(rating.source.about?.let { stringResource(it) } ?: rating.source.title, color = Palette.secondary, style = Type.small)
@@ -192,7 +194,7 @@ private fun Top(detail: TitleDetail, version: String?, buttons: @Composable () -
     val height = when (m.form) { Form.PHONE -> (screen.screenHeightDp * 0.46f).coerceIn(300f, 440f).dp; Form.TABLET -> (screen.screenHeightDp * 0.5f).coerceIn(380f, 620f).dp; Form.TV -> 340.dp }
     Column {
         Box(Modifier.fillMaxWidth().height(height)) {
-            Artwork(title.backdrop ?: title.poster, screen.screenWidthDp.dp, "", Modifier.fillMaxSize().then(if (m.isPhone) Modifier else Modifier.shadeStart()).shadeBottom())
+            Artwork(title.backdrop ?: title.poster, screen.screenWidthDp.dp, "", Modifier.fillMaxSize().then(if (m.isPhone) Modifier else Modifier.shadeStart()).meltBottom())
             Column(Modifier.align(Alignment.BottomStart).padding(horizontal = m.margin).widthIn(max = if (m.isTv) 620.dp else 560.dp), Arrangement.spacedBy(if (m.isTv) 6.dp else 8.dp)) {
                 if (title.kind == Kind.EPISODE) {
                     Text(title.seriesName.orEmpty(), color = Palette.secondary, style = Type.label)
@@ -242,7 +244,7 @@ private fun Overview(text: String) {
     val m = LocalMetrics.current
     var whole by rememberSaveable { mutableStateOf(false) }
     var isCut by remember { mutableStateOf(false) }
-    Column(Modifier.padding(horizontal = m.margin).padding(top = 14.dp).widthIn(max = if (m.isTv) 620.dp else 720.dp)) {
+    Column(Modifier.padding(horizontal = inset).padding(bottom = 8.dp).widthIn(max = if (m.isTv) 620.dp else 720.dp)) {
         Text(text, style = Type.body, maxLines = if (whole) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis, onTextLayout = { if (!whole) isCut = it.hasVisualOverflow })
         if (isCut) Pressable({ whole = !whole }, Modifier.remembersFocus("overview"), grows = false) { Text(stringResource(if (whole) R.string.less_short else R.string.more_short), Modifier.padding(vertical = 6.dp, horizontal = 2.dp), Palette.secondary, style = Type.label) }
     }
@@ -255,7 +257,7 @@ private fun QuickAction(text: String, icon: ImageVector, spot: Modifier, isOn: B
     Pressable(onClick, spot.semantics { selected = isOn }, RoundedCornerShape(12.dp), outlined = false) { focused ->
         val white = focused && m.isTv
         val ink = if (white) Palette.onWhite else Palette.text
-        Column(Modifier.background(if (white) Color.White else Color.Transparent).widthIn(min = if (m.isTv) 58.dp else 68.dp).padding(horizontal = 8.dp, vertical = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
+        Column(Modifier.background(if (white) Color.White else if (isOn) Palette.chosen else Palette.surface).widthIn(min = if (m.isTv) 58.dp else 72.dp).padding(horizontal = 8.dp, vertical = 8.dp), Arrangement.spacedBy(6.dp), Alignment.CenterHorizontally) {
             Icon(icon, null, Modifier.size(if (m.isTv) 18.dp else 24.dp), ink)
             Text(text, color = ink, style = Type.note, maxLines = 1)
         }
@@ -275,7 +277,7 @@ private fun QuickActions(app: TribuneApp, source: TitleSource, title: Title, tar
     val problem = rememberProblemTarget(app, source as? MediaServer, title)
     var isReporting by remember { mutableStateOf(false) }
     var told by remember(title.id) { mutableStateOf(emptySet<Problem>()) }
-    FlowRow(Modifier.padding(horizontal = m.margin - 8.dp).padding(top = 10.dp), Arrangement.spacedBy(4.dp)) {
+    FlowRow(Modifier.padding(horizontal = inset - 4.dp).padding(bottom = 6.dp), Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp)) {
         if (wished != null && title.isWhole && !title.ids.isEmpty) QuickAction(stringResource(R.string.my_list), if (isWished) Icons.check else Icons.plus, Modifier.remembersFocus("list"), isWished) { scope.launch { runCatching { app.myList.set(title, !isWished) } } }
         QuickAction(stringResource(R.string.mark_watched), if (played) Icons.checkFilled else Icons.checkCircle, Modifier.remembersFocus("played"), played) {
             played = !played
@@ -364,8 +366,9 @@ private fun SourceLine(places: List<TitleCopy>, title: Title, versions: List<Ver
 private fun SeasonsHeading(seasons: List<Title>, chosen: String?, onPick: (String) -> Unit) {
     val m = LocalMetrics.current
     var isOpen by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = m.margin).padding(top = m.rowGap - 6.dp, bottom = 6.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Text(stringResource(R.string.episodes), style = Type.section)
+    Row(Modifier.fillMaxWidth().padding(horizontal = m.inset).padding(top = m.inset, bottom = 6.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        HueMark(Hue.SHOWS)
+        Text(stringResource(R.string.episodes), Modifier.weight(1f), style = Type.section)
         val season = seasons.firstOrNull { it.id == chosen } ?: return@Row
         if (seasons.size > 1) Chip(seasonName(season), false, { isOpen = true }, Modifier.remembersFocus("season"), Icons.down)
         else Text(seasonName(season), color = Palette.secondary, style = Type.label)
@@ -379,8 +382,8 @@ private fun SeasonsHeading(seasons: List<Title>, chosen: String?, onPick: (Strin
 @Composable
 private fun ExtrasRow(extras: List<Title>, onPlay: (Title) -> Unit) {
     val m = LocalMetrics.current
-    Column(Modifier.padding(top = m.rowGap)) {
-        SectionTitle(stringResource(R.string.extras))
+    GlassCard {
+        SectionTitle(stringResource(R.string.extras), hue = Hue.LIVE)
         Shelf { items(extras, key = { it.id }) { one ->
             Column(Modifier.width(m.wideCard)) {
                 Pressable({ onPlay(one) }, Modifier.fillMaxWidth().aspectRatio(16f / 9f).remembersFocus("extra:${one.id}"), label = one.name) {
@@ -413,10 +416,10 @@ private fun Facts(detail: TitleDetail, version: Version?, ratings: List<Rating>)
         version?.let { languages(it.texts) }?.let { R.string.fact_texts to it },
     )
     if (lines.isEmpty() && ratings.isEmpty()) return
-    Column(Modifier.padding(top = m.rowGap), Arrangement.spacedBy(12.dp)) {
+    GlassCard {
         SectionTitle(stringResource(R.string.information))
         if (ratings.isNotEmpty()) RatingsRow(ratings)
-        for (row in lines.chunked(if (m.isPhone) 2 else 3)) Row(Modifier.padding(horizontal = m.margin), Arrangement.spacedBy(16.dp)) {
+        for (row in lines.chunked(if (m.isPhone) 2 else 3)) Row(Modifier.padding(horizontal = inset, vertical = 6.dp), Arrangement.spacedBy(16.dp)) {
             for ((name, value) in row) Column(Modifier.weight(1f).semantics(mergeDescendants = true) {}, Arrangement.spacedBy(2.dp)) {
                 Text(stringResource(name), color = Palette.secondary, style = Type.note)
                 Text(value, style = Type.detail)
@@ -444,7 +447,7 @@ private fun RateAction(app: TribuneApp, title: Title) {
 
 @Composable
 private fun EpisodeLine(app: TribuneApp, episode: Title, server: String?, isNext: Boolean, navigator: Navigator, onPlay: () -> Unit) {
-    Pressable(onPlay, Modifier.fillMaxWidth().padding(horizontal = LocalMetrics.current.margin, vertical = 6.dp)) {
+    Pressable(onPlay, Modifier.fillMaxWidth().padding(horizontal = LocalMetrics.current.inset, vertical = 7.dp)) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.width(132.dp).aspectRatio(16f / 9f).clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp))) {
@@ -508,7 +511,7 @@ private fun EpisodeRow(app: TribuneApp, episodes: List<Title>, nextUp: Title?, s
 @Composable
 private fun People(people: List<Person>, onOpen: (Person) -> Unit) {
     val m = LocalMetrics.current
-    Column(Modifier.padding(top = m.rowGap)) {
+    GlassCard {
         SectionTitle(stringResource(R.string.cast))
         Shelf {
             items(people, key = { it.id }) { person ->

@@ -112,7 +112,7 @@ private fun poster(title: WidgetTitle, path: String?): Bitmap {
     val canvas = Canvas(whole)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
     canvas.clipPath(Path().apply { addRoundRect(RectF(0f, 0f, 200f, 300f), 18f, 18f, Path.Direction.CW) })
-    canvas.drawColor(0xFF2C2C30.toInt())
+    canvas.drawColor(0xFF2E2A37.toInt())
     path?.let(BitmapFactory::decodeFile)?.let { image ->
         val scale = maxOf(200f / image.width, 300f / image.height)
         val x = (200 - image.width * scale) / 2; val y = (300 - image.height * scale) / 2

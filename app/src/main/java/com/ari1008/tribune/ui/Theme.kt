@@ -16,6 +16,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.ReadOnlyComposable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
@@ -25,17 +26,34 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-/** The black and red palette approved for Tribune. Red is for progress and the live badge, white for the main button. */
+/**
+ * Dark violet with soft lights, clear glass on it, violet for what to do next, lilac for how far something is. Red is left
+ * to what is live or records, and white to where the remote is. The same colours as on Apple's devices.
+ */
 object Palette {
-    val background = Color(0xFF0B0B0C)
-    val surface = Color(0xFF1C1C1F)
-    val raised = Color(0xFF303035)
-    val text = Color(0xFFF5F5F5)
-    val secondary = Color(0xFFABABB2)
+    /** Under every page; `Backdrop` draws the lights over it. */
+    val background = Color(0xFF1B1725)
+    /** Glass on the page: a card, a chip, a field. See-through: what hides something wears [panel]. */
+    val surface = Color.White.copy(alpha = 0.085f)
+    /** Glass on a card, and the button beside the main one. */
+    val raised = Color.White.copy(alpha = 0.14f)
+    /** [surface] and [raised] over the background, solid. */
+    val panel = Color(0xFF2E2A37)
+    val raisedPanel = Color(0xFF3B3743)
+    /** Dark glass over a picture or what scrolls. */
+    val overPicture = Color(0xD9221D2D)
+    val edge = Brush.verticalGradient(listOf(Color.White.copy(alpha = 0.28f), Color.White.copy(alpha = 0.11f)))
+    val text = Color.White
+    val secondary = Color(0xFFC9C4D6)
     val onWhite = Color(0xFF0B0B0C)
-    val progress = Color(0xFFFF4B3E)
-    val track = Color(0xFF5A5A60)
+    /** The main button of a page, then the chosen chip, and the line around both. */
+    val main = Color(0xFF7F62D0)
+    val chosen = Color(0xFF6752A0)
+    val mainEdge = Color(0x80D8C8FF)
+    val progress = Color(0xFFC3ADFF)
+    val track = Color.White.copy(alpha = 0.22f)
     val live = Color(0xFFD42A1E)
+    val error = Color(0xFFFF7F8C)
 }
 
 enum class Form { PHONE, TABLET, TV }
@@ -52,8 +70,11 @@ data class Metrics(
 ) {
     val isTv get() = form == Form.TV
     val isPhone get() = form == Form.PHONE
-    /** The corners of a button. */
     val corner get() = if (isTv) 8.dp else 12.dp
+    /** From the side of a card to what it holds. */
+    val inset get() = if (isTv) 16.dp else 14.dp
+    /** From the side of the screen to a card. */
+    val cardMargin get() = if (isTv) 32.dp else margin - 4.dp
 }
 
 val LocalMetrics = staticCompositionLocalOf<Metrics> { error("No metrics") }
@@ -70,7 +91,7 @@ class Styles(private val form: Form) {
     val page = TextStyle(fontSize = size(28, 32, 21.0), fontWeight = FontWeight.Bold)
     /** What a page is about, where the picture beside it leaves less room. */
     val heading = size(24, 30, 22.0).let { TextStyle(fontSize = it, fontWeight = FontWeight.Bold, lineHeight = it * 1.15f) }
-    val section = TextStyle(fontSize = size(20, 20, 15.5), fontWeight = FontWeight.Bold)
+    val section = TextStyle(fontSize = size(17, 17, 14.5), fontWeight = FontWeight.SemiBold)
     val button = TextStyle(fontSize = size(16, 16, 14.5), fontWeight = FontWeight.SemiBold)
     val body = size(17, 17, 13.5).let { TextStyle(fontSize = it, lineHeight = it * 1.32f) }
     /** The line of facts under a title. */
@@ -98,13 +119,13 @@ fun TribuneTheme(content: @Composable () -> Unit) {
     val form = if (television) Form.TV else if (narrowest >= 600) Form.TABLET else Form.PHONE
     val styles = remember(form) { Styles(form) }
     val metrics = when (form) {
-        Form.TV -> Metrics(form, 40.dp, 20.dp, 20.dp, 205.dp, 160.dp, 130.dp, 124.dp, 33.dp, 32.dp, 26.dp, still)
-        Form.TABLET -> Metrics(form, 20.dp, 8.dp, 12.dp, 260.dp, 240.dp, 146.dp, 146.dp, 48.dp, 44.dp, 30.dp, still)
-        Form.PHONE -> Metrics(form, 20.dp, 8.dp, 12.dp, 210.dp, 210.dp, 118.dp, 100.dp, 48.dp, 44.dp, 30.dp, still)
+        Form.TV -> Metrics(form, 40.dp, 20.dp, 20.dp, 205.dp, 160.dp, 130.dp, 124.dp, 33.dp, 32.dp, 12.dp, still)
+        Form.TABLET -> Metrics(form, 20.dp, 8.dp, 12.dp, 260.dp, 240.dp, 146.dp, 146.dp, 48.dp, 44.dp, 12.dp, still)
+        Form.PHONE -> Metrics(form, 20.dp, 8.dp, 12.dp, 210.dp, 210.dp, 118.dp, 100.dp, 48.dp, 44.dp, 12.dp, still)
     }
     val colors = darkColorScheme(
-        primary = Color.White, onPrimary = Palette.onWhite, background = Palette.background, onBackground = Palette.text,
-        surface = Palette.surface, onSurface = Palette.text, onSurfaceVariant = Palette.secondary, error = Palette.progress,
+        primary = Palette.progress, onPrimary = Palette.onWhite, background = Palette.background, onBackground = Palette.text,
+        surface = Palette.panel, onSurface = Palette.text, onSurfaceVariant = Palette.secondary, error = Palette.error,
     )
     MaterialTheme(colorScheme = colors) {
         CompositionLocalProvider(LocalMetrics provides metrics, LocalStyles provides styles, LocalContentColor provides Palette.text, LocalTextStyle provides styles.body, content = content)

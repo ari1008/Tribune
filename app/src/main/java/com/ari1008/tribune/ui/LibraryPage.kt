@@ -223,7 +223,7 @@ private fun FoundGrid(hits: SearchHits, error: Throwable?, server: String, panel
         PaddingValues(m.margin, 6.dp, m.margin, 24.dp), verticalArrangement = Arrangement.spacedBy(m.gridGap), horizontalArrangement = Arrangement.spacedBy(m.gridGap),
     ) {
         fun whole(key: String, content: @Composable () -> Unit) = item(key, { GridItemSpan(maxLineSpan) }) { content() }
-        fun row(key: String, title: @Composable () -> String, of: List<Title>, wide: Boolean, onOpen: (Title) -> Unit) = whole(key) { Box(Modifier.pastMargins(m.margin)) { TitleRow(key, title(), of, wide, onOpen) } }
+        fun row(key: String, title: @Composable () -> String, of: List<Title>, wide: Boolean, onOpen: (Title) -> Unit) = whole(key) { Box(Modifier.pastMargins(m.margin)) { TitleRow(key, title(), of, wide, Hue.FILMS, onOpen = onOpen) } }
         if (error != null) whole("error") { Text(explain(error), color = Palette.secondary) }
         if (titles.isNotEmpty()) {
             if (panel.isNotEmpty()) whole("server") { heading(server) }
@@ -232,7 +232,7 @@ private fun FoundGrid(hits: SearchHits, error: Throwable?, server: String, panel
         if (onAsk != null) whole("ask") { Row { ActionButton(stringResource(R.string.requests_look), onAsk, Modifier.remembersFocus("ask"), Icons.plus) } }
         if (hits.people.isNotEmpty()) whole("people") {
             Box(Modifier.pastMargins(m.margin)) {
-                Column(Modifier.padding(top = 12.dp)) {
+                GlassCard {
                     SectionTitle(stringResource(R.string.search_people))
                     Shelf { lines(hits.people, key = { it.id }) { PersonCard(it, null, Modifier.remembersFocus("person:${it.id}"), navigator) } }
                 }

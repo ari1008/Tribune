@@ -173,7 +173,7 @@ fun PhotoViewPage(server: MediaServer, page: Page.PhotoView, navigator: Navigato
                 }
                 RoundButton(if (slides) Icons.pause else Icons.play, stringResource(if (slides) R.string.photos_stop else R.string.photos_slideshow), { slides = !slides; if (slides) bars = false }, Modifier.focusRequester(buttons))
                 RoundButton(Icons.clock, stringResource(R.string.photos_pace), { asking = PhotoAsk.SLIDES })
-                RoundButton(Icons.heart, stringResource(if (photo.favorite) R.string.music_unlike else R.string.music_like), ::like, ink = if (photo.favorite) Palette.progress else Palette.text)
+                RoundButton(Icons.heart, stringResource(if (photo.favorite) R.string.music_unlike else R.string.music_like), ::like, ink = if (photo.favorite) Palette.error else Palette.text)
                 RoundButton(Icons.info, stringResource(R.string.photos_info), { asking = PhotoAsk.INFO })
             }
         }

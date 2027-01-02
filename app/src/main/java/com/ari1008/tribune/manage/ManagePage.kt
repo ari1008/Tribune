@@ -92,7 +92,7 @@ fun ManagePage(app: TribuneApp, navigator: Navigator) {
         }
         if (state.answers) {
             Text(stringResource(R.string.manage_requests), Modifier.padding(top = 16.dp), style = Type.section)
-            (error ?: state.requestError)?.let { Text(explain(it), color = Palette.progress) }
+            (error ?: state.requestError)?.let { Text(explain(it), color = Palette.error) }
             if (state.pending.isEmpty() && state.requestError == null) Text(stringResource(R.string.manage_no_request), color = Palette.secondary)
             for (pending in state.pending) Column(Modifier.fillMaxWidth().clip(CARD).background(Palette.surface).padding(14.dp), Arrangement.spacedBy(10.dp)) {
                 val seasons = pending.request.seasonNumbers.takeIf { it.isNotEmpty() }?.let { pluralStringResource(R.plurals.manage_seasons, it.size, it.size, it.joinToString(", ")) }
@@ -107,7 +107,7 @@ fun ManagePage(app: TribuneApp, navigator: Navigator) {
         for ((i, server) in state.servers.withIndex()) {
             val owner = server.admin.account.owner
             Text(stringResource(R.string.manage_users, server.admin.account.serverName), Modifier.padding(top = 16.dp), style = Type.section)
-            server.error?.let { Text(explain(it), color = Palette.progress) }
+            server.error?.let { Text(explain(it), color = Palette.error) }
             for (user in server.users) UserLine(user, server.admin.canLimit(user), Modifier.remembersFocus("$owner|${user.id}", first = user == state.servers.first().users.firstOrNull())) { navigator.open(Page.ManageUser(owner, user.id)) }
             if (server.hasLoaded) ActionButton(stringResource(R.string.manage_add), { navigator.open(Page.NewUser(owner)) }, (if (i == 0) Modifier.focusRequester(next) else Modifier).remembersFocus("add$owner"), Icons.plus)
         }
@@ -152,7 +152,7 @@ fun ManageUserPage(app: TribuneApp, owner: String, id: String, navigator: Naviga
     }
     FormPage(user.name, navigator) {
         Text(stringResource(R.string.manage_user_about, server.admin.account.serverName), color = Palette.secondary)
-        error?.let { Text(explain(it), color = Palette.progress) }
+        error?.let { Text(explain(it), color = Palette.error) }
         Switch(stringResource(R.string.manage_allowed), stringResource(R.string.manage_allowed_about), !user.isDisabled, Modifier.remembersFocus("allowed", first = true)) { change { manager.disable(server.admin, user, !it) } }
         for (permission in ServerUser.Permission.entries) Switch(stringResource(permission.title), stringResource(permission.about), user.allows(permission), Modifier.remembersFocus(permission.key)) { change { manager.allow(server.admin, user, permission, it) } }
         if (server.admin.limitsStreams) {
@@ -182,7 +182,7 @@ fun NewUserPage(app: TribuneApp, owner: String, navigator: Navigator) {
     }
     FormPage(stringResource(R.string.manage_add), navigator) {
         Text(stringResource(R.string.manage_add_about, server.admin.account.serverName), color = Palette.secondary)
-        error?.let { Text(explain(it), color = Palette.progress) }
+        error?.let { Text(explain(it), color = Palette.error) }
         Field(name, { name = it }, stringResource(R.string.field_username), KeyboardType.Text, modifier = Modifier.remembersFocus("name", first = true))
         Field(password, { password = it }, stringResource(R.string.field_password), KeyboardType.Password, last = true, onDone = ::submit)
         ActionButton(stringResource(R.string.manage_add_save), ::submit, Modifier.fillMaxWidth(), main = true, enabled = isReady)

@@ -193,7 +193,7 @@ fun SignInForms(app: TribuneApp, takesFocus: Boolean = false, /** An account wit
                 if (byAddress) ActionButton(stringResource(R.string.quick_connect), { attempt { onAccount(app.signIn.withQuickConnect(address) { digits, kind -> code = digits to kind }) } }, Modifier.fillMaxWidth(), enabled = address.isNotBlank() && !busy)
             }
         }
-        error?.let { Text(explain(it), Modifier.widthIn(max = 420.dp).padding(top = 14.dp), Palette.progress, textAlign = TextAlign.Center) }
+        error?.let { Text(explain(it), Modifier.widthIn(max = 420.dp).padding(top = 14.dp), Palette.error, textAlign = TextAlign.Center) }
     }
 }
 
@@ -273,7 +273,7 @@ internal fun PlexForm(app: TribuneApp, onAccount: (Account) -> Unit, /** The one
                 ActionButton(stringResource(if (work != null) R.string.signing_in else R.string.plex_start), ::start, first.fillMaxWidth(), main = true, enabled = work == null)
             }
         }
-        error?.let { Text(explain(it), color = Palette.progress, textAlign = TextAlign.Center) }
+        error?.let { Text(explain(it), color = Palette.error, textAlign = TextAlign.Center) }
     }
 }
 

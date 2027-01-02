@@ -19,6 +19,9 @@ import com.ari1008.tribune.people.Access
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.semantics.selected
@@ -158,6 +161,7 @@ sealed interface Page {
     @Serializable data class Library(val id: String? = null) : Page
     @Serializable data object Search : Page
     @Serializable data object Account : Page
+    @Serializable data class Settings(val part: AccountPart) : Page
     /** The code of the lock on pornography, and its folders once it is open. */
     @Serializable data object Adults : Page
     /** The code of the folders shut away. With a folder, the one to shut first. */
@@ -270,7 +274,7 @@ enum class Tab(val page: Page, val label: Int, val icon: ImageVector) {
 @Composable
 fun TribuneRoot(app: TribuneApp) = TribuneTheme {
     val server by app.server.collectAsStateWithLifecycle()
-    Box(Modifier.fillMaxSize().background(Palette.background)) {
+    Box(Modifier.fillMaxSize().backdrop()) {
         val current = server
         val here by app.people.state.collectAsStateWithLifecycle()
         // Neither a child whose servers were all taken back nor someone whose account is not linked here is offered to sign in.
@@ -406,6 +410,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                     is Page.Library -> LibraryPage(app, server, page.id, navigator)
                     Page.Search -> SearchPage(app, server, navigator)
                     Page.Account -> AccountPage(app, server, access, navigator)
+                    is Page.Settings -> AccountPartPage(app, server, access, page.part, navigator)
                     Page.Downloads -> DownloadsPage(app, server, navigator)
                     Page.Recordings -> RecordingsPage(app, navigator)
                     Page.Recorder -> RecorderPage(app, navigator)
@@ -427,7 +432,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
                     Page.Tailscale -> TailnetPage(app, navigator)
                     is Page.Requests -> RequestsPage(app, server, page.search, navigator)
                     is Page.Wanted -> WantedPage(app, server, page.key, navigator)
-                    Page.SeerrAccount -> SeerrAccountPage(app, navigator)
+                    Page.SeerrAccount -> SeerrAccountPage(app, server, navigator)
                     Page.SendSettings -> SendPage(app, navigator)
                     Page.ReceiveSettings -> FormPage(stringResource(R.string.transfer_receive), navigator) { ReceiveForm(app) }
                     Page.AddServer -> FormPage(stringResource(R.string.server_add), navigator) {
@@ -460,7 +465,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     }
     val bars = @Composable {
         // On a phone the tabs are below, and keep clear of the system's bar themselves.
-        if (app.music.song != null || app.cast.item != null) Column(if (metrics.isPhone) Modifier else Modifier.background(Palette.raised).navigationBarsPadding()) {
+        if (app.music.song != null || app.cast.item != null) Column(if (metrics.isPhone) Modifier else Modifier.background(Palette.raisedPanel).navigationBarsPadding()) {
             CastBar(app) { navigator.open(Page.Cast) }
             MusicBar(app) { navigator.open(Page.Playing) }
         }
@@ -469,7 +474,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
         // A song has the whole screen, as a film does.
         page == Page.Playing -> content()
         metrics.isPhone -> Column {
-            Box(Modifier.weight(1f)) { content() }
+            Box(Modifier.weight(1f).fadesDown(20.dp)) { content() }
             bars()
             BottomBar(tab, access, navigator)
         }
@@ -483,18 +488,25 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     }
 }
 
+/** A capsule of glass with the tabs, and the search in its own round one, within reach of the thumb. */
 @Composable
 private fun BottomBar(tab: Tab?, access: Access, navigator: Navigator) {
-    Row(Modifier.fillMaxWidth().background(Color(0xFF101012)).navigationBarsPadding().padding(vertical = 6.dp), Arrangement.SpaceEvenly) {
-        Tab.entries.filter(access::shows).forEach { item ->
-            val here = item == tab
-            Pressable({ navigator.tab(item.page) }, Modifier.weight(1f).semantics { selected = here }) {
-                Column(Modifier.fillMaxWidth().padding(vertical = 6.dp), Arrangement.spacedBy(4.dp), Alignment.CenterHorizontally) {
-                    val ink = if (here) Palette.text else Palette.secondary
-                    Icon(item.icon, null, Modifier.size(24.dp), ink)
-                    Text(stringResource(item.label), color = ink, style = Type.small.copy(fontSize = 11.sp), maxLines = 1, softWrap = false)
+    val tabs = Tab.entries.filter(access::shows)
+    Row(Modifier.fillMaxWidth().navigationBarsPadding().padding(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 8.dp).height(IntrinsicSize.Min), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Row(Modifier.weight(1f).glass(CircleShape).padding(4.dp)) {
+            tabs.filter { it != Tab.SEARCH }.forEach { item ->
+                val here = item == tab
+                Pressable({ navigator.tab(item.page) }, Modifier.weight(1f).semantics { selected = here }, CircleShape, grows = false) {
+                    Column(Modifier.fillMaxWidth().background(if (here) Palette.chosen else Color.Transparent).padding(vertical = 7.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
+                        val ink = if (here) Color.White else Palette.secondary
+                        Icon(item.icon, null, Modifier.size(22.dp), ink)
+                        Text(stringResource(item.label), Modifier.padding(horizontal = 4.dp), ink, style = Type.small.copy(fontSize = 11.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
+        }
+        if (Tab.SEARCH in tabs) Pressable({ navigator.tab(Page.Search) }, Modifier.fillMaxHeight().aspectRatio(1f, matchHeightConstraintsFirst = true).semantics { selected = tab == Tab.SEARCH }, CircleShape, grows = false, label = stringResource(R.string.tab_search)) {
+            Box(Modifier.fillMaxSize().glass(CircleShape, if (tab == Tab.SEARCH) Palette.chosen else Palette.surface), Alignment.Center) { Icon(Icons.search, null, Modifier.size(24.dp), Palette.text) }
         }
     }
 }
@@ -508,14 +520,14 @@ private fun TopBar(app: TribuneApp, tab: Tab?, access: Access, navigator: Naviga
     // The page goes up behind the bar, and is not below it for the remote.
     val leaves = Modifier.focusProperties { down = page }
     Box(modifier.fillMaxWidth().then(enter).padding(horizontal = m.margin)) {
-        Row(Modifier.align(if (m.isTv) Alignment.Center else Alignment.CenterStart).background(Palette.surface.copy(alpha = 0.92f), CircleShape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.align(if (m.isTv) Alignment.Center else Alignment.CenterStart).glassOver(CircleShape).padding(3.dp), verticalAlignment = Alignment.CenterVertically) {
             Tab.entries.filter(access::shows).forEach { item ->
                 val here = item == tab
                 Pressable({ if (!here || navigator.top != item.page) navigator.tab(item.page) }, (if (here) Modifier.focusRequester(current) else Modifier).then(leaves).semantics { selected = here }, CircleShape, grows = false, outlined = false, label = stringResource(item.label)) { focused ->
                     // On a TV white is where the remote is, as for the chips.
-                    val white = if (m.isTv) focused else here
+                    val white = m.isTv && focused
                     val ink = if (white) Palette.onWhite else Palette.text
-                    Box(Modifier.background(if (white) Color.White else if (here) Palette.raised else Color.Transparent).height(m.chip - 4.dp).padding(horizontal = 16.dp), Alignment.Center) {
+                    Box(Modifier.background(if (white) Color.White else if (here) Palette.chosen else Color.Transparent).height(m.chip - 4.dp).padding(horizontal = 16.dp), Alignment.Center) {
                         if (item == Tab.SEARCH) Icon(item.icon, null, Modifier.size(20.dp), ink)
                         else Text(stringResource(item.label), color = ink, style = Type.label)
                     }

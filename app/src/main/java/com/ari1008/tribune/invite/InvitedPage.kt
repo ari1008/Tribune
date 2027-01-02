@@ -3,6 +3,7 @@
 
 package com.ari1008.tribune.invite
 
+import com.ari1008.tribune.ui.backdrop
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -71,7 +72,7 @@ fun InvitedOver(app: TribuneApp) {
     val close = { app.invited.value = null }
     BackHandler(onBack = close)
     CompositionLocalProvider(LocalFocusMemory provides remember { mutableStateOf(null) }) {
-        Box(Modifier.fillMaxSize().background(Palette.background).pointerInput(Unit) {}.safeDrawingPadding()) {
+        Box(Modifier.fillMaxSize().backdrop().pointerInput(Unit) {}.safeDrawingPadding()) {
             when {
                 !people.isManager -> FormPage(stringResource(R.string.invite_title), close) { Text(stringResource(R.string.invite_not_yours)) }
                 shown is Invited.Scanning -> ScanPage(close) { app.invited.value = Invited.of(it) }
@@ -151,7 +152,7 @@ private fun ServerCard(app: TribuneApp, server: Invitation.Server, account: Acco
         }
         Text(stringResource(R.string.invite_as, server.user.orEmpty()))
         Field(password, { password = it }, stringResource(R.string.field_password), KeyboardType.Password, last = true, onDone = ::submit)
-        error?.let { Text(explain(it), color = Palette.progress) }
+        error?.let { Text(explain(it), color = Palette.error) }
         ActionButton(stringResource(if (busy) R.string.signing_in else R.string.sign_in), ::submit, Modifier.fillMaxWidth(), main = true, enabled = !busy)
     }
 }

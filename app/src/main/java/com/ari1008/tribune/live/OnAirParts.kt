@@ -3,6 +3,8 @@
 
 package com.ari1008.tribune.live
 
+import com.ari1008.tribune.ui.Hue
+import com.ari1008.tribune.ui.GlassCard
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -98,8 +100,8 @@ fun OnAirCard(one: OnAir, now: Long, modifier: Modifier, spot: Modifier = Modifi
 @Composable
 fun OnAirRow(id: String, heading: String, all: List<OnAir>, now: Long, onAll: (() -> Unit)? = null, onHold: ((Channel) -> Unit)? = null, onOpen: (OnAir) -> Unit) {
     val m = LocalMetrics.current
-    Column(Modifier.padding(top = m.rowGap)) {
-        SectionTitle(heading, onAll = onAll)
+    GlassCard {
+        SectionTitle(heading, hue = Hue.LIVE, onAll = onAll)
         Shelf { items(all, key = { it.channel.id }) { one -> OnAirCard(one, now, Modifier.width(m.wideCard), Modifier.remembersFocus("$id:${one.channel.id}"), onHold?.let { { it(one.channel) } }) { onOpen(one) } } }
     }
 }
@@ -108,8 +110,8 @@ fun OnAirRow(id: String, heading: String, all: List<OnAir>, now: Long, onAll: ((
 @Composable
 fun RingRow(id: String, heading: String, all: List<OnAir>, now: Long, onAll: (() -> Unit)? = null, onHold: (Channel) -> Unit, onOpen: (OnAir) -> Unit) {
     val size: Dp = 72.dp
-    Column(Modifier.padding(top = LocalMetrics.current.rowGap)) {
-        SectionTitle(heading, onAll = onAll)
+    GlassCard {
+        SectionTitle(heading, hue = Hue.LIVE, onAll = onAll)
         Shelf(gap = 12.dp) {
             items(all, key = { it.channel.id }) { one ->
                 Column(Modifier.width(size + 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {

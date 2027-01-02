@@ -60,7 +60,7 @@ internal fun SheetFrame(title: String, about: String?, onClose: () -> Unit, cont
     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().background(Palette.surface, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(vertical = 18.dp, horizontal = 12.dp), Arrangement.spacedBy(2.dp),
+            Modifier.padding(16.dp).widthIn(max = 460.dp).fillMaxWidth().background(Palette.panel, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(vertical = 18.dp, horizontal = 12.dp), Arrangement.spacedBy(2.dp),
         ) {
             Text(title, Modifier.padding(horizontal = 8.dp), style = Type.page, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (about != null) Text(about, Modifier.padding(horizontal = 8.dp).padding(bottom = 8.dp), Palette.secondary, style = Type.small)
@@ -171,7 +171,7 @@ internal fun ProgrammeSheet(app: TribuneApp, channel: Channel, programme: Progra
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.padding(16.dp).widthIn(max = 520.dp).background(Palette.surface, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.padding(16.dp).widthIn(max = 520.dp).background(Palette.panel, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(10.dp)) {
             Text(programme.title, style = Type.page)
             Text(listOfNotNull(dayName(programme.start), "${hour(programme.start)} – ${hour(programme.stop)}", channel.title, programme.category).joinToString(" · "), color = Palette.secondary, style = Type.label)
             programme.about?.let { Text(it, maxLines = 8, overflow = TextOverflow.Ellipsis) }

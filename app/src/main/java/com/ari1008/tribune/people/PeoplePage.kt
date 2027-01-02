@@ -65,7 +65,7 @@ fun PeoplePage(app: TribuneApp, navigator: Navigator) {
     val me = app.homeAccounts.firstOrNull()?.userName?.ifBlank { null } ?: stringResource(R.string.people_me)
     FormPage(stringResource(R.string.people), navigator) {
         Text(stringResource(R.string.people_about), color = Palette.secondary)
-        if (people.isOpenToChildren) Text(stringResource(R.string.people_open_to_children), color = Palette.progress)
+        if (people.isOpenToChildren) Text(stringResource(R.string.people_open_to_children), color = Palette.error)
         for (viewer in people.viewers) PersonLine(viewer, role(viewer), Modifier.remembersFocus(viewer.id, first = viewer.isFirst)) { navigator.open(Page.PersonSettings(viewer.id)) }
         ActionButton(stringResource(R.string.people_add), { isAdding = true }, Modifier.remembersFocus("add", first = people.viewers.isEmpty()), Icons.plus)
         Text(stringResource(R.string.invite), Modifier.padding(top = 16.dp), style = Type.section)

@@ -103,7 +103,7 @@ fun ProblemSheet(app: TribuneApp, target: ProblemTarget, onSent: (Problem) -> Un
                     )
                     if (chosen in target.reported) Text(stringResource(R.string.problem_known), style = Type.small)
                     Text(stringResource(R.string.problem_about, target.seerr, target.server), color = Palette.secondary, style = Type.small)
-                    error?.let { Text(stringResource(R.string.problem_failed) + " " + explain(it), color = Palette.progress, style = Type.small) }
+                    error?.let { Text(stringResource(R.string.problem_failed) + " " + explain(it), color = Palette.error, style = Type.small) }
                     ActionButton(
                         stringResource(if (isBusy) R.string.request_sending else R.string.problem_send), ::send,
                         Modifier.fillMaxWidth().then(if (chosen.needsNote) Modifier else Modifier.focusRequester(focus)), main = true, enabled = !isBusy && chosen.accepts(note),

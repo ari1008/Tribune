@@ -141,11 +141,11 @@ fun RecordSheet(app: TribuneApp, channel: Channel, programme: Programme?, onClos
 
     Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
-            Modifier.padding(16.dp).widthIn(max = 540.dp).background(Palette.surface, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(12.dp),
+            Modifier.padding(16.dp).widthIn(max = 540.dp).background(Palette.panel, RoundedCornerShape(18.dp)).verticalScroll(rememberScrollState()).padding(20.dp), Arrangement.spacedBy(12.dp),
         ) {
             Text(programme?.title ?: channel.title, style = Type.page, maxLines = 2, overflow = TextOverflow.Ellipsis)
             if (window != null) Text(listOfNotNull(dayName(plan.core(window).start), "${hour(plan.core(window).start)} – ${hour(plan.core(window).end)}", channel.title.takeIf { programme != null }).joinToString(" · "), color = Palette.secondary, style = Type.label)
-            else Text(stringResource(R.string.record_over), color = Palette.progress, style = Type.label)
+            else Text(stringResource(R.string.record_over), color = Palette.error, style = Type.label)
 
             if (hasServer) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Chip(stringResource(R.string.record_on_server), onServer, { onServer = true })
@@ -161,7 +161,7 @@ fun RecordSheet(app: TribuneApp, channel: Channel, programme: Programme?, onClos
             }
 
             ActionButton(stringResource(if (busy) R.string.record_asking else if (window != null && window.start > opened) R.string.record_plan else R.string.record), ::record, Modifier.fillMaxWidth().focusRequester(button), Icons.record, main = true, enabled = !busy && window != null)
-            error?.let { Text(explain(it), color = Palette.progress) }
+            error?.let { Text(explain(it), color = Palette.error) }
 
             if (extent == Extent.ONCE) {
                 Chip(stringResource(R.string.record_settings), more, { more = !more }, icon = if (more) Icons.up else Icons.down)
@@ -188,7 +188,7 @@ fun RecordSheet(app: TribuneApp, channel: Channel, programme: Programme?, onClos
                 if (oneStream) stringResource(R.string.record_one_stream) else null,
                 if (onServer) stringResource(R.string.record_server_about) else stringResource(R.string.record_here_about, Formatter.formatShortFileSize(LocalContext.current, app.recordings.freeSpace)),
             )
-            for (note in notes) Text(note, color = if (note == notes.first() && clash) Palette.progress else Palette.secondary, style = Type.small)
+            for (note in notes) Text(note, color = if (note == notes.first() && clash) Palette.error else Palette.secondary, style = Type.small)
             ActionButton(stringResource(R.string.cancel), onClose)
         }
     }

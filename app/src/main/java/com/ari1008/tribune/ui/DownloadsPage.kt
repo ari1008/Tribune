@@ -166,7 +166,7 @@ private fun Line(app: TribuneApp, download: Download, group: List<Download>, nav
                 }
                 Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                     Text(if (isEpisode) listOfNotNull(title.number?.toString(), title.name.ifEmpty { null } ?: episodeName(title)).joinToString(". ") else title.name, style = Type.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(status(download), color = if (download.state == DownloadState.FAILED) Palette.progress else Palette.secondary, style = Type.small)
+                    Text(status(download), color = if (download.state == DownloadState.FAILED) Palette.error else Palette.secondary, style = Type.small)
                     if (!isDone && download.overall > 0) ProgressLine(download.overall, Modifier.fillMaxWidth().padding(top = 3.dp).clip(CircleShape))
                 }
             }
@@ -293,7 +293,7 @@ fun DownloadIcon(app: TribuneApp, title: Title, navigator: Navigator) {
             when (download?.state) {
                 null -> Icon(Icons.download, null, Modifier.size(22.dp), Palette.secondary)
                 DownloadState.DONE -> Icon(Icons.downloaded, null, Modifier.size(22.dp), Palette.text)
-                DownloadState.FAILED -> Icon(Icons.warning, null, Modifier.size(22.dp), Palette.progress)
+                DownloadState.FAILED -> Icon(Icons.warning, null, Modifier.size(22.dp), Palette.error)
                 else -> CircularProgressIndicator({ download.overall }, Modifier.size(22.dp), Palette.text, 2.5.dp, Palette.track, gapSize = 0.dp)
             }
         }

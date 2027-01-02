@@ -155,9 +155,9 @@ fun OwnUserPage(app: TribuneApp, who: String, server: String, navigator: Navigat
     }
     FormPage(home.serverName, navigator) {
         Text(stringResource(R.string.people_own_about, viewer.name, home.serverName), color = Palette.secondary)
-        if (isElsewhere) Text(stringResource(R.string.people_own_elsewhere, home.serverName), color = Palette.progress)
+        if (isElsewhere) Text(stringResource(R.string.people_own_elsewhere, home.serverName), color = Palette.error)
         if (home.kind == ServerKind.PLEX) return@FormPage PlexForm(app, {}) { app.linkPlex(who, server, it); navigator.back() }
-        error?.let { Text(explain(it), color = Palette.progress) }
+        error?.let { Text(explain(it), color = Palette.error) }
         Field(name, { name = it }, stringResource(R.string.field_username), KeyboardType.Text, modifier = Modifier.remembersFocus("user", first = true))
         // A child's user often has none.
         Field(password, { password = it }, stringResource(R.string.field_password), KeyboardType.Password, last = true, onDone = ::submit)

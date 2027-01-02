@@ -82,8 +82,8 @@ fun MatchStateLine(app: TribuneApp, event: SportEvent, state: MatchState, showsM
             Text("${shortDay(event.start)} ${hour(event.start)}", color = Palette.secondary, style = Type.small)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Icon(when (state) { is MatchState.Booked -> Icons.record; MatchState.Declined -> Icons.close; else -> Icons.info }, null, Modifier.size(18.dp), if (state is MatchState.Booked) Palette.live else if (needsLook) Palette.progress else Palette.secondary)
-            Text(state.text(), Modifier.weight(1f), if (needsLook) Palette.progress else Palette.secondary, style = Type.small)
+            Icon(when (state) { is MatchState.Booked -> Icons.record; MatchState.Declined -> Icons.close; else -> Icons.info }, null, Modifier.size(18.dp), if (state is MatchState.Booked) Palette.live else if (needsLook) Palette.error else Palette.secondary)
+            Text(state.text(), Modifier.weight(1f), if (needsLook) Palette.error else Palette.secondary, style = Type.small)
         }
         val canTake = state == MatchState.Declined || state is MatchState.Overlaps && state.canReplace
         val canLeave = state is MatchState.Booked || state is MatchState.Overlaps
@@ -127,7 +127,7 @@ fun MatchStartAsk(app: TribuneApp, stopPlaying: () -> Unit) {
     LaunchedEffect(asked) { runCatching { first.requestFocus() } }
     val isHere = asked.use == MatchStartWatch.Use.HERE
     Dialog({ isLeft = true }, DialogProperties(dismissOnClickOutside = false, usePlatformDefaultWidth = false)) {
-        Column(Modifier.padding(16.dp).widthIn(max = 520.dp).background(Palette.surface, RoundedCornerShape(18.dp)).padding(20.dp), Arrangement.spacedBy(14.dp)) {
+        Column(Modifier.padding(16.dp).widthIn(max = 520.dp).background(Palette.panel, RoundedCornerShape(18.dp)).padding(20.dp), Arrangement.spacedBy(14.dp)) {
             Text(stringResource(R.string.team_starts, asked.booking.name), style = Type.page)
             Text(stringResource(if (isHere) R.string.team_starts_here else R.string.team_starts_elsewhere), color = Palette.secondary)
             FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {

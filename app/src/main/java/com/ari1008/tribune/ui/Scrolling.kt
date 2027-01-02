@@ -52,7 +52,7 @@ fun PageScroll(content: @Composable () -> Unit) {
 /** A row that scrolls sideways, on the margins of the page unless what holds it has them already. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-fun Shelf(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), gap: Dp = LocalMetrics.current.gap, vertical: Dp = 10.dp, inset: Dp = LocalMetrics.current.margin, /** Something on the left of the row can take the remote. */ opensLeft: Boolean = false, content: LazyListScope.() -> Unit) {
+fun Shelf(modifier: Modifier = Modifier, state: LazyListState = rememberLazyListState(), gap: Dp = LocalMetrics.current.gap, vertical: Dp = 10.dp, inset: Dp = LocalInset.current ?: LocalMetrics.current.margin, /** Something on the left of the row can take the remote. */ opensLeft: Boolean = false, content: LazyListScope.() -> Unit) {
     val m = LocalMetrics.current
     val density = LocalDensity.current
     // On a TV a row ends at its last card: Compose would look for something on the right anywhere on the screen, and find the top bar.

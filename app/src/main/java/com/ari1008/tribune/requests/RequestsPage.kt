@@ -3,6 +3,10 @@
 
 package com.ari1008.tribune.requests
 
+import com.ari1008.tribune.ui.RequestedServer
+import com.ari1008.tribune.ui.Hue
+import com.ari1008.tribune.ui.GlassCard
+import com.ari1008.tribune.ui.meltBottom
 import com.ari1008.tribune.ui.PageFrame
 import com.ari1008.tribune.ui.PosterCard
 import com.ari1008.tribune.data.Wished
@@ -104,7 +108,6 @@ import com.ari1008.tribune.ui.duration
 import com.ari1008.tribune.ui.explain
 import com.ari1008.tribune.ui.openedPage
 import com.ari1008.tribune.ui.remembersFocus
-import com.ari1008.tribune.ui.shadeBottom
 import com.ari1008.tribune.ui.shadeStart
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
@@ -149,7 +152,7 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
     PageFrame(stringResource(R.string.requests), navigator, embedded, Modifier.imePadding()) {
         val places = placesHere(app, server)
         if (account == null && places.isNotEmpty()) return@PageFrame Places(places, first?.trim()?.ifEmpty { null }) { navigator.open(Page.SeerrAccount) }
-        if (account == null) return@PageFrame Message(stringResource(R.string.requests_none), action = stringResource(R.string.online_connect), onAction = { navigator.open(Page.SeerrAccount) })
+        if (account == null) return@PageFrame Message(stringResource(R.string.requests_none), action = stringResource(R.string.seerr_connect), onAction = { navigator.open(Page.SeerrAccount) })
         val shown = found
         // The keyboard of a TV must not open by itself: the field comes after the cards took the focus.
         if (!m.isTv || feed.hasLoaded) Field(text, { text = it }, stringResource(R.string.requests_search), KeyboardType.Text, modifier = Modifier.padding(horizontal = m.margin), last = true)
@@ -171,21 +174,10 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
             else -> PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
                 val top = if (feed.requested.isNotEmpty()) "mine" else feed.rows.firstOrNull()?.first?.name ?: ideas.firstOrNull()?.first?.path
                 if (places.isNotEmpty()) item("places") { FlowRow(Modifier.padding(horizontal = m.margin, vertical = 6.dp), Arrangement.spacedBy(10.dp), Arrangement.spacedBy(10.dp)) { for (place in places) AskButton(place, null) } }
-                if (feed.requested.isNotEmpty()) item("mine") {
-                    Column {
-                        SectionTitle(stringResource(R.string.requests_mine))
-                        Shelf { items(feed.requested, key = { it.request.id }) { one ->
-                            val standing = remember(one, copies) { center.standing(one) }
-                            Column(Modifier.width(m.poster), Arrangement.spacedBy(6.dp)) {
-                                WantedCard(center, copies, one.title, m.poster, Modifier.fillMaxWidth(), Modifier.remembersFocus("mine:${one.request.id}", first = !embedded && one === feed.requested[0]), standing) { open(one.title) }
-                                standing.look?.let { Text(it.first, color = Palette.secondary, style = Type.small, maxLines = 2, overflow = TextOverflow.Ellipsis) }
-                            }
-                        } }
-                    }
-                }
+                if (feed.requested.isNotEmpty()) item("mine") { RequestedRow(app, navigator, takesFocus = !embedded) }
                 fun row(id: String, title: @Composable () -> String, titles: List<SeerrTitle>) = item(id) {
-                    Column(Modifier.padding(top = 18.dp)) {
-                        SectionTitle(title())
+                    GlassCard {
+                        SectionTitle(title(), hue = Hue.REQUESTS)
                         Shelf { items(titles, key = { it.key.path }) { WantedCard(center, copies, it, m.poster, Modifier.width(m.poster), Modifier.remembersFocus("$id:${it.key.path}", first = !embedded && id == top && it === titles[0])) { open(it) } } }
                     }
                 }
@@ -193,6 +185,25 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
                 for ((list, titles) in ideas) row(list.path, { list.text?.let { stringResource(it) } ?: list.name }, titles)
             } }
         }
+    }
+}
+
+/** What the person asked for and how each stands, in Requests and in My Space. */
+@Composable
+fun RequestedRow(app: TribuneApp, navigator: Navigator, takesFocus: Boolean = false) {
+    val m = LocalMetrics.current
+    val center = app.requests
+    val feed by center.feed.collectAsStateWithLifecycle()
+    val copies by center.copies.collectAsStateWithLifecycle()
+    GlassCard(top = 8.dp) {
+        SectionTitle(stringResource(R.string.requests_mine), hue = Hue.REQUESTS)
+        Shelf { items(feed.requested, key = { it.request.id }) { one ->
+            val standing = remember(one, copies) { center.standing(one) }
+            Column(Modifier.width(m.poster), Arrangement.spacedBy(6.dp)) {
+                WantedCard(center, copies, one.title, m.poster, Modifier.fillMaxWidth(), Modifier.remembersFocus("mine:${one.request.id}", first = takesFocus && one === feed.requested[0]), standing) { navigator.open(Page.Wanted(one.title.key)) }
+                standing.look?.let { Text(it.first, color = Palette.secondary, style = Type.small, maxLines = 2, overflow = TextOverflow.Ellipsis) }
+            }
+        } }
     }
 }
 
@@ -212,8 +223,8 @@ private fun WantedCard(center: RequestCenter, copies: Map<TitleKey, ServerCopies
 @Composable
 fun WishedRow(all: List<Wished>, navigator: Navigator) {
     val m = LocalMetrics.current
-    Column {
-        SectionTitle(stringResource(R.string.list_to_ask))
+    GlassCard(top = 0.dp) {
+        SectionTitle(stringResource(R.string.list_to_ask), hue = Hue.REQUESTS)
         Shelf { items(all, key = { it.key!!.path }) { one -> PosterCard(one.title, Modifier.width(m.poster), m.poster, Modifier.remembersFocus("wished:${one.key!!.path}")) { navigator.open(Page.Wanted(one.key!!)) } } }
     }
 }
@@ -306,20 +317,20 @@ private fun WantedContent(app: TribuneApp, server: MediaServer, title: SeerrTitl
                 { ask { center.cancel(one.request) } }, wide.remembersFocus("cancel:${one.request.id}", first = copy == null && !canRequest), Icons.close, enabled = !busy,
             )
         }
-        error?.let { Text(explain(it), color = Palette.progress) }
+        error?.let { Text(explain(it), color = Palette.error) }
     }
     Box(Modifier.fillMaxSize()) {
         PageScroll { LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 32.dp)) {
             item("top") {
                 Box(Modifier.fillMaxWidth().height(if (m.isPhone) 260.dp else if (m.isTv) 420.dp else (screen.screenHeightDp * 0.6f).coerceIn(420f, 640f).dp)) {
-                    Artwork(title.backdrop ?: title.poster, screen.screenWidthDp.dp, "", Modifier.fillMaxSize().then(if (m.isPhone) Modifier else Modifier.shadeStart()).shadeBottom())
+                    Artwork(title.backdrop ?: title.poster, screen.screenWidthDp.dp, "", Modifier.fillMaxSize().then(if (m.isPhone) Modifier else Modifier.shadeStart()).meltBottom())
                     if (!m.isPhone) Column(Modifier.align(Alignment.BottomStart).padding(horizontal = m.margin).widthIn(max = 640.dp), Arrangement.spacedBy(8.dp)) { words() }
                 }
                 if (m.isPhone) Column(Modifier.padding(horizontal = m.margin), Arrangement.spacedBy(10.dp)) { words(); title.overview?.let { Text(it) } }
             }
             if (ratings.isNotEmpty()) item("ratings") { RatingsRow(ratings) }
         } }
-        if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.background.copy(alpha = 0.6f))
+        if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.overPicture)
     }
     if (choosing) SeasonSheet(title, has.missing(title), onClose = { choosing = false }) { seasons -> choosing = false; ask { center.request(title.key, seasons); if (!m.isTv) mayNotify(); app.background.launch { app.ready.refresh() } } }
 }
@@ -400,10 +411,11 @@ fun LackedButton(app: TribuneApp, server: MediaServer, title: Title, navigator: 
 @Composable
 private fun Places(places: List<RequestLinks.Place>, wanted: String?, onConnect: () -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.margin, vertical = 12.dp).widthIn(max = 620.dp), Arrangement.spacedBy(14.dp)) {
-        Text(stringResource(R.string.ask_places), color = Palette.secondary)
-        for (place in places) AskButton(place, wanted, main = place === places[0])
-        Text(stringResource(R.string.requests_none), Modifier.padding(top = 16.dp), Palette.secondary)
-        ActionButton(stringResource(R.string.online_connect), onConnect, Modifier.remembersFocus("connect"))
+        // Seerr first: a link to a Discord says nothing of there being more than that.
+        Text(stringResource(R.string.requests_none), color = Palette.secondary)
+        ActionButton(stringResource(R.string.seerr_connect), onConnect, Modifier.remembersFocus("connect", first = true), Icons.plus, main = true)
+        Text(stringResource(R.string.ask_places), Modifier.padding(top = 16.dp), Palette.secondary)
+        for (place in places) AskButton(place, wanted)
     }
 }
 
@@ -421,9 +433,10 @@ private fun SeasonSheet(title: SeerrTitle, left: List<SeerrSeason>, onClose: () 
 }
 
 @Composable
-fun SeerrAccountPage(app: TribuneApp, navigator: Navigator) {
+fun SeerrAccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator) {
     val center = app.requests
     val account by center.account.collectAsStateWithLifecycle()
+    val feed by center.feed.collectAsStateWithLifecycle()
     val home = remember { app.requests(null).account.value }
     val plex = remember { app.myPlex }
     var method by rememberSaveable { mutableStateOf(when {
@@ -468,8 +481,12 @@ fun SeerrAccountPage(app: TribuneApp, navigator: Navigator) {
         Text(stringResource(R.string.seerr_about), color = Palette.secondary)
         account?.let { signedIn ->
             Text(stringResource(R.string.seerr_connected, signedIn.serverName, signedIn.userName), style = Type.label)
-            ActionButton(stringResource(R.string.online_disconnect), center::signOut)
+            ActionButton(stringResource(R.string.requests_open), { navigator.open(Page.Requests()) }, Modifier.remembersFocus("open", first = true), Icons.plus, main = true)
             ReadySwitch(app)
+            RequestedServer(app, server)
+            ActionButton(stringResource(R.string.online_disconnect), center::signOut, Modifier.padding(top = 16.dp).remembersFocus("disconnect"))
+            // The form comes back for who has to sign in again.
+            if ((feed.error as? SeerrError)?.reason != SeerrError.Reason.SIGNED_OUT) return@FormPage
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (one in RequestCenter.Method.entries) Chip(
@@ -477,7 +494,7 @@ fun SeerrAccountPage(app: TribuneApp, navigator: Navigator) {
                 one == method, { if (address == known(method)) address = known(one); method = one; error = null }, Modifier.remembersFocus(one.name, first = one == method),
             )
         }
-        error?.let { Text(explain(it), color = Palette.progress) }
+        error?.let { Text(explain(it), color = Palette.error) }
         Field(address, { address = it }, stringResource(if (method == RequestCenter.Method.SILO) R.string.silo_address else R.string.seerr_address), KeyboardType.Uri, last = isPlex, onDone = { if (isPlex) connectPlex(plex?.plexToken) })
         if (isPlex) {
             Text(stringResource(R.string.seerr_plex_about), color = Palette.secondary, style = Type.small)

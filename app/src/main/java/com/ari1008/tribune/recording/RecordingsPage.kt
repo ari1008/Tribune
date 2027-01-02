@@ -104,7 +104,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator, embedded: Boolean = fa
     PageFrame(stringResource(R.string.recordings), navigator, embedded) {
         PageScroll {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(m.margin, 8.dp, m.margin, 32.dp)) {
-                error?.let { item("error") { Text(explain(it), Modifier.padding(vertical = 8.dp), Palette.progress) } }
+                error?.let { item("error") { Text(explain(it), Modifier.padding(vertical = 8.dp), Palette.error) } }
                 if (own.isEmpty() && waiting.isEmpty() && there.isEmpty()) item("none") { Text(stringResource(R.string.recordings_none), Modifier.padding(vertical = 16.dp).widthIn(max = 620.dp), Palette.secondary) }
 
                 section("running", R.string.recording_now, running) { r ->
@@ -137,7 +137,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator, embedded: Boolean = fa
                         ActionButton(stringResource(R.string.dispatcharr_connect), { navigator.open(Page.Recorder) }, Modifier.remembersFocus("recorder", first == "recorder"))
                     }
                 } else {
-                    server.error?.let { item("serverError") { Text(explain(it), Modifier.padding(vertical = 6.dp).widthIn(max = 620.dp), Palette.progress) } }
+                    server.error?.let { item("serverError") { Text(explain(it), Modifier.padding(vertical = 6.dp).widthIn(max = 620.dp), Palette.error) } }
                     if (server.wasRead && server.recordings.isEmpty()) item("serverNone") { Text(stringResource(R.string.dispatcharr_none), Modifier.padding(vertical = 6.dp), Palette.secondary) }
                     items(there.filter { !it.isOver }, key = { "s${it.id}" }) { r ->
                         val isOn = r.isOn(now)
@@ -204,7 +204,7 @@ private fun Line(title: String, about: String, key: String, isLive: Boolean = fa
                 if (isLive) RecordingDot()
                 Column(Modifier.weight(1f), Arrangement.spacedBy(3.dp)) {
                     Text(title, style = Type.label, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(about, color = if (isBad) Palette.progress else Palette.secondary, style = Type.small)
+                    Text(about, color = if (isBad) Palette.error else Palette.secondary, style = Type.small)
                     if (progress != null) ProgressLine(progress, Modifier.padding(top = 3.dp).clip(CircleShape))
                 }
             }
@@ -248,7 +248,7 @@ fun RecorderPage(app: TribuneApp, navigator: Navigator) {
                 val link = state.link
                 if (link != null) {
                     Text(stringResource(R.string.dispatcharr_connected, link.address.substringAfter("://").trimEnd('/')), style = Type.label)
-                    state.error?.let { Text(explain(it), color = Palette.progress) }
+                    state.error?.let { Text(explain(it), color = Palette.error) }
                     ActionButton(stringResource(R.string.dispatcharr_disconnect), app.dispatcharr::disconnect, Modifier.remembersFocus("off", first = true))
                 } else {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -256,7 +256,7 @@ fun RecorderPage(app: TribuneApp, navigator: Navigator) {
                         Chip(stringResource(R.string.dispatcharr_key), byKey, { byKey = true; error = null })
                     }
                     // Above the fields: the keyboard covers what is under them.
-                    error?.let { Text(explain(it), color = Palette.progress) }
+                    error?.let { Text(explain(it), color = Palette.error) }
                     Field(address, { address = it }, stringResource(R.string.dispatcharr_address), KeyboardType.Uri)
                     if (byKey) Field(key, { key = it }, stringResource(R.string.dispatcharr_key), KeyboardType.Password, last = true, onDone = ::connect)
                     else {
