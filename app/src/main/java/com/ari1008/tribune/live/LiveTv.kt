@@ -26,7 +26,9 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -74,6 +76,7 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     private val locks: FolderLock, private val isMetered: () -> Boolean = { false }, /** Channels planned to be recorded: always read. */ private val inUse: () -> Set<String> = { emptySet() },
     /** Whose favorites and lists: null for the first person. */ private val viewer: () -> String? = { null },
     /** Who added this subscription for themselves; null for the home's. */ private val own: String? = null,
+    /** The TV of one of the person's servers, by whose it is. */ private val servers: (String) -> ServerChannels? = { null },
 ) {
     private val database by lazy { LiveDatabase(context, name("live") + ".db") }
     private fun name(base: String) = Viewer.key(base, own)
@@ -369,7 +372,9 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
     }
 
     private suspend fun list(source: LiveSource): List<Channel> {
-        val channels = if (source.isXtream) {
+        val channels = if (source.server != null) {
+            try { receiver(source).channels() } catch (e: ServerError) { throw if (e is ServerError.SignedOut) e else LiveError.Unreachable() }
+        } else if (source.isXtream) {
             // A list of folders that fails only costs the folders.
             val folders = try { ask(source.api("get_live_categories")?.toString(), XtreamReply::categories) } catch (_: LiveError) { emptyMap() }
             ask(source.api("get_live_streams")?.toString()) { XtreamReply.channels(it, folders) }
@@ -380,6 +385,24 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
         }
         return channels.ifEmpty { throw LiveError.NotAList() }
     }
+
+    private fun receiver(source: LiveSource): ServerChannels = source.server?.let(servers) ?: throw LiveError.Unreachable()
+    /** Opens a channel a server receives. Everything opened must be [close]d, or its tuner stays taken. */
+    suspend fun open(channel: Channel): OpenedChannel {
+        val from = receiver(_state.value.source ?: throw LiveError.Unreachable())
+        val opened = from.open(channel.url.orEmpty())
+        val began = System.currentTimeMillis()
+        beats[opened] = from to scope.launch {
+            // At once, it could be taken for a second viewer.
+            delay(3_000)
+            while (true) { try { from.beat(opened, System.currentTimeMillis() - began) } catch (_: ServerError) {}; delay(10_000) }
+        }
+        return opened
+    }
+    /** Every channel open now, with the server that opened it. */
+    private val beats = java.util.concurrent.ConcurrentHashMap<OpenedChannel, Pair<ServerChannels, Job>>()
+    /** Goes on whatever page closes. */
+    fun close(opened: OpenedChannel) { val (from, beat) = beats.remove(opened) ?: return; scope.launch { beat.cancelAndJoin(); try { from.close(opened) } catch (_: ServerError) {} } }
 
     // Guides
 
@@ -421,12 +444,26 @@ class LiveTv(context: Context, private val vault: Vault, http: OkHttpClient, pri
             readAgain = false
             val now = System.currentTimeMillis()
             val old = now - FRESH_MS
-            val address = source.guideUrl ?: withContext(Dispatchers.IO) { vault.read(name("listGuide")) }
+            val address = if (source.server != null) null else source.guideUrl ?: withContext(Dispatchers.IO) { vault.read(name("listGuide")) }
             val channels = every
             val folders = HashMap<String, String?>()
             val home = CountryLineup.homeCountries().firstOrNull()
             val countries = withContext(Dispatchers.Default) { channels.map { c -> ChannelName.countryOf(c, c.group?.let { folders.getOrPut(it) { ChannelName.countryOfFolder(it) } }) } }
-            if (address != null && (force || saved.getLong("guideRead", 0) < old)) {
+            if (source.server != null && (force || saved.getLong("guideRead", 0) < old)) {
+                _state.update { it.copy(reading = Reading.GUIDE, guideError = null) }
+                try {
+                    val told = receiver(source).guide(now - KEPT_BEFORE_MS, now + KEPT_AFTER_MS)
+                    val found = withContext(Dispatchers.IO) {
+                        database.replaceGuide(OWN) { add ->
+                            channels.filter { it.id in told }.withIndex().associate { (i, c) -> told.getValue(c.id).forEach { add(OWN * LiveDatabase.SLOT + i + 1, it) }; c.id to OWN * LiveDatabase.SLOT + i + 1 }
+                        }
+                    }
+                    links = links + (OWN to found)
+                    recent.evictAll()
+                    _state.update { it.copy(guide = it.guide + 1) }
+                    saved.edit { putLong("guideRead", now) }
+                } catch (e: CancellationException) { throw e } catch (e: Exception) { _state.update { it.copy(guideError = e) } }
+            } else if (address != null && (force || saved.getLong("guideRead", 0) < old)) {
                 _state.update { it.copy(reading = Reading.GUIDE, guideError = null) }
                 try {
                     keep(OWN, address, channels, countries, null)

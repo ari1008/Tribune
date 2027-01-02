@@ -129,6 +129,8 @@ const val TICKS_PER_MS = 10_000L
     val bitrate: Long? = null,
     val runTimeTicks: Long? = null,
     val supportsDirectPlay: Boolean = false,
+    /** Of a TV channel, and the number of the stream opened for it. */
+    val supportsDirectStream: Boolean = false, val liveStreamId: String? = null,
     val supportsTranscoding: Boolean = false,
     /** Holds the live token: never log it. */
     val transcodingUrl: String? = null,

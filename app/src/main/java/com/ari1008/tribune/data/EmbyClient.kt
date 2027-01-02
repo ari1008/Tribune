@@ -67,7 +67,7 @@ suspend fun Call.await(): Response = suspendCancellableCoroutine { waiting ->
 }
 
 /** One Emby or Jellyfin server: its address, the sign-in header and JSON both ways. What to ask is in [EmbyServer]. */
-class EmbyClient(val base: HttpUrl, val token: String?, private val device: Device, private val http: OkHttpClient, private val kind: ServerKind = ServerKind.EMBY) {
+class EmbyClient(val base: HttpUrl, val token: String?, private val device: Device, private val http: OkHttpClient, val kind: ServerKind = ServerKind.EMBY) {
     /** The only sign-in header. `X-Emby-Token` must not be sent too: it wins over this one. */
     private val authorization = buildString {
         append("MediaBrowser Client=\"Tribune\", Device=\"${encoded(device.name)}\", DeviceId=\"${device.id}\", Version=\"${BuildConfig.VERSION_NAME}\"")

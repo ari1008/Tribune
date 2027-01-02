@@ -42,6 +42,7 @@ class PlexServer(
     override val music by lazy { PlexMusic(this) }
     override val photos by lazy { PlexPhotos(this) }
     override val arranged by lazy { PlexArranged(this) }
+    override val channels by lazy { com.ari1008.tribune.live.PlexChannels(this) }
     override val tested by lazy { PlexTested(this, http) }
     override val remembered = LruCache<String, Any>(60)
     private val _changes = MutableStateFlow(0)
@@ -180,7 +181,7 @@ class PlexServer(
     }
 
     internal suspend fun item(id: String): PlexItem =
-        get("library/metadata/$id", "includeOnDeck" to "1", "includeMarkers" to "1", "includeChapters" to "1", "includeGuids" to "1").items.firstOrNull() ?: throw ServerError.NotFound()
+        get("library/metadata/$id", "includeOnDeck" to "1", "includeMarkers" to "1", "includeChapters" to "1", "includeReviews" to "1", "includeGuids" to "1").items.firstOrNull() ?: throw ServerError.NotFound()
 
     override suspend fun detail(id: String): TitleDetail = PlexMapper.detail(item(id)) ?: throw ServerError.NotFound()
 

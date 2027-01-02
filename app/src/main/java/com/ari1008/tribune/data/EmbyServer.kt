@@ -44,6 +44,7 @@ class EmbyServer(override val account: Account, device: Device, http: OkHttpClie
     override val music by lazy { EmbyMusic(this) }
     override val photos by lazy { EmbyPhotos(this) }
     override val arranged by lazy { EmbyArranged(this) }
+    override val channels by lazy { if (account.kind == ServerKind.SILO) null else com.ari1008.tribune.live.EmbyChannels(client, account.userId, deviceId) }
     override val tested by lazy { EmbyTested(this, http) }
     /** Names the server and the account, on this device only. */
     override val owner get() = "${account.serverId}|${account.userId}"

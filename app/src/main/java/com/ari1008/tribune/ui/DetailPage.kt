@@ -164,6 +164,7 @@ private fun DetailContent(app: TribuneApp, source: TitleSource, detail: TitleDet
                     }
                 }
             }
+            if (detail.reviews.isNotEmpty()) item("critics") { Critics(detail.reviews) }
             item("facts") { Facts(detail, detail.versions.firstOrNull { it.id == version } ?: detail.versions.firstOrNull(), ratings) }
         } }
         if (!m.isTv) RoundButton(Icons.back, stringResource(R.string.back), navigator::back, Modifier.statusBarsPadding().padding(start = m.margin, top = 12.dp), tint = Palette.overPicture)

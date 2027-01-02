@@ -3,21 +3,12 @@
 
 package com.ari1008.tribune.live
 
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.FocusRequester
-import com.ari1008.tribune.ui.MainHeader
-import com.ari1008.tribune.recording.RecordSheet
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.selected
-import androidx.compose.ui.focus.focusRestorer
-import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.foundation.combinedClickable
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -56,9 +47,13 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.focusRestorer
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -69,6 +64,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -79,7 +77,10 @@ import coil3.compose.SubcomposeAsyncImage
 import coil3.request.ImageRequest
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
+import com.ari1008.tribune.data.MediaServer
+import com.ari1008.tribune.data.ServerError
 import com.ari1008.tribune.locks.LockedFolders
+import com.ari1008.tribune.recording.RecordSheet
 import com.ari1008.tribune.ui.ActionButton
 import com.ari1008.tribune.ui.Chip
 import com.ari1008.tribune.ui.Field
@@ -87,6 +88,7 @@ import com.ari1008.tribune.ui.Form
 import com.ari1008.tribune.ui.Icons
 import com.ari1008.tribune.ui.LocalFocusMemory
 import com.ari1008.tribune.ui.LocalMetrics
+import com.ari1008.tribune.ui.MainHeader
 import com.ari1008.tribune.ui.Message
 import com.ari1008.tribune.ui.Navigator
 import com.ari1008.tribune.ui.Page
@@ -99,13 +101,13 @@ import com.ari1008.tribune.ui.Shelf
 import com.ari1008.tribune.ui.Type
 import com.ari1008.tribune.ui.Waiting
 import com.ari1008.tribune.ui.explain
-import com.ari1008.tribune.ui.remembersFocus
 import com.ari1008.tribune.ui.glassOver
+import com.ari1008.tribune.ui.remembersFocus
 import com.ari1008.tribune.ui.underBar
+import java.util.Date
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.util.Date
 
 /** What a page of channels shows: a folder of the subscription, or one of these. */
 const val EVERY_CHANNEL = ""
@@ -177,7 +179,7 @@ fun LivePage(app: TribuneApp, navigator: Navigator) {
     when {
         !state.opened -> Waiting()
         // With its own memory, so that the remote lands on the first channel once they are read.
-        state.source == null -> CompositionLocalProvider(LocalFocusMemory provides remember { mutableStateOf(null) }) { AddSource(live) }
+        state.source == null -> CompositionLocalProvider(LocalFocusMemory provides remember { mutableStateOf(null) }) { AddSource(app, live) }
         state.channels.isEmpty() && state.error != null -> Message(explain(state.error!!), action = stringResource(R.string.retry), onAction = live::refresh)
         state.channels.isEmpty() -> Waiting()
         else -> LiveContent(app, live, state, navigator)
@@ -542,7 +544,7 @@ private fun FolderLine(name: String, count: Int?, onLong: (() -> Unit)? = null, 
 }
 
 @Composable
-internal fun AddSource(live: LiveTv) {
+internal fun AddSource(app: TribuneApp, live: LiveTv) {
     var isXtream by rememberSaveable { mutableStateOf(true) }
     // Not saved by the system: a list's address often holds the login.
     var address by remember { mutableStateOf("") }
@@ -554,22 +556,24 @@ internal fun AddSource(live: LiveTv) {
     val scope = rememberCoroutineScope()
     val pasted = isXtream && "username=" in address && "password=" in address
     val ready = !busy && address.isNotBlank() && (!isXtream || pasted || (name.isNotBlank() && password.isNotBlank()))
-    fun submit() {
-        if (!ready) return
+    // The servers that receive the TV themselves, which need nothing typed.
+    val server by app.server.collectAsStateWithLifecycle()
+    val receivers by produceState(emptyList<MediaServer>(), server) { value = server?.parts.orEmpty().filter { part -> try { part.channels?.areThere() == true } catch (_: ServerError) { false } } }
+    fun take(source: () -> LiveSource?) {
         busy = true; error = null
         scope.launch {
-            try {
-                live.connect((if (isXtream) LiveSource.xtream(address, name, password) else LiveSource.playlist(address, guide)) ?: throw LiveError.NotAList())
-            } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e }
+            try { live.connect(source() ?: throw LiveError.NotAList()) } catch (e: CancellationException) { throw e } catch (e: Exception) { error = e }
             busy = false
         }
     }
+    fun submit() { if (ready) take { if (isXtream) LiveSource.xtream(address, name, password) else LiveSource.playlist(address, guide) } }
     Column(
         Modifier.fillMaxSize().underBar().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = LocalMetrics.current.margin, vertical = 12.dp),
         Arrangement.spacedBy(10.dp), if (LocalMetrics.current.form == Form.PHONE) Alignment.Start else Alignment.CenterHorizontally,
     ) {
         Text(stringResource(R.string.live_add), style = Type.page)
         Text(stringResource(R.string.live_add_about), Modifier.widthIn(max = 480.dp), Palette.secondary)
+        for (part in receivers) ActionButton(stringResource(R.string.live_from_server, server?.label(part).orEmpty()), { take { LiveSource.ofServer(part.owner) } }, Modifier.widthIn(max = 480.dp).fillMaxWidth().remembersFocus("server:${part.owner}"), Icons.live, enabled = !busy)
         Row(Modifier.padding(vertical = 6.dp), Arrangement.spacedBy(8.dp)) {
             Chip(stringResource(R.string.live_xtream), isXtream, { isXtream = true; error = null }, Modifier.remembersFocus("xtream", first = true))
             Chip(stringResource(R.string.live_m3u), !isXtream, { isXtream = false; error = null })

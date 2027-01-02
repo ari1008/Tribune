@@ -21,7 +21,13 @@ import kotlinx.serialization.json.Json
 import okhttp3.HttpUrl
 import okhttp3.Interceptor
 import okhttp3.Response
+import okhttp3.Dns
+import java.net.InetAddress
+import java.net.InetSocketAddress
 import java.net.NetworkInterface
+import java.net.Socket
+import java.net.SocketAddress
+import javax.net.SocketFactory
 
 /** A machine of the person's private Tailscale network. */
 @Serializable
@@ -126,5 +132,33 @@ class Tailnet(private val context: Context, private val vault: Vault) {
         answer.newBuilder().request(asked).build()
     }
 
+    /** For https, which has to keep its own address all the way: the name leads to the machine, and the socket to the door. */
+    val names = object : Dns {
+        override fun lookup(hostname: String): List<InetAddress> {
+            val machine = (if (hasStarted) _chosen.value else emptyList()).firstOrNull { it.isNamed(hostname) } ?: return Dns.SYSTEM.lookup(hostname)
+            return listOf(InetAddress.getByAddress(hostname, InetAddress.getByName(machine.address).address))
+        }
+    }
+    val sockets: SocketFactory = Detour { address, port ->
+        if (hasStarted && _chosen.value.any { it.address == address.hostAddress }) Node.open(address.hostAddress.orEmpty(), port) else 0
+    }
+
     private companion object { const val KEYS = "tailnet" }
+}
+
+/** Sockets that go through a port of this device when [door] gives one, and straight on when it gives 0. */
+internal class Detour(private val door: (InetAddress, Int) -> Int) : SocketFactory() {
+    override fun createSocket(): Socket = object : Socket() {
+        override fun connect(endpoint: SocketAddress, timeout: Int) {
+            val asked = endpoint as? InetSocketAddress
+            val port = asked?.address?.let { door(it, asked.port) } ?: 0
+            super.connect(if (port == 0) endpoint else InetSocketAddress(InetAddress.getByName("127.0.0.1"), port), timeout)
+        }
+        override fun connect(endpoint: SocketAddress) = connect(endpoint, 0)
+    }
+    private fun to(address: SocketAddress, from: SocketAddress? = null) = createSocket().apply { if (from != null) bind(from); connect(address) }
+    override fun createSocket(host: String, port: Int) = to(InetSocketAddress(host, port))
+    override fun createSocket(host: String, port: Int, localHost: InetAddress?, localPort: Int) = to(InetSocketAddress(host, port), InetSocketAddress(localHost, localPort))
+    override fun createSocket(host: InetAddress, port: Int) = to(InetSocketAddress(host, port))
+    override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress?, localPort: Int) = to(InetSocketAddress(address, port), InetSocketAddress(localAddress, localPort))
 }

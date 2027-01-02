@@ -91,8 +91,10 @@ data class TitleDetail(
     val title: Title, val people: List<Person>, val versions: List<Version>,
     /** Names alone, when the source has nothing else of these people. */
     val cast: List<String> = emptyList(), val directors: List<String> = emptyList(),
-    val studios: List<String> = emptyList(),
+    val studios: List<String> = emptyList(), val reviews: List<CriticReview> = emptyList(),
 )
+/** A few lines of a critic. [isGood] is null when the critic gave no opinion either way. */
+data class CriticReview(val critic: String?, val outlet: String?, val isGood: Boolean?, val text: String)
 /** [said] is null in what was kept before it was told apart. */
 @Serializable data class SkipRange(val startMs: Long, val endMs: Long, val isCredits: Boolean, private val said: What? = null) {
     enum class What { INTRO, RECAP, AD, CREDITS }

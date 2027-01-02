@@ -1383,4 +1383,24 @@
         <item quantity="one">%d chanson</item>
         <item quantity="other">%d chansons</item>
     </plurals>
+    <string name="live_from_server">Chaînes de %1$s</string>
+    <string name="news">Nouveautés</string>
+    <string name="diagnostics">Diagnostic</string>
+    <string name="diagnostics_about">Ce qui peut aider à trouver une panne. Rien n’est envoyé tout seul, et il n’y a ni adresse, ni nom, ni mot de passe.</string>
+    <string name="diagnostics_share">Partager le rapport</string>
+    <string name="critics">Critiques</string>
+    <string name="critic_good">A aimé</string>
+    <string name="critic_bad">N’a pas aimé</string>
+    <string name="news_2_10">Seerr propose son adresse tout seul, et passe aussi par Tailscale en https / La télé en direct de ton serveur Emby, Jellyfin ou Plex, avec son guide / Ce qu’en disent les critiques, sur les titres d’un serveur Plex / Le lieu d’une photo, dans ses détails / Un rapport de diagnostic à partager quand quelque chose ne va pas</string>
+    <string name="news_2_9">Découvrir, avec les bandes-annonces et les filmographies / Playlists, dossiers et filtres dans les bibliothèques / Ton année en films et séries / Épisode suivant, chapitres, aperçus et qualité maximale dans le lecteur</string>
+    <string name="news_2_8">Le style verre violet / Compte en pages courtes, Mon espace en tuiles / Les demandes avec Seerr faciles à trouver</string>
+    <string name="news_2_7">Tribune propose ses nouvelles versions et les installe</string>
+    <string name="news_2_6">Choisir pour quel serveur sont les demandes</string>
+    <string name="news_2_5">Chaque personne a son propre compte Plex</string>
+    <string name="seerr_address_first">Écris d’abord l’adresse de Seerr dans le champ ci-dessus.</string>
+    <string name="silo_address_first">Écris d’abord l’adresse de Silo dans le champ ci-dessus.</string>
+    <string name="seerr_name_first">Écris d’abord ton nom d’utilisateur.</string>
+    <string name="seerr_password_first">Écris d’abord ton mot de passe.</string>
+    <string name="seerr_key_first">Écris d’abord la clé.</string>
+    <string name="seerr_found">Trouvé à côté de ton serveur.</string>
 </resources>

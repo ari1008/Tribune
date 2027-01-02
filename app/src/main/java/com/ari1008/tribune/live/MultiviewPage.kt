@@ -117,7 +117,7 @@ private class Wall(private val app: TribuneApp, private val context: android.con
         if (!canAdd) return
         val live = app.live
         val playback = LivePlayback(
-            context, live.state.value.source, app.direct, app.line, isTile = true, switches = { live.state.value.choices.switches },
+            context, live.state.value.source, app.liveHttp(live.state.value.source), app.line, live = live, isTile = true, switches = { live.state.value.choices.switches },
             // Not a copy that another tile already shows.
             copies = { c -> val shown = tiles.mapNotNullTo(HashSet()) { it.playback.channel?.id }; live.copies(c).filter { it.id == c.id || it.id !in shown } },
             recorded = { c -> app.recordings.running(c.id)?.let { r -> GrowingFile.Factory(app.recordings.file(r)) { app.recordings.running(c.id)?.id == r.id } } },

@@ -17,6 +17,8 @@ interface MediaServer : TitleSource, CatalogSource {
     val music: MusicSource
     val photos: PhotoSource
     val arranged: ArrangedSource
+    /** The TV it receives; null when it has no such thing. */
+    val channels: com.ari1008.tribune.live.ServerChannels? get() = null
     /** What the "Why is it stuttering?" test may ask of it. */
     val tested: TestedServer? get() = null
     fun changed()
