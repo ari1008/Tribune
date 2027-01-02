@@ -89,7 +89,7 @@ fun AccountPage(app: TribuneApp, server: MediaServer, access: Access, navigator:
                 else if (!access.isChild && me != null) AccountLine("mine", stringResource(R.string.people_mine), null, Icons.lock, Hue.FAVORITES) { navigator.open(Page.PersonSettings(me.id)) }
             }
             if (access.isManager) AccountCard(stringResource(R.string.servers), Hue.FILMS) {
-                AccountLine("servers", stringResource(R.string.servers), server.parts.joinToString(", ") { server.label(it) }, Icons.library, Hue.FILMS) { part(AccountPart.SERVERS) }
+                AccountLine("servers", stringResource(R.string.servers_mine), server.parts.joinToString(", ") { server.label(it) }, Icons.library, Hue.FILMS) { part(AccountPart.SERVERS) }
                 AccountLine("addServer", stringResource(R.string.server_add), null, Icons.plus, Hue.FILMS) { navigator.open(Page.AddServer) }
                 if (server.parts.size > 1) AccountLine("joined", stringResource(R.string.joined_libraries), null, Icons.folder, Hue.FILMS) { navigator.open(Page.JoinedLibraries) }
                 if (home.isOffered) AccountLine("manage", stringResource(R.string.manage), null, Icons.shield, Hue.FILMS) { navigator.open(Page.Manage) }

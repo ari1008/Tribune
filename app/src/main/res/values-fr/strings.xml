@@ -1273,4 +1273,5 @@
     <string name="account_tracking_none">Trakt, Simkl et Letterboxd</string>
     <string name="services_short">Services</string>
     <string name="seerr_connect">Connecter Seerr</string>
+    <string name="servers_mine">Mes serveurs</string>
 </resources>

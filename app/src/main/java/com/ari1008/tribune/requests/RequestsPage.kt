@@ -152,7 +152,7 @@ fun RequestsPage(app: TribuneApp, server: MediaServer, first: String?, navigator
     PageFrame(stringResource(R.string.requests), navigator, embedded, Modifier.imePadding()) {
         val places = placesHere(app, server)
         if (account == null && places.isNotEmpty()) return@PageFrame Places(places, first?.trim()?.ifEmpty { null }) { navigator.open(Page.SeerrAccount) }
-        if (account == null) return@PageFrame Message(stringResource(R.string.requests_none), action = stringResource(R.string.seerr_connect), onAction = { navigator.open(Page.SeerrAccount) })
+        if (account == null) return@PageFrame Message(stringResource(R.string.requests_none), action = stringResource(R.string.seerr_connect), icon = Icons.plus, onAction = { navigator.open(Page.SeerrAccount) })
         val shown = found
         // The keyboard of a TV must not open by itself: the field comes after the cards took the focus.
         if (!m.isTv || feed.hasLoaded) Field(text, { text = it }, stringResource(R.string.requests_search), KeyboardType.Text, modifier = Modifier.padding(horizontal = m.margin), last = true)

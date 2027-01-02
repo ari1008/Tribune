@@ -122,7 +122,7 @@ private fun SpaceChips(app: TribuneApp, server: MediaServer, libraries: List<Lib
     val catalog by app.catalog.state.collectAsStateWithLifecycle()
     val chosen = firstId?.let(Space::of)
     if (chosen == null) {
-        val counts = remember(catalog.titles) { app.catalog.entries.groupingBy { it.title.kind }.eachCount() }
+        val counts = remember(catalog.titles) { app.catalog.entries.distinctBy { it.key }.groupingBy { it.title.kind }.eachCount() }
         // Nothing is said of what is not known yet.
         val count = { space: Space -> when (space) {
             Space.FILMS -> counts[Kind.MOVIE]; Space.SERIES -> counts[Kind.SERIES]; Space.LIST -> wished?.size; Space.FAVORITES -> favorites?.size

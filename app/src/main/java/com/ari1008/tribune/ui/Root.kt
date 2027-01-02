@@ -381,6 +381,8 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     val inside = Modifier.focusRequester(under).onFocusChanged { isInPage = it.hasFocus }.focusGroup()
     // A page that names no first item, or not at once, gives the remote the first one it has.
     if (metrics.isTv) LaunchedEffect(page) {
+        // The bar stays over a part of My Space, and would keep the remote that the tile just let go.
+        if (page is Page.Library && page.id != null && isInPage.not()) isInBar = false
         repeat(10) {
             delay(300)
             if (isInPage || isInBar || runCatching { under.requestFocus() }.getOrDefault(false)) return@LaunchedEffect
