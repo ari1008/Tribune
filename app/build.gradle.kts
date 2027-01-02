@@ -34,8 +34,10 @@ android {
     }
     testOptions { unitTests.isReturnDefaultValues = true }
     androidResources { generateLocaleConfig = false }
+    // The libraries' own words come in eighty languages otherwise.
+    androidResources { localeFilters += listOf("en", "fr") }
     packaging {
-        resources.excludes += "META-INF/{AL2.0,LGPL2.1}"
+        resources.excludes += listOf("META-INF/{AL2.0,LGPL2.1}", "kotlin/**", "DebugProbesKt.bin")
         // Compressed: Tailscale's code alone weighs 37 MB otherwise in a file people download by hand.
         jniLibs.useLegacyPackaging = true
     }
