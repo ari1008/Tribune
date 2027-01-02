@@ -183,6 +183,7 @@ fun RecordSheet(app: TribuneApp, channel: Channel, programme: Programme?, onClos
                 }
             }
 
+            if (!onServer && window != null && window.start > opened) ExactTimeAsk()
             val notes = listOfNotNull(
                 if (clash) stringResource(R.string.record_clash) else null,
                 if (oneStream) stringResource(R.string.record_one_stream) else null,

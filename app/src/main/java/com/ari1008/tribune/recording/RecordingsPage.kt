@@ -111,6 +111,7 @@ fun RecordingsPage(app: TribuneApp, navigator: Navigator, embedded: Boolean = fa
                     Line(r.title, listOf(r.channel.name, stringResource(R.string.recording_until, hour(r.until)), Formatter.formatShortFileSize(context, r.bytes)).joinToString(" · "), isLive = true, key = r.id, isFirst = first == r.id,
                         onOpen = { navigator.open(Page.Watch(r.channel.id, r.channel.group.orEmpty())) }) { RoundButton(Icons.stop, stringResource(R.string.recording_stop), { app.recordings.stop(r.id) }, size = 40.dp) }
                 }
+                if (waiting.isNotEmpty()) item("exact") { ExactTimeAsk() }
                 section("plans", R.string.recordings_planned, waiting) { p ->
                     val window = p.window(now)
                     Line(p.title, listOfNotNull(window?.let { "${dayName(p.core(it).start)} ${hour(p.core(it).start)} – ${hour(p.core(it).end)}" }, p.channel.name, stringResource(R.string.record_repeats).takeIf { p.weekdays.isNotEmpty() }).joinToString(" · "), key = p.id) {

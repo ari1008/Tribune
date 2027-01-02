@@ -160,7 +160,7 @@ fun AccountPartPage(app: TribuneApp, server: MediaServer, access: Access, part: 
             }
         }
         AccountPart.ABOUT -> {
-            if (!access.isChild) UpdateSection(app)
+            if (BuildConfig.UPDATES_ITSELF && !access.isChild) UpdateSection(app)
             Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)
             Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)
             Text(stringResource(R.string.open_source), color = Palette.secondary, style = Type.small)

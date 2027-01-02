@@ -277,6 +277,8 @@
     <string name="record_repeats">repeats</string>
     <string name="record_over">This programme is over.</string>
     <string name="record_clash">Another recording is planned at the same time, and your subscription allows a single stream: one of them will fail.</string>
+    <string name="record_exact_about">Android has to let Tribune start on time. Without this, a recording planned with the app closed may not start.</string>
+    <string name="record_exact">Allow exact times</string>
     <string name="record_one_stream">While it records, no other channel, film or series of this subscription can play. You can still watch the channel being recorded on this device.</string>
     <string name="record_here_about">It records even with the screen off or the app closed, as long as this device is on and connected. About 2 to 4 GB an hour, %1$s free.</string>
     <string name="record_server_about">Dispatcharr records on its own computer, which has to be on. This device can be off.</string>

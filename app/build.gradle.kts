@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -16,6 +18,16 @@ android {
         versionCode = 33
         versionName = "2.9"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        buildConfigField("boolean", "UPDATES_ITSELF", "true")
+    }
+    // The key that signs what is sent to Google Play. It stays on the machine that sends it, never in the repository.
+    val playKey = rootProject.file("keystore.properties").takeIf { it.exists() }?.let { file -> Properties().apply { file.inputStream().use(::load) } }
+    if (playKey != null) signingConfigs.create("play") {
+        storeFile = file(playKey.getProperty("storeFile"))
+        keyAlias = playKey.getProperty("keyAlias")
+        // Given at the time by whoever builds: no password is written in a file.
+        storePassword = providers.environmentVariable("PLAY_KEY_PASSWORD").orNull
+        keyPassword = storePassword
     }
     buildTypes {
         release {
@@ -25,7 +37,15 @@ android {
             // A test build people install by hand: signed with this machine's debug key, never a key in the repository.
             signingConfig = signingConfigs.getByName("debug")
         }
+        // For Google Play, which updates the app itself and forbids it to do so: ./gradlew bundlePlay
+        create("play") {
+            initWith(getByName("release"))
+            matchingFallbacks += "release"
+            signingConfig = signingConfigs.findByName("play")
+            buildConfigField("boolean", "UPDATES_ITSELF", "false")
+        }
     }
+    sourceSets.getByName("play").kotlin.directories += "src/release/java"
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

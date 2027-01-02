@@ -277,6 +277,8 @@
     <string name="record_repeats">se répète</string>
     <string name="record_over">Ce programme est terminé.</string>
     <string name="record_clash">Un autre enregistrement est prévu en même temps, et ton abonnement n’autorise qu’un seul flux : l’un des deux échouera.</string>
+    <string name="record_exact_about">Android doit laisser Tribune démarrer à l’heure. Sans cette autorisation, un enregistrement prévu peut ne pas démarrer quand l’app est fermée.</string>
+    <string name="record_exact">Autoriser l’heure exacte</string>
     <string name="record_one_stream">Pendant l’enregistrement, aucune autre chaîne, aucun film ni série de cet abonnement ne peut être lu. La chaîne enregistrée sur cet appareil reste regardable.</string>
     <string name="record_here_about">L’enregistrement se fait même écran éteint ou application fermée, tant que cet appareil est allumé et connecté. Environ 2 à 4 Go par heure, %1$s libres.</string>
     <string name="record_server_about">Dispatcharr enregistre sur son ordinateur, qui doit être allumé. Cet appareil peut être éteint.</string>

@@ -61,6 +61,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.ari1008.tribune.BuildConfig
 import com.ari1008.tribune.R
 import com.ari1008.tribune.TribuneApp
 import com.ari1008.tribune.alerts.AlertsPage
@@ -387,7 +388,7 @@ private fun SignedIn(app: TribuneApp, server: MediaServer, access: Access) {
     val toRate by app.tracking.toRate.collectAsStateWithLifecycle()
     val rated = toRate
     if (rated != null) RatingSheet(app.tracking, rated) { app.tracking.toRate.value = null }
-    else if (!access.isChild) UpdateSheet(app)
+    else if (BuildConfig.UPDATES_ITSELF && !access.isChild) UpdateSheet(app)
     val metrics = LocalMetrics.current
     val tab = Tab.of(page)?.takeIf { access.shows(it) && !(metrics.isPhone && it.isWide) }
     // With a remote, Back goes up one step at a time: from the page to its tab, then to Home, then out of the app.

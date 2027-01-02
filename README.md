@@ -65,6 +65,19 @@ L'app cherche ses mises à jour dans les Releases de ce dépôt, toutes les six 
 
 Les fichiers pour iPhone, iPad et Apple TV, sous d'autres étiquettes, ne sont jamais proposés. L'app vérifie la taille et l'empreinte SHA-256 données par GitHub avant d'installer.
 
+## La version du Play Store
+
+```bash
+./gradlew bundlePlay
+```
+
+Elle a le même nom, le même numéro et les mêmes fonctions, avec deux différences demandées par Google :
+
+- elle ne cherche et n'installe aucune mise à jour : le Play Store s'en charge ;
+- la personne donne elle-même à Tribune le droit de démarrer un enregistrement à l'heure exacte. L'app le demande quand un enregistrement est prévu.
+
+Le fichier `app/build/outputs/bundle/play/app-play.aab` n'est pas signé, sauf si `keystore.properties` (`storeFile`, `keyAlias`), jamais mis dans ce dépôt, désigne une clé d'envoi ; son mot de passe se donne par `PLAY_KEY_PASSWORD`. `versionCode` doit augmenter à chaque envoi.
+
 ## Tes identifiants
 
 Ils restent sur l'appareil, chiffrés avec une clé du système. Aucun identifiant, aucune clé et aucune adresse de serveur ne se trouve dans ce dépôt, et l'application ne les écrit pas dans ses journaux.
