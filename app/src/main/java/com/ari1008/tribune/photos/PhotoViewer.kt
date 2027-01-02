@@ -37,6 +37,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -239,7 +240,11 @@ private fun InfoSheet(server: MediaServer, photo: Photo, onClose: () -> Unit) {
     val locale = LocalConfiguration.current.locales[0]
     var details by remember(photo.id) { mutableStateOf(photo.details) }
     LaunchedEffect(photo.id) { runCatching { server.photos.details(photo) }.onSuccess { details = it } }
-    SheetFrame(taken(details, locale) ?: photo.name, null, onClose) { first ->
+    val place by produceState<String?>(null, details.latitude, details.longitude) {
+        val latitude = details.latitude; val longitude = details.longitude
+        value = if (latitude == null || longitude == null) null else PlaceNames.of(context, latitude, longitude, locale)
+    }
+    SheetFrame(taken(details, locale) ?: photo.name, place, onClose) { first ->
         Column(Modifier.padding(horizontal = 8.dp, vertical = 6.dp), Arrangement.spacedBy(8.dp)) {
             for (line in listOfNotNull(details.camera, details.lens, details.settings, details.size, details.file ?: photo.name)) Text(line, color = Palette.secondary, style = Type.label)
         }

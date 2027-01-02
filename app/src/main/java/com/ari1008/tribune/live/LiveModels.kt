@@ -23,6 +23,8 @@ data class LiveSource(
     /** The panel's own clock, which names the past of its channels. */
     val zone: String? = null,
 ) {
+    /** Whose channels they are, when a server of the person receives them. */
+    val server: String? get() = address.takeIf { !isXtream && it.startsWith(ServerChannels.SCHEME) }?.removePrefix(ServerChannels.SCHEME)
     private val panel: HttpUrl? get() = address.toHttpUrlOrNull()
 
     fun api(action: String?, vararg more: Pair<String, String>): HttpUrl? = endpoint("player_api.php")?.apply {
@@ -40,6 +42,7 @@ data class LiveSource(
     fun film(id: String, container: String?, isEpisode: Boolean): String? = file(if (isEpisode) "series" else "movie", "$id.${container ?: "mp4"}")
 
     companion object {
+        fun ofServer(owner: String) = LiveSource(ServerChannels.SCHEME + owner, isXtream = false)
         private val ENDPOINTS = listOf("/player_api.php", "/get.php", "/xmltv.php", "/panel_api.php")
 
         /** The panel behind a channel's address in a list, and the channel's number there. Lists often leave "live" out. */

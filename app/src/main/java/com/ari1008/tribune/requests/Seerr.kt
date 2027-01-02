@@ -295,11 +295,19 @@ class SeerrClient(val address: String, private val credential: SeerrCredential?,
          * to take Plex: a Seerr nobody has set up would make its first Plex account the administrator.
          */
         suspend fun signInWithPlex(typed: String, http: ServiceHttp, token: suspend (plexId: String?) -> String): Triple<Server, SeerrUser, SeerrCredential> {
-            val server = SeerrClient(address(typed) ?: throw SeerrError(SeerrError.Reason.NOT_SEERR), null, http).info()
+            val server = reach(typed, http)
             if (!server.isForPlex) throw SeerrError(SeerrError.Reason.NOT_FOR_PLEX)
             if (!server.letsAccountsIn) throw SeerrError(SeerrError.Reason.SIGN_IN_DISABLED)
             val (user, credential) = SeerrClient(server.address, null, http).signInWithPlex(token(server.plexId))
             return Triple(server, user, credential)
+        }
+        /** The Seerr at [typed]. Without `http://` or `https://`, both are tried. */
+        suspend fun reach(typed: String, http: ServiceHttp): Server {
+            val first = address(typed) ?: throw SeerrError(SeerrError.Reason.NOT_SEERR)
+            return try { SeerrClient(first, null, http).info() } catch (e: ServiceError) {
+                if ("://" in typed) throw e
+                try { SeerrClient(address("https://" + typed.trim()) ?: throw e, null, http).info() } catch (_: ServiceError) { throw e }
+            }
         }
         /** What was typed, with or without `http://`; null for what can't be an address. */
         fun address(typed: String): String? = typed.trim().let { if ("://" in it) it else "http://$it" }.toHttpUrlOrNull()

@@ -43,14 +43,14 @@ data class SportDay(
 
 /** Loads a day of sport, and finds its channels. */
 class SportsHub(private val feed: SportsFeed, private val guide: BroadcastGuide, private val store: SportStore) {
-    private val _state = MutableStateFlow(SportDay(LocalDate.now()))
+    private val _state = MutableStateFlow(SportDay(LocalDate.now(), isLoading = true))
     val state = _state.asStateFlow()
 
     private fun span(day: LocalDate): Pair<Long, Long> { val zone = ZoneId.systemDefault(); return day.atStartOfDay(zone).toInstant().toEpochMilli() to day.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() }
 
     /** Shows [day]. Competitions appear as their sources answer; some take several seconds. */
     suspend fun show(day: LocalDate) {
-        if (day != _state.value.day) _state.value = SportDay(day)
+        if (day != _state.value.day) _state.value = SportDay(day, isLoading = true)
         load(Competition.all)
     }
 

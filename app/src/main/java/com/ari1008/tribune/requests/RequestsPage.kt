@@ -51,6 +51,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -454,6 +457,18 @@ fun SeerrAccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator)
     var secret by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<ServiceError?>(null) }
+    /** What is left to write, said once a button is pressed. */
+    var missing by remember { mutableStateOf<Int?>(null) }
+    var found by rememberSaveable { mutableStateOf<String?>(null) }
+    val addressField = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        if (address.isNotBlank() || account != null) return@LaunchedEffect
+        val near = app.nearbySeerr() ?: return@LaunchedEffect
+        // Nothing the person wrote or chose meanwhile is touched.
+        if (address.isNotBlank() || method == RequestCenter.Method.SILO) return@LaunchedEffect
+        address = near.address; found = near.address; missing = null
+        if (method == RequestCenter.Method.PLEX && !near.isForPlex) method = RequestCenter.Method.MEDIA_SERVER
+    }
     val scope = rememberCoroutineScope()
     val isKey = method == RequestCenter.Method.KEY
     val isPlex = method == RequestCenter.Method.PLEX
@@ -461,9 +476,19 @@ fun SeerrAccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator)
     var code by remember { mutableStateOf<String?>(null) }
     var work by remember { mutableStateOf<Job?>(null) }
     val lead = remember { FocusRequester() }
-    val ready = !busy && address.isNotBlank() && secret.isNotBlank() && (isKey || name.isNotBlank())
+    fun lacks(): Boolean {
+        missing = when {
+            address.isBlank() -> if (method == RequestCenter.Method.SILO) R.string.silo_address_first else R.string.seerr_address_first
+            isPlex -> null
+            !isKey && name.isBlank() -> R.string.seerr_name_first
+            secret.isBlank() -> if (isKey) R.string.seerr_key_first else R.string.seerr_password_first
+            else -> null
+        }
+        if (address.isBlank()) runCatching { addressField.requestFocus() }
+        return missing != null
+    }
     fun connect() {
-        if (!ready) return
+        if (busy || lacks()) return
         busy = true; error = null
         scope.launch {
             try { center.signIn(address, method, name, secret); app.background.launch { app.ready.refresh() }; navigator.replace(Page.Requests()) } catch (e: ServiceError) { error = e } finally { busy = false }
@@ -471,7 +496,7 @@ fun SeerrAccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator)
     }
     /** [with] is the account signed in here; without it, a code is shown. */
     fun connectPlex(with: String?) {
-        if (busy || address.isBlank()) return
+        if (busy || lacks()) return
         busy = true; error = null
         work = scope.launch {
             try { center.signInWithPlex(address, app.plexApproval, with) { code = it }; app.background.launch { app.ready.refresh() }; navigator.replace(Page.Requests()) }
@@ -494,24 +519,26 @@ fun SeerrAccountPage(app: TribuneApp, server: MediaServer, navigator: Navigator)
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             for (one in RequestCenter.Method.entries) Chip(
                 stringResource(when (one) { RequestCenter.Method.PLEX -> R.string.seerr_by_plex; RequestCenter.Method.MEDIA_SERVER -> R.string.seerr_by_server; RequestCenter.Method.SEERR -> R.string.seerr_by_account; RequestCenter.Method.KEY -> R.string.online_key; RequestCenter.Method.SILO -> R.string.silo_account }),
-                one == method, { if (address == known(method)) address = known(one); method = one; error = null }, Modifier.remembersFocus(one.name, first = one == method),
+                one == method, { if (address == known(method)) address = known(one); method = one; error = null; missing = null }, Modifier.remembersFocus(one.name, first = one == method),
             )
         }
         error?.let { Text(explain(it), color = Palette.error) }
-        Field(address, { address = it }, stringResource(if (method == RequestCenter.Method.SILO) R.string.silo_address else R.string.seerr_address), KeyboardType.Uri, last = isPlex, onDone = { if (isPlex) connectPlex(plex?.plexToken) })
+        Field(address, { address = it; missing = null }, stringResource(if (method == RequestCenter.Method.SILO) R.string.silo_address else R.string.seerr_address), KeyboardType.Uri, modifier = Modifier.focusRequester(addressField), last = isPlex, onDone = { if (isPlex) connectPlex(plex?.plexToken) })
+        if (found != null && found == address) Text(stringResource(R.string.seerr_found), color = Palette.secondary, style = Type.small)
+        missing?.let { Text(stringResource(it), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, color = Palette.error) }
         if (isPlex) {
             Text(stringResource(R.string.seerr_plex_about), color = Palette.secondary, style = Type.small)
             val main = Modifier.fillMaxWidth().focusRequester(lead)
             if (plex != null) {
-                ActionButton(if (busy) stringResource(R.string.online_connecting) else stringResource(R.string.seerr_plex_continue, plex.userName), { connectPlex(plex.plexToken) }, main, main = true, enabled = !busy && address.isNotBlank())
-                ActionButton(stringResource(R.string.seerr_plex_other), { connectPlex(null) }, Modifier.fillMaxWidth(), enabled = !busy && address.isNotBlank())
-            } else ActionButton(stringResource(if (busy) R.string.online_connecting else R.string.plex_start), { connectPlex(null) }, main, main = true, enabled = !busy && address.isNotBlank())
+                ActionButton(if (busy) stringResource(R.string.online_connecting) else stringResource(R.string.seerr_plex_continue, plex.userName), { connectPlex(plex.plexToken) }, main, main = true, enabled = !busy)
+                ActionButton(stringResource(R.string.seerr_plex_other), { connectPlex(null) }, Modifier.fillMaxWidth(), enabled = !busy)
+            } else ActionButton(stringResource(if (busy) R.string.online_connecting else R.string.plex_start), { connectPlex(null) }, main, main = true, enabled = !busy)
             return@FormPage
         }
         if (!isKey) Field(name, { name = it }, stringResource(if (method == RequestCenter.Method.SEERR) R.string.seerr_email else R.string.field_username), if (method == RequestCenter.Method.SEERR) KeyboardType.Email else KeyboardType.Text)
         Field(secret, { secret = it }, stringResource(if (isKey) R.string.online_key else R.string.field_password), KeyboardType.Password, last = true, onDone = ::connect)
         if (method == RequestCenter.Method.SILO) Text(stringResource(R.string.silo_about), color = Palette.secondary, style = Type.small)
         if (!isKey) Text(stringResource(R.string.seerr_password_about), color = Palette.secondary, style = Type.small)
-        ActionButton(stringResource(if (busy) R.string.online_connecting else R.string.online_connect), ::connect, Modifier.fillMaxWidth(), main = true, enabled = ready)
+        ActionButton(stringResource(if (busy) R.string.online_connecting else R.string.online_connect), ::connect, Modifier.fillMaxWidth(), main = true, enabled = !busy)
     }
 }

@@ -1378,4 +1378,24 @@
         <item quantity="one">%d song</item>
         <item quantity="other">%d songs</item>
     </plurals>
+    <string name="live_from_server">Channels of %1$s</string>
+    <string name="news">What’s new</string>
+    <string name="diagnostics">Diagnostics</string>
+    <string name="diagnostics_about">What can help to find a fault. Nothing is sent by itself, and there is no address, name or password in it.</string>
+    <string name="diagnostics_share">Share the report</string>
+    <string name="critics">Critics</string>
+    <string name="critic_good">Liked it</string>
+    <string name="critic_bad">Did not like it</string>
+    <string name="news_2_10">Seerr offers its address by itself, and works through Tailscale with https / The live TV of your Emby, Jellyfin or Plex server, with its guide / What critics wrote, on the titles of a Plex server / The place a photo was taken, in its details / A diagnostic report to share when something goes wrong</string>
+    <string name="news_2_9">Discover, with trailers and filmographies / Playlists, folders and filters in the libraries / Your year in films and series / Next episode, chapters, previews and quality limits in the player</string>
+    <string name="news_2_8">The violet glass look / Account in short pages, My Space as tiles / Requests with Seerr are easy to find</string>
+    <string name="news_2_7">Tribune offers its new versions and installs them</string>
+    <string name="news_2_6">Choose which server requests are for</string>
+    <string name="news_2_5">Each person has their own Plex account</string>
+    <string name="seerr_address_first">Write the address of Seerr above first.</string>
+    <string name="silo_address_first">Write the address of Silo above first.</string>
+    <string name="seerr_name_first">Write your user name first.</string>
+    <string name="seerr_password_first">Write your password first.</string>
+    <string name="seerr_key_first">Write the key first.</string>
+    <string name="seerr_found">Found beside your server.</string>
 </resources>

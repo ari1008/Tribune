@@ -83,7 +83,7 @@ class RequestCenter(private val vault: Vault, private val http: ServiceHttp, pri
     /** [name] is a user name, an email or nothing, and [secret] a password or the key, as [method] says. */
     suspend fun signIn(typed: String, method: Method, name: String, secret: String) {
         if (method == Method.SILO) return signInToSilo(listOf(typed), name, secret)
-        val server = SeerrClient(SeerrClient.address(typed) ?: throw SeerrError(SeerrError.Reason.NOT_SEERR), null, http).info()
+        val server = SeerrClient.reach(typed, http)
         val address = server.address
         val client = SeerrClient(address, null, http)
         val (user, credential) = when (method) {

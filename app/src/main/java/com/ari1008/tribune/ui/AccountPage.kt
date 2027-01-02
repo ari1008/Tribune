@@ -62,7 +62,7 @@ import java.util.Date
 
 /** A part of the account that has a page of its own. */
 @Serializable
-enum class AccountPart(val title: Int) { PLAYBACK(R.string.playback), SERVERS(R.string.servers), LIVE(R.string.tab_live), MUSIC(R.string.music), WIDGETS(R.string.widgets), TRANSFER(R.string.transfer), ABOUT(R.string.account_about) }
+enum class AccountPart(val title: Int) { PLAYBACK(R.string.playback), SERVERS(R.string.servers), LIVE(R.string.tab_live), MUSIC(R.string.music), WIDGETS(R.string.widgets), TRANSFER(R.string.transfer), ABOUT(R.string.account_about), NEWS(R.string.news), DIAGNOSTICS(R.string.diagnostics) }
 
 /** One line to each thing that can be set, under a few headings: who, where from, what with, and this device. */
 @Composable
@@ -159,9 +159,13 @@ fun AccountPartPage(app: TribuneApp, server: MediaServer, access: Access, part: 
                 ActionButton(stringResource(R.string.transfer_receive_short), { navigator.open(Page.ReceiveSettings) }, Modifier.remembersFocus("receive"))
             }
         }
+        AccountPart.NEWS -> NewsPart()
+        AccountPart.DIAGNOSTICS -> DiagnosticsPart(app, server)
         AccountPart.ABOUT -> {
             if (!access.isChild) UpdateSection(app)
             Text(stringResource(R.string.version, BuildConfig.VERSION_NAME), Modifier.padding(top = 16.dp), Palette.secondary, style = Type.small)
+            ActionButton(stringResource(R.string.news), { navigator.open(Page.Settings(AccountPart.NEWS)) }, Modifier.remembersFocus("news"), Icons.star)
+            if (!access.isChild) ActionButton(stringResource(R.string.diagnostics), { navigator.open(Page.Settings(AccountPart.DIAGNOSTICS)) }, Modifier.remembersFocus("diagnostics"), Icons.info)
             Text(stringResource(R.string.about), color = Palette.secondary, style = Type.small)
             Text(stringResource(R.string.open_source), color = Palette.secondary, style = Type.small)
         }

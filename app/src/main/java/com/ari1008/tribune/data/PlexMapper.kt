@@ -82,6 +82,9 @@ object PlexMapper {
             Version(media.id ?: return@mapNotNull null, name(media), height, video?.range != null, media.width, media.height, languages(2), languages(3))
         },
         studios = listOfNotNull(item.studio?.ifBlank { null }),
+        reviews = item.reviews.mapNotNull { one ->
+            CriticReview(one.tag?.ifBlank { null }, one.source?.ifBlank { null }, when (one.image?.substringAfterLast('.')) { "fresh" -> true; "rotten" -> false; else -> null }, one.text?.trim()?.ifEmpty { null } ?: return@mapNotNull null)
+        },
     )
     private fun name(media: PlexMedia) = media.title?.ifBlank { null } ?: media.parts.firstOrNull()?.file?.substringAfterLast('/')?.substringAfterLast('\\').orEmpty()
 

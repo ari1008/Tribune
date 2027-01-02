@@ -29,21 +29,25 @@ import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
 import androidx.media3.session.MediaSession
+import com.ari1008.tribune.data.ServerError
+import com.ari1008.tribune.player.PictureWatch
+import com.ari1008.tribune.player.SoundDecoders
 import com.ari1008.tribune.player.StallListener
 import com.ari1008.tribune.player.droppedSoFar
+import com.ari1008.tribune.player.picturesSoFar
 import com.ari1008.tribune.stutter.StallLog
 import com.ari1008.tribune.stutter.StutterFacts
 import com.ari1008.tribune.stutter.StutterSubject
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import com.ari1008.tribune.player.PictureWatch
-import com.ari1008.tribune.player.SoundDecoders
-import com.ari1008.tribune.player.picturesSoFar
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 
 /**
@@ -60,6 +64,7 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     isTile: Boolean = false,
     /** Asked once the stream was refused: why, when every one the subscription allows is in use. */
     private val lineFull: suspend () -> LiveError.LineFull? = { null },
+    /** Opens and closes the channels that a server receives. */ private val live: LiveTv? = null,
 ) : Player.Listener {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val player: ExoPlayer = ExoPlayer.Builder(context, SoundDecoders.renderers(context))
@@ -168,7 +173,25 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     private fun start() {
         val channel = channel ?: return
         val file = recorded(channel)
-        val address = if (file != null) "file:///recording" else channel.url ?: source?.stream(channel.id.removePrefix("xc"))
+        giveBack()
+        if (file == null && live != null && channel.url?.startsWith(ServerChannels.SCHEME) == true) {
+            again?.cancel(); watch?.cancel()
+            player.stop()
+            failed = false; isWaiting = true; full = null
+            // One opened as the page closes would keep its tuner: it is seen through, then closed.
+            again = scope.launch {
+                val found = withContext(NonCancellable) { try { live.open(channel) } catch (_: ServerError) { null } catch (_: LiveError) { null } }
+                if (!isActive) { found?.let(live::close); return@launch }
+                if (found == null) later() else { opened = found; begin(channel, null, found.address) }
+            }
+            return
+        }
+        begin(channel, file, if (file != null) "file:///recording" else channel.url ?: source?.stream(channel.id.removePrefix("xc")))
+    }
+    private var opened: OpenedChannel? = null
+    private fun giveBack() { opened?.let { live?.close(it) }; opened = null }
+
+    private fun begin(channel: Channel, file: DataSource.Factory?, address: String?) {
         again?.cancel(); watch?.cancel()
         player.stop()
         hasPicture = false; received = 0; full = null
@@ -255,10 +278,11 @@ class LivePlayback(private val context: Context, private val source: LiveSource?
     }
 
     /** Gives the subscription's stream back, as when the app leaves the screen. */
-    fun stop() { again?.cancel(); watch?.cancel(); moving?.cancel(); player.stop(); line.release(this) }
+    fun stop() { again?.cancel(); watch?.cancel(); moving?.cancel(); player.stop(); giveBack(); line.release(this) }
 
     fun release() {
         scope.cancel()
+        giveBack()
         line.release(this)
         session?.release()
         player.release()

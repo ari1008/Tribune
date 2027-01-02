@@ -131,24 +131,27 @@ class RecordingCenter(private val context: Context, private val app: TribuneApp,
         val recording = Recording(UUID.randomUUID().toString(), plan.id, plan.channel, plan.title, maxOf(now, window.start), window.end, RecordingState.RECORDING, who = plan.who)
         _all.update { it + recording }
         begin(recording.id) {
+            var opened: com.ari1008.tribune.live.OpenedChannel? = null
             val trouble = try {
                 if (freeSpace < RecordingRules.MARGIN) throw CaptureStopped(RecordingTrouble.NO_SPACE)
                 val live = live(plan.who)
                 val channel = live.find(plan.channel.id)
-                val address = channel?.let { it.url ?: live.state.value.source?.stream(it.id.removePrefix("xc")) } ?: throw CaptureStopped(RecordingTrouble.NO_CHANNEL)
+                val received = if (channel != null && channel.url?.startsWith(com.ari1008.tribune.live.ServerChannels.SCHEME) == true) try { live.open(channel) } catch (_: com.ari1008.tribune.data.ServerError) { throw CaptureStopped(RecordingTrouble.NO_CHANNEL) } catch (_: com.ari1008.tribune.live.LiveError) { throw CaptureStopped(RecordingTrouble.NO_CHANNEL) } else null
+                opened = received
+                val address = received?.address ?: channel?.let { it.url ?: live.state.value.source?.stream(it.id.removePrefix("xc")) } ?: throw CaptureStopped(RecordingTrouble.NO_CHANNEL)
                 if (oneStream(plan.who)) {
                     // What was planned goes before a channel left on the TV.
                     if (app.cast.source is LiveCastSource) withContext(Dispatchers.Main) { app.cast.stop() }
                     app.line.takeAlone(recording)
                 } else app.line.take(recording)
-                LiveCapture(app.direct, channel.headers).record(address, file(recording), { until(plan, recording) }) { bytes -> change(recording.id) { it.copy(bytes = bytes) } }
+                LiveCapture(app.liveHttp(live.state.value.source), channel?.headers.orEmpty()).record(address, file(recording), { until(plan, recording) }) { bytes -> change(recording.id) { it.copy(bytes = bytes) } }
                 null
             } catch (e: CancellationException) {
                 // Stopped by hand: what was recorded stays.
                 finish(recording, RecordingState.STOPPED, null)
                 over(plan, window)
                 throw e
-            } catch (e: CaptureStopped) { e.trouble } catch (_: IOException) { RecordingTrouble.NO_SPACE } finally { app.line.release(recording) }
+            } catch (e: CaptureStopped) { e.trouble } catch (_: IOException) { RecordingTrouble.NO_SPACE } finally { opened?.let { live(plan.who).close(it) }; app.line.release(recording) }
             finish(recording, if (trouble == null) RecordingState.DONE else RecordingState.FAILED, trouble)
             over(plan, window)
             _all.value.firstOrNull { it.id == recording.id }?.let { RecordingService.tell(context, it, app.adults.shield.value) }

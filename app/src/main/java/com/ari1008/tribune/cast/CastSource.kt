@@ -168,11 +168,13 @@ class LiveCastSource(private val app: TribuneApp, val channel: Channel, val grou
 
     override suspend fun open(atMs: Long?): CastStream {
         val source = app.live.state.value.source
-        val address = channel.url ?: source?.stream(channel.id.removePrefix("xc")) ?: throw CastError.CannotPlay()
+        if (channel.url?.startsWith(com.ari1008.tribune.live.ServerChannels.SCHEME) == true) { opened?.let(app.live::close); opened = try { app.live.open(channel) } catch (_: com.ari1008.tribune.data.ServerError) { throw CastError.CannotPlay() } catch (_: com.ari1008.tribune.live.LiveError) { throw CastError.CannotPlay() } }
+        val address = opened?.address ?: channel.url ?: source?.stream(channel.id.removePrefix("xc")) ?: throw CastError.CannotPlay()
         app.line.take(this)
         programmes = runCatching { app.live.programmes(channel) }.getOrDefault(emptyList())
         return CastStream(address, headers = mapOf("User-Agent" to LiveTv.USER_AGENT) + channel.headers, needsRelay = true)
     }
 
-    override fun finish(positionMs: Long) = app.line.release(this)
+    private var opened: com.ari1008.tribune.live.OpenedChannel? = null
+    override fun finish(positionMs: Long) { opened?.let(app.live::close); opened = null; app.line.release(this) }
 }

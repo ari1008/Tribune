@@ -136,7 +136,7 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private val plexRoute = PlexRoute()
     /** Straight to the internet or the home network, whatever the person chose for Tailscale: live TV has no other. */
     val direct: OkHttpClient = OkHttpClient.Builder().connectTimeout(15, TimeUnit.SECONDS).readTimeout(30, TimeUnit.SECONDS).build()
-    val http: OkHttpClient by lazy { direct.newBuilder().addInterceptor(plexRoute).addInterceptor(tailnet.route).build() }
+    val http: OkHttpClient by lazy { direct.newBuilder().addInterceptor(plexRoute).addInterceptor(tailnet.route).dns(tailnet.names).socketFactory(tailnet.sockets).build() }
     val background = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val device by lazy { thisDevice(this) }
     internal val vault by lazy { Vault(this) }
@@ -172,7 +172,8 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     private val subscriptions = HashMap<String?, Subscription>()
     /** [who] added it for themselves; null for the home's. */
     fun subscription(who: String?): Subscription = subscriptions.getOrPut(who) {
-        val live = LiveTv(this, vault, direct, background, adults, folderLock, isMetered = { isMetered }, inUse = { recordings.plans.value.filter { it.who == who }.mapTo(HashSet()) { it.channel.id } }, viewer = { viewer }, own = who)
+        val live = LiveTv(this, vault, direct, background, adults, folderLock, isMetered = { isMetered }, inUse = { recordings.plans.value.filter { it.who == who }.mapTo(HashSet()) { it.channel.id } }, viewer = { viewer }, own = who,
+            servers = { owner -> server.value?.parts?.firstOrNull { it.owner == owner }?.channels })
         val broadcasts = BroadcastGuide(live, background)
         Subscription(who, live, IptvFilms(this, live, adults, background, who) { viewer }, broadcasts, SportsHub(sports, broadcasts, sport))
     }
@@ -246,6 +247,13 @@ class TribuneApp : Application(), SingletonImageLoader.Factory {
     fun requests(who: String?) = centers.getOrPut(who) { RequestCenter(vault, requestHttp, background, { keys.mdbList }, { Belongings.isShared(this) }, { server.value }, ::copies, { requestTarget.id.value }, who) }
     /** The copies the device already heard of, on any server. */
     fun copies(key: TitleKey): List<Title> = catalog.copies(Title("", if (key.isFilm) Kind.MOVIE else Kind.SERIES, "", ids = Ids(tmdb = key.tmdb)))
+    /** The Seerr beside the servers of whoever is here, if one answers: most homes run both on the same machine. */
+    suspend fun nearbySeerr(): com.ari1008.tribune.requests.SeerrClient.Server? {
+        val hosts = com.ari1008.tribune.requests.SeerrFinder.hosts(signedIn.accounts.map { it.serverUrl }, tailnet.chosen.value.map { it.address })
+        return com.ari1008.tribune.requests.SeerrFinder.find(hosts, ServiceHttp(http.newBuilder().callTimeout(5, TimeUnit.SECONDS).build()))
+    }
+    /** A server's channels come by the same way as its films. */
+    fun liveHttp(source: com.ari1008.tribune.live.LiveSource?) = if (source?.server != null) http else direct
     val years by lazy { com.ari1008.tribune.year.Years(this) { viewer } }
     val introDb by lazy { com.ari1008.tribune.player.IntroDb(com.ari1008.tribune.services.ServiceHttp(http.newBuilder().callTimeout(15, TimeUnit.SECONDS).testServices(this).build())) }
     val discover by lazy { Discover({ keys.tmdb }, { requests.client }, { catalog.entries }) }

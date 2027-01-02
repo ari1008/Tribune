@@ -174,6 +174,6 @@ fun OwnLivePage(app: TribuneApp, navigator: Navigator) {
     LaunchedEffect(state.source) { if (state.source != null) navigator.tab(Page.Live) }
     Column(Modifier.openedPage()) {
         PageHeader(stringResource(R.string.live_own_add), navigator::back)
-        if (state.opened && state.source == null) AddSource(live)
+        if (state.opened && state.source == null) AddSource(app, live)
     }
 }

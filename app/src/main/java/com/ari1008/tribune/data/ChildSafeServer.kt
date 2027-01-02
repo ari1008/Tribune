@@ -114,7 +114,7 @@ class ChildSafeServer(private val inner: MediaServer, private val age: Int, /** 
         val detail = inner.detail(id)
         val title = suited(detail.title) ?: throw ServerError.NotFound()
         known += id
-        return detail.copy(title = title)
+        return detail.copy(title = title, reviews = emptyList())
     }
     override suspend fun seasons(seriesId: String) = kept(inner.seasons(seriesId))
     override suspend fun episodes(seriesId: String, seasonId: String?) = kept(inner.episodes(seriesId, seasonId))
@@ -141,6 +141,7 @@ class ChildSafeServer(private val inner: MediaServer, private val age: Int, /** 
     }
 
     override val arranged: ArrangedSource get() = NothingArranged
+    override val channels get() = null
     override suspend fun plays(year: Int) = null
 
     private companion object { const val SHORT_ROW = 8 }

@@ -132,6 +132,7 @@ class TaggedServer(val inner: MediaServer, val tag: ServerTag) : MediaServer by 
         override suspend fun details(photo: Photo) = its.details(photo.copy(id = tag.off(photo.id)))
     } }
 
+    override val channels get() = inner.channels
     override val arranged: ArrangedSource by lazy { object : ArrangedSource {
         private val its = inner.arranged
         override fun hasFolders(library: Library) = its.hasFolders(library.off())

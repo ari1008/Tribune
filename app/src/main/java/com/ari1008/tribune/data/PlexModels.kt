@@ -74,10 +74,13 @@ object PlexYes : KSerializer<Boolean> {
     @SerialName("Writer") val writers: List<PlexTag> = emptyList(),
     @SerialName("Guid") val guids: List<PlexGuid> = emptyList(), @SerialName("Image") val images: List<PlexImage> = emptyList(),
     @SerialName("Marker") val markers: List<PlexMarker> = emptyList(), @SerialName("Chapter") val chapters: List<PlexChapter> = emptyList(), @SerialName("Media") val media: List<PlexMedia> = emptyList(),
+    @SerialName("Review") val reviews: List<PlexReview> = emptyList(),
     @SerialName("OnDeck") val onDeck: PlexNext? = null,
     val librarySectionID: String? = null, val composite: String? = null, @Serializable(PlexYes::class) @SerialName("smart") val isSmart: Boolean = false,
     val playlistItemID: String? = null, val key: String? = null, val addedAt: Long? = null, @SerialName("Geolocation") val geolocation: PlexPlace? = null,
 )
+/** [image] ends with what the critic thought. */
+@Serializable data class PlexReview(val tag: String? = null, val source: String? = null, val image: String? = null, val text: String? = null)
 @Serializable data class PlexPlace(@SerialName("Coordinates") val point: PlexPoint? = null)
 @Serializable data class PlexPoint(val latitude: Double, val longitude: Double)
 
